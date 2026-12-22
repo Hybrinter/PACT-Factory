@@ -1,13 +1,17 @@
-FROM docker.io/library/python:3.12.8-slim-bookworm
+FROM docker.io/library/python:3.14-slim-bookworm
 
 # The repository is mounted at /work at run time; keep the checks from writing into it.
-ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONDONTWRITEBYTECODE=1 RUFF_NO_CACHE=true
 
-# requirements-dev.txt pins the full dependency set; --no-deps keeps anything unpinned out,
-# and `pip check` fails the build if the set is incomplete.
-COPY requirements-dev.txt /tmp/requirements-dev.txt
-RUN pip install --no-cache-dir --no-deps -r /tmp/requirements-dev.txt \
-    && pip check \
-    && rm /tmp/requirements-dev.txt
+RUN pip install --no-cache-dir --disable-pip-version-check uv==0.14.0
+
+# The build context holds only the protected files, which include uv.lock and every
+# pyproject.toml. Install exactly the locked tools, but not the workspace packages: those are
+# imported from the tree under test.
+COPY . /deps/
+RUN cd /deps && UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-install-workspace
+RUN echo "import glob, sys; sys.path.extend(sorted(glob.glob('/work/packages/*/src')))" \
+    > /opt/venv/lib/python3.14/site-packages/pact_workspace.pth
+ENV PATH=/opt/venv/bin:$PATH
 
 WORKDIR /work

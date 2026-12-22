@@ -1,5 +1,18 @@
+# Python
 __pycache__/
 *.pyc
+.venv/
+build/
+dist/
+*.egg-info/
+
+# Tool caches and reports
+.coverage
+.coverage.*
+.hypothesis/
+.import_linter_cache/
 .pytest_cache/
 .ruff_cache/
-.venv/
+coverage.xml
+htmlcov/
+audit.txt

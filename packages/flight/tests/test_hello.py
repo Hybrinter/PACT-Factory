@@ -1,8 +1,8 @@
-"""Unit tests for pact_factory.hello."""
+"""Unit tests for pact.flight.hello."""
 
 import pytest
 
-from pact_factory import greet
+from pact.flight import greet
 
 
 def test_greet_default() -> None:

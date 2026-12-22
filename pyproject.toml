@@ -1,15 +1,161 @@
-[project]
-name = "pact-factory"
-version = "0.1.0"
-description = "PACT project built with software-factory."
-requires-python = ">=3.12"
+# Workspace root. It builds nothing itself: it holds the shared developer tools and their
+# settings. Each package under packages/ declares its own runtime dependencies.
 
-[tool.pytest.ini_options]
-pythonpath = ["src"]
-addopts = "-p no:cacheprovider"
+[project]
+name = "pact"
+version = "0.1.0"
+description = "PACT: software for an autonomous plume-tracking payload on the ISS"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+# --- Dependencies -----------------------------------------------------------------------------
+# Lower bounds only; uv.lock pins the exact versions and hashes.
+
+[dependency-groups]
+# Every workspace member, so that a plain `uv sync` installs them all in editable form.
+workspace = ["pact-flight"]
+lint = [
+    "codespell>=2.4.2",
+    "deptry>=0.25.1",
+    "import-linter>=2.12",
+    "ruff>=0.16",
+]
+types = ["pyrefly>=1.5"]
+test = [
+    "coverage>=7.15",
+    "hypothesis>=6.170",
+    "pytest>=9.1",
+    "pytest-cov>=7.1",
+    "pytest-randomly>=5.0",
+    "pytest-timeout>=2.4",
+    "pytest-xdist>=3.8",
+]
+audit = ["pip-audit>=2.10"]
+dev = [
+    { include-group = "workspace" },
+    { include-group = "lint" },
+    { include-group = "types" },
+    { include-group = "test" },
+    { include-group = "audit" },
+]
+
+[tool.uv]
+package = false
+required-version = ">=0.11.3"
+# Skip releases younger than a week: compromised uploads are usually pulled within days.
+exclude-newer = "7 days"
+# Locking fails unless every dependency has a wheel (or source) for these machines.
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
+]
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+pact-flight = { workspace = true }
+
+# --- Lint and format --------------------------------------------------------------------------
 
 [tool.ruff]
 line-length = 100
+target-version = "py314"
+src = ["packages/*/src"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B"]
+# Every stable rule is on, and exceptions are listed here with a reason. A ruff upgrade can
+# therefore add rules, but only when uv.lock changes.
+select = ["ALL"]
+ignore = [
+    "COM812", # conflicts with the formatter
+    "CPY",    # no copyright header has been chosen
+    "D203",   # conflicts with D211
+    "D213",   # conflicts with D212
+    "EM",     # literal messages in `raise` are clear enough
+    "FIX",    # TODOs are allowed; the TD rules require an author and an issue link
+    "TRY003", # same reason as EM
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = [
+    "D",       # test names describe the behaviour
+    "INP001",  # test directories are not packages
+    "PLR2004", # literal expected values
+    "S101",    # pytest uses assert
+    "SLF001",  # tests may reach into internals
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15 # NPR 7150.2D SWE-220 limit for safety-critical code, applied everywhere
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.codespell]
+skip = "uv.lock,.git,.venv"
+
+# --- Types ------------------------------------------------------------------------------------
+
+[tool.pyrefly]
+preset = "strict"
+python-version = "3.14"
+python-platform = ["linux", "win32"]
+project-includes = ["packages/*/src/**/*.py", "packages/*/tests/**/*.py"]
+min-severity = "warn"
+
+[tool.pyrefly.errors]
+unused-type-ignore = "error"
+
+# --- Architecture -----------------------------------------------------------------------------
+
+[tool.importlinter]
+root_packages = ["pact.flight"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "flight-without-ml-frameworks"
+name = "Flight code does not import machine-learning training frameworks"
+type = "forbidden"
+source_modules = ["pact.flight"]
+forbidden_modules = ["jax", "tensorflow", "torch", "torchvision"]
+
+# --- Tests ------------------------------------------------------------------------------------
+
+[tool.pytest]
+minversion = "9.0"
+strict = true
+testpaths = ["packages", "tests"]
+addopts = ["-ra", "--import-mode=importlib"]
+filterwarnings = ["error"]
+timeout = "60"
+markers = [
+    "slow: takes more than a few seconds",
+    "hardware: needs a physical device attached",
+]
+
+[tool.coverage.run]
+branch = true
+source_dirs = ["packages"]
+omit = ["*/tests/*"]
+relative_files = true
+parallel = true
+
+[tool.coverage.report]
+fail_under = 90
+# `pact` is a namespace package; without this, files that no test imports are left out.
+include_namespace_packages = true
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "@(typing\\.)?overload",
+    "assert_never\\(",
+]
