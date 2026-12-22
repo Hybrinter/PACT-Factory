@@ -4,14 +4,14 @@ environment:
   resources: {cpus: 2, memory_gb: 4}
 checks:
   - {id: lint, kind: static, run: "ruff check --no-cache .", timeout: 5m}
-  # Runs all of tests/, so tests/acceptance/ is picked up as soon as it exists.
-  # Only src/** is listed under covers: with tests/** there too, deleting the covered files
+  # Runs every package's tests, plus tests/acceptance/ as soon as it exists.
+  # Only source is listed under covers: with the tests there too, deleting the covered files
   # would leave no tests to run, and the check would fail without proving anything.
-  - {id: tests, kind: test, run: "pytest -q tests", covers: ["src/**"], timeout: 5m}
+  - {id: tests, kind: test, run: "pytest -q -p no:cacheprovider", covers: ["packages/*/src/**"], timeout: 5m}
 protected:
   - "tests/acceptance/**"
   - "pyproject.toml"
-  - "requirements-dev.txt"
+  - "uv.lock"
   # None of the paths below exist yet. At the root or in a subdirectory, such a file can replace
   # the pytest or ruff settings in pyproject.toml, or change which tests are collected.
   - "**/pyproject.toml"
@@ -36,13 +36,13 @@ forbid_added:
   - '\bpytest\.(skip|xfail|importorskip)\b'
   - '\bunittest\.(skip|expectedFailure)'
   - '__test__\s*='
-tests: ["tests/**"]
+tests: ["tests/**", "packages/*/tests/**"]
 acceptance_dir: tests/acceptance/
-components: {roots: ["src/*/"], max_changed_lines: 400}
+components: {roots: ["packages/*/"], max_changed_lines: 400}
 automerge:
   # The only behavioural check is a small set of example-based unit tests, and nothing checks
   # the tests themselves, so both wait for the owner.
-  - {paths: ["src/**"], needs: [owner]}
-  - {paths: ["tests/**"], needs: [owner]}
+  - {paths: ["packages/*/src/**"], needs: [owner]}
+  - {paths: ["tests/**", "packages/*/tests/**"], needs: [owner]}
 approvers: [Hybrinter]
 landing: approve

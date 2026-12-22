@@ -1,3 +1,42 @@
 # PACT-Factory
 
-Repository managed with [software-factory](https://github.com/Hybrinter/software-factory).
+Software for PACT, an autonomous plume-tracking payload for the ISS. The repository is managed
+with [software-factory](https://github.com/Hybrinter/software-factory).
+
+## Setup
+
+Install [uv](https://docs.astral.sh/uv/) 0.11.3 or newer, then run `uv sync`. It installs Python
+3.14, every package in the workspace and all developer tools, at the versions in `uv.lock`.
+
+## Checks
+
+| Check | Command |
+| --- | --- |
+| Lock file is current | `uv lock --check` |
+| Lint | `uv run ruff check` |
+| Format | `uv run ruff format --check` |
+| Types | `uv run pyrefly check` |
+| Import rules | `uv run lint-imports` |
+| Declared dependencies | `uv run deptry packages/flight/src --config packages/flight/pyproject.toml` |
+| Spelling | `uv run codespell` |
+| Tests and coverage | `uv run pytest --cov` (add `-n auto` to run in parallel) |
+| Known vulnerabilities | `uv export -q --no-emit-workspace -o audit.txt && uv run pip-audit --disable-pip -r audit.txt` |
+
+Build a package with `uv build --package pact-flight`. Write its software bill of materials with
+`uv export --package pact-flight --no-dev --format cyclonedx1.5`.
+
+## Layout
+
+Each directory under `packages/` is a separately built package that shares the `pact` namespace,
+so `packages/flight` is imported as `pact.flight`. To add one:
+
+1. Create `packages/<name>/` following `packages/flight`: a `pyproject.toml`, code in
+   `src/pact/<name>/` with an empty `py.typed`, tests in `tests/`, and a copy of `LICENSE` so
+   that the built package includes it. Do not create `src/pact/__init__.py`.
+2. In the root `pyproject.toml`, add it to the `workspace` dependency group, to
+   `[tool.uv.sources]` and to import-linter's `root_packages`.
+3. Run `uv sync`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

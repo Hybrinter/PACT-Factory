@@ -1,4 +1,4 @@
-"""Minimal starter module for onboarding PACT-Factory."""
+"""Minimal starter module for the pact.flight package."""
 
 
 def greet(name: str = "world") -> str:
