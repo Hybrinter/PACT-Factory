@@ -1,0 +1,48 @@
+version: 1
+environment:
+  containerfile: .factory/Containerfile
+  resources: {cpus: 2, memory_gb: 4}
+checks:
+  - {id: lint, kind: static, run: "ruff check --no-cache .", timeout: 5m}
+  # Runs all of tests/, so tests/acceptance/ is picked up as soon as it exists.
+  # Only src/** is listed under covers: with tests/** there too, deleting the covered files
+  # would leave no tests to run, and the check would fail without proving anything.
+  - {id: tests, kind: test, run: "pytest -q tests", covers: ["src/**"], timeout: 5m}
+protected:
+  - "tests/acceptance/**"
+  - "pyproject.toml"
+  - "requirements-dev.txt"
+  # None of the paths below exist yet. At the root or in a subdirectory, such a file can replace
+  # the pytest or ruff settings in pyproject.toml, or change which tests are collected.
+  - "**/pyproject.toml"
+  - "conftest.py"
+  - "**/conftest.py"
+  - "pytest.ini"
+  - "**/pytest.ini"
+  - ".pytest.ini"
+  - "**/.pytest.ini"
+  - "tox.ini"
+  - "**/tox.ini"
+  - "setup.cfg"
+  - "**/setup.cfg"
+  - "ruff.toml"
+  - "**/ruff.toml"
+  - ".ruff.toml"
+  - "**/.ruff.toml"
+forbid_added:
+  - '#.*\b[nN][oO][qQ][aA]\b'
+  - 'isort:\s*(skip|off)'
+  - '\bmark\.(skip|xfail)'
+  - '\bpytest\.(skip|xfail|importorskip)\b'
+  - '\bunittest\.(skip|expectedFailure)'
+  - '__test__\s*='
+tests: ["tests/**"]
+acceptance_dir: tests/acceptance/
+components: {roots: ["src/*/"], max_changed_lines: 400}
+automerge:
+  # The only behavioural check is a small set of example-based unit tests, and nothing checks
+  # the tests themselves, so both wait for the owner.
+  - {paths: ["src/**"], needs: [owner]}
+  - {paths: ["tests/**"], needs: [owner]}
+approvers: [Hybrinter]
+landing: approve
