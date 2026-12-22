@@ -22,6 +22,9 @@ Install [uv](https://docs.astral.sh/uv/) 0.11.3 or newer, then run `uv sync`. It
 | Tests and coverage | `uv run pytest --cov` (add `-n auto` to run in parallel) |
 | Known vulnerabilities | `uv export -q --no-emit-workspace -o audit.txt && uv run pip-audit --disable-pip -r audit.txt` |
 
+[CI](.github/workflows/ci.yml) runs all of these on every pull request and daily, with the tests on
+Linux x86, Linux ARM and Windows. It also installs each built package by itself.
+
 Build a package with `uv build --package pact-flight`. Write its software bill of materials with
 `uv export --package pact-flight --no-dev --format cyclonedx1.5`.
 

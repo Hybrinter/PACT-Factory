@@ -1,0 +1,156 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * *" # daily, to catch newly published vulnerabilities
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.14.0" # keep equal to .factory/Containerfile
+  UV_LOCKED: "1" # fail if uv.lock is out of date instead of updating it
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  static:
+    name: Static analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Install
+        id: install
+        run: uv sync
+      # Each check runs even if an earlier one failed, so one run reports every problem.
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run ruff check --output-format github
+      - name: Format
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run ruff format --check
+      - name: Types
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run pyrefly check
+      - name: Import rules
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run lint-imports
+      - name: Declared dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          failed=0
+          for package in packages/*/; do
+            echo "== $package"
+            uv run deptry "${package}src" --config "${package}pyproject.toml" || failed=1
+          done
+          exit "$failed"
+      - name: Spelling
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run codespell
+
+  test:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The payload computer is ARM Linux; development happens on Windows.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Test with coverage
+        run: uv run pytest --cov -n auto -m "not hardware"
+
+  package:
+    name: Packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Build every package
+        run: uv build --all-packages --out-dir dist
+      # A package that only works because the workspace installs its siblings fails here.
+      - name: Install and import each wheel by itself
+        run: |
+          for package in packages/*/; do
+            name=$(basename "$package")
+            echo "== pact-$name"
+            uv venv --quiet "$RUNNER_TEMP/$name"
+            uv export --quiet --package "pact-$name" --no-dev --no-emit-workspace \
+              --output-file "$RUNNER_TEMP/$name.txt"
+            uv pip install --python "$RUNNER_TEMP/$name" --find-links dist \
+              --constraints "$RUNNER_TEMP/$name.txt" "pact-$name"
+            (cd "$RUNNER_TEMP" && "$name/bin/python" -c "import pact.$name; print(pact.$name.__file__)")
+          done
+      - name: Write a bill of materials for each package
+        run: |
+          for package in packages/*/; do
+            name=$(basename "$package")
+            uv export --quiet --package "pact-$name" --no-dev --format cyclonedx1.5 \
+              --output-file "dist/pact-$name.cdx.json"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+
+  audit:
+    name: Known vulnerabilities
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Audit every locked dependency
+        run: |
+          uv export --quiet --all-packages --no-emit-workspace --output-file "$RUNNER_TEMP/audit.txt"
+          uv run pip-audit --disable-pip -r "$RUNNER_TEMP/audit.txt"
+
+  # The one check to require in branch protection. Add every new job to `needs`.
+  ci:
+    name: CI passed
+    if: ${{ always() }}
+    needs: [static, test, package, audit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
