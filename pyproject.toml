@@ -109,6 +109,9 @@ preset = "strict"
 python-version = "3.14"
 python-platform = ["linux", "win32"]
 project-includes = ["packages/*/src/**/*.py", "packages/*/tests/**/*.py"]
+# By default Pyrefly skips everything on the site-packages path. On Linux that includes the
+# source of our own packages, because they are installed in editable mode.
+disable-project-excludes-heuristics = true
 min-severity = "warn"
 
 [tool.pyrefly.errors]

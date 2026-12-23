@@ -2,18 +2,40 @@ version: 1
 environment:
   containerfile: .factory/Containerfile
   resources: {cpus: 2, memory_gb: 4}
+# The same checks as .github/workflows/ci.yml, except those that need the network (package builds
+# and the vulnerability audit) or another machine (Windows and ARM). Keep the two in step.
 checks:
   - {id: lint, kind: static, run: "ruff check --no-cache .", timeout: 5m}
+  - {id: format, kind: static, run: "ruff format --no-cache --check .", timeout: 5m}
+  - {id: types, kind: static, run: "pyrefly check", timeout: 10m}
+  - {id: imports, kind: static, run: "lint-imports --no-cache", timeout: 5m}
+  - id: dependencies
+    kind: static
+    run: >-
+      failed=0;
+      for package in packages/*/; do
+      deptry "${package}src" --config "${package}pyproject.toml" || failed=1;
+      done;
+      exit "$failed"
+    timeout: 5m
+  - {id: spelling, kind: static, run: "codespell", timeout: 5m}
   # Runs every package's tests, plus tests/acceptance/ as soon as it exists.
   # Only source is listed under covers: with the tests there too, deleting the covered files
   # would leave no tests to run, and the check would fail without proving anything.
-  - {id: tests, kind: test, run: "pytest -q -p no:cacheprovider", covers: ["packages/*/src/**"], timeout: 5m}
+  # `red_run` is used to prove that tests fail without the code. It leaves coverage out, because
+  # missing the coverage floor would look like such a failure.
+  - id: tests
+    kind: test
+    run: "COVERAGE_FILE=/tmp/.coverage pytest -q -p no:cacheprovider --cov"
+    red_run: "pytest -q -p no:cacheprovider"
+    covers: ["packages/*/src/**"]
+    timeout: 5m
 protected:
   - "tests/acceptance/**"
   - "pyproject.toml"
   - "uv.lock"
   # None of the paths below exist yet. At the root or in a subdirectory, such a file can replace
-  # the pytest or ruff settings in pyproject.toml, or change which tests are collected.
+  # a tool's settings in pyproject.toml, or change which tests are collected.
   - "**/pyproject.toml"
   - "conftest.py"
   - "**/conftest.py"
@@ -29,9 +51,20 @@ protected:
   - "**/ruff.toml"
   - ".ruff.toml"
   - "**/.ruff.toml"
+  - "pyrefly.toml"
+  - "**/pyrefly.toml"
+  - ".importlinter"
+  - ".coveragerc"
+  - ".coveragerc.toml"
+  - ".codespellrc"
 forbid_added:
   - '#.*\b[nN][oO][qQ][aA]\b'
   - 'isort:\s*(skip|off)'
+  - '#\s*fmt:\s*(off|skip)'
+  - '#\s*type:\s*ignore'
+  - '#\s*(pyrefly|pyright|mypy):\s*ignore'
+  - '#\s*pragma:\s*no\s*(cover|branch)'
+  - 'codespell:\s*ignore'
   - '\bmark\.(skip|xfail)'
   - '\bpytest\.(skip|xfail|importorskip)\b'
   - '\bunittest\.(skip|expectedFailure)'
