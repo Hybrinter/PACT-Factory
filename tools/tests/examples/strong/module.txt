@@ -5,6 +5,8 @@ from enum import Enum
 from functools import cache
 from typing import Protocol, override
 
+from pact.demo.units import Seconds
+
 
 class Mode(Enum):
     """What the camera does."""
@@ -54,6 +56,16 @@ def scaled(value: float, gain: float = 2.0, *, offset: float = 1.0) -> float:
     return value * gain + offset
 
 
+def half(duration: Seconds) -> Seconds:
+    """Return a number with a unit."""
+    return duration * 0.5
+
+
+def never() -> Seconds:
+    """This, too, is already as plain as a stub."""
+    return Seconds(0)
+
+
 def countdown(start: int) -> Iterator[int]:
     """This stays a generator when it is broken."""
     for step in range(start):
@@ -61,7 +73,11 @@ def countdown(start: int) -> Iterator[int]:
 
 
 def wait_until(ready: Callable[[], bool], limit: int) -> int:
-    """Poll a bounded number of times."""
+    """Poll a bounded number of times.
+
+    Raises:
+        TimeoutError: If the limit is reached.
+    """
     for attempt in range(limit):
         if ready():
             return attempt

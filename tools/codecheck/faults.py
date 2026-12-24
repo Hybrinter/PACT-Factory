@@ -43,6 +43,7 @@ EMPTY = {
     "frozenset": ["frozenset()"],
 }
 LONGEST_TEXT = 60
+UNITS = "packages/*/src/**/units.py"
 
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
 
@@ -96,7 +97,8 @@ class Fault:
     target: Target
     kind: Kind
     place: int  # a node in walk order, or the position of a default
-    choice: int  # which of the replacements
+    choice: int = 0  # which of the replacements
+    stub: str = ""  # what a stub returns
 
 
 @dataclass(frozen=True)
@@ -257,7 +259,49 @@ def defaults(function: Function) -> list[ast.expr | None]:
     return [*function.args.defaults, *function.args.kw_defaults]
 
 
-def stubs(function: Function) -> list[str]:
+def first_line(function: Function) -> int:
+    """Give the line where a function starts for Python, which is that of its first decorator."""
+    return min([function.lineno, *(d.lineno for d in function.decorator_list)])
+
+
+def unit_types(root: Path) -> dict[str, str]:
+    """Map every unit to the plain number behind it."""
+    found: dict[str, str] = {}
+    for path in root.glob(UNITS):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            match node:
+                case ast.TypeAlias(name=ast.Name(id=name), value=ast.Name(id=number)):
+                    found[name] = number
+                case ast.Assign(
+                    targets=[ast.Name(id=name)],
+                    value=ast.Call(func=ast.Name(id="NewType"), args=[_, ast.Name(id=number)]),
+                ):
+                    found[name] = number
+                case _:
+                    pass
+    return found
+
+
+def is_plain(function: Function, value: str, units: dict[str, str]) -> bool:
+    """Tell whether a function already does nothing but return some plain value."""
+    documented = ast.get_docstring(function) is not None
+    last = function.body[-1]
+    if len(function.body) != 1 + documented or not isinstance(last, ast.Return):
+        return False
+    real = last.value or ast.Constant(value=None)
+    if isinstance(real, ast.Call) and last_name(real) in units and len(real.args) == 1:
+        real = real.args[0]
+    if ast.unparse(real) == value:
+        return True
+    plain = ast.parse(value, mode="eval").body
+    return (
+        isinstance(real, ast.Constant)
+        and isinstance(plain, ast.Constant)
+        and real.value == plain.value
+    )
+
+
+def stubs(function: Function, units: dict[str, str]) -> list[str]:
     """List plain values of the right type, where the type is known, to return instead."""
     returned = function.returns
     if returned is None:
@@ -269,23 +313,21 @@ def stubs(function: Function) -> list[str]:
         for a in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)
         if a.annotation and ast.unparse(a.annotation) == kind
     ]
-    values = EMPTY.get(last_name(returned) or kind, same[:1] or ["None"])
-    last = function.body[-1]
-    real = ast.unparse(last.value) if isinstance(last, ast.Return) and last.value else "None"
-    documented = ast.get_docstring(function) is not None
-    whole = len(function.body) == 1 + documented
-    return [value for value in values if not (whole and value == real)]
+    name = last_name(returned) or kind
+    values = EMPTY.get(units.get(name, name), same[:1] or ["None"])
+    return [value for value in values if not is_plain(function, value, units)]
 
 
 def plan(root: Path, paths: list[str]) -> list[tuple[Target, list[Fault]]]:
     """List every function in some files with every fault it can have, in a fixed order."""
     found: list[tuple[Target, list[Fault]]] = []
+    units = unit_types(root)
     for path in paths:
         tree = ast.parse((root / path).read_text(encoding="utf-8"))
         for position, (name, node) in enumerate(functions(tree)):
-            line = min([node.lineno, *(d.lineno for d in node.decorator_list)])
-            target = Target(path, name, line, node.end_lineno or node.lineno, position)
-            faults = [Fault(target, Kind.STUB, 0, n) for n in range(len(stubs(node)))]
+            end = node.end_lineno or node.lineno
+            target = Target(path, name, first_line(node), end, position)
+            faults = [Fault(target, Kind.STUB, 0, stub=value) for value in stubs(node, units)]
             faults += [
                 Fault(target, Kind.RAISE if isinstance(piece, ast.Raise) else Kind.CODE, place, n)
                 for place, piece in pieces(node)
@@ -353,7 +395,7 @@ def seed(source: str, path: str, fault: Fault) -> Seeded:
     dead = ast.If(test=ast.Constant(value=False), body=copy.deepcopy(function.body), orelse=[])
     Undeclared().visit(dead)
     if fault.kind is Kind.STUB:
-        value = stubs(function)[fault.choice]
+        value = fault.stub
         line, text = function.lineno, f"the whole body became `return {value}`"
         result = ast.Return(value=ast.parse(value, mode="eval").body)
         function.body = [ast.copy_location(result, function)]

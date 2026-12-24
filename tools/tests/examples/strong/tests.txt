@@ -8,6 +8,7 @@ from hypothesis import strategies as st
 
 from pact.demo import module
 from pact.demo.module import Mode
+from pact.demo.units import Seconds
 
 SMALL = st.integers(0, 50)
 REAL = st.integers(-1000, 1000).map(float)
@@ -38,12 +39,18 @@ def test_triangle_again(size: int) -> None:
 def test_constants() -> None:
     assert module.horizon() == 20.0
     assert module.zero() == 0
+    assert module.never() == 0.0
 
 
 @given(REAL)
 def test_scaled(value: float) -> None:
     assert module.scaled(value) == value + value + 1.0
     assert module.scaled(value, 3.0, offset=0.0) == value + value + value
+
+
+@given(REAL)
+def test_half(duration: float) -> None:
+    assert module.half(Seconds(duration)) + module.half(Seconds(duration)) == duration
 
 
 @given(SMALL)

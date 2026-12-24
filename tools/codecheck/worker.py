@@ -23,7 +23,7 @@ import hypothesis
 import pytest
 from _pytest.runner import runtestprotocol
 
-from codecheck import faults
+from codecheck import errors, faults
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -68,6 +68,7 @@ class Fact:
     all_inputs: set[str] = field(default_factory=set[str])
     possible: int = 0  # how many inputs exist, if they are all enums and booleans
     reentered: bool = False
+    left: set[errors.Lineage] = field(default_factory=set[errors.Lineage])  # errors that came out
 
     @property
     def exhausted(self) -> bool:
@@ -154,6 +155,7 @@ class Watcher:
         self.test = 0
         self.in_property = False
         self.busy = False
+        self.thrown: BaseException | None = None
 
     def owner(self, code: CodeType) -> int | None:
         """Find the function that some code belongs to; code inside it counts too."""
@@ -192,6 +194,20 @@ class Watcher:
             outer = outer.f_back
         self.busy = False
         return None
+
+    def threw(self, code: CodeType, _offset: int, error: BaseException) -> None:
+        """Remember an error from a `with` block, which a context manager only passes back."""
+        if self.owner(code) is not None:
+            self.thrown = error
+
+    def left(self, code: CodeType, _offset: int, error: BaseException) -> None:
+        """Note that an error came out of a function."""
+        number = None if self.busy else self.owner(code)
+        if number is None or error is self.thrown:
+            return
+        target = self.targets[number]
+        if (code.co_qualname, code.co_firstlineno) == (target.name, target.line):
+            self.facts[number].left |= {errors.lineage(error)} - {()}
 
     def note_inputs(self, fact: Fact, code: CodeType, values: object) -> None:
         """Remember the arguments of a call."""
@@ -292,14 +308,16 @@ class Plugin:
 
     def baseline(self, items: list[pytest.Item], watcher: Watcher) -> bool:
         """Watch every test run once; tell whether they all passed."""
-        monitoring = sys.monitoring
+        monitoring, events = sys.monitoring, sys.monitoring.events
         monitoring.use_tool_id(TOOL, "strength")
-        monitoring.register_callback(TOOL, monitoring.events.PY_START, watcher.entered)
+        monitoring.register_callback(TOOL, events.PY_START, watcher.entered)
+        monitoring.register_callback(TOOL, events.PY_THROW, watcher.threw)
+        monitoring.register_callback(TOOL, events.PY_UNWIND, watcher.left)
         for number, item in enumerate(items):
             watcher.test = number
             test = getattr(item, "obj", None)
             watcher.in_property = bool(getattr(test, "is_hypothesis_test", False))
-            monitoring.set_events(TOOL, monitoring.events.PY_START)
+            monitoring.set_events(TOOL, events.PY_START | events.PY_THROW | events.PY_UNWIND)
             begun = time.perf_counter()
             passed = self.passes(item)
             self.seconds.append(time.perf_counter() - begun)

@@ -16,6 +16,12 @@ from hypothesis import strategies as st
 
 from pact.demo import module
 """
+UNITS = """
+from typing import NewType
+
+type Unitless = float
+Seconds = NewType("Seconds", float)
+"""
 DOUBLE = "def double(x: int) -> int:\n    return x * 2\n"
 TESTED = """
 @given(st.integers())
@@ -28,7 +34,8 @@ def judge(root: Path, module: str, tests: str, *options: str) -> tuple[int, str]
     """Judge one module and its tests; return the exit code and what was printed."""
     source = root / "packages/demo/src/pact/demo/module.py"
     checks = root / "packages/demo/tests/test_module.py"
-    for path, content in ((source, module), (checks, tests)):
+    units = source.with_name("units.py")
+    for path, content in ((source, module), (checks, tests), (units, UNITS)):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
     done = subprocess.run(
@@ -76,6 +83,7 @@ def test_tests_that_prove_little_are_found_out(tmp_path: Path) -> None:
         "never_tested": {"FAULTS"},
         "_helper": {"FAULTS"},
         "unseen_error": {"FAULTS"},
+        "rounded_away": {"PROPERTY"},
         "special_case": {"FAULTS"},
         "factorial": {"RECUR"},
         "under_a_condition": {"PROPERTY"},
@@ -148,6 +156,131 @@ def test_leftover_state_is_reported(tmp_path: Path) -> None:
     code, printed = judge(tmp_path, KEEPS_STATE, tests, "--jobs", "1")
     assert code == 1
     assert ": STATE " in printed
+
+
+PROMISES = '''
+class LostError(OSError):
+    """The sensor is gone."""
+
+
+def documented(x: int) -> int:
+    """Raise both a promised error and a subclass of one.
+
+    Raises:
+        ValueError: If `x` is negative.
+        OSError: If `x` is large.
+    """
+    if x < 0:
+        raise ValueError
+    if x > 10:
+        raise LostError
+    return x * 2
+
+
+def unseen(x: int) -> int:
+    """Promise an error that no test sees.
+
+    Raises:
+        KeyError: Never in these tests.
+    """
+    return x * 3
+
+
+def silent(x: int) -> int:
+    """Pass on an error without a word."""
+    return x * _positive(x)
+
+
+def _positive(x: int) -> int:
+    if x < 0:
+        raise LostError
+    return x
+
+
+def caught(x: int) -> int:
+    """Handle an error, so that nothing comes out."""
+    try:
+        return silent(x)
+    except OSError:
+        return -1
+
+
+def handed_on(call: Callable[[int], int], x: int) -> int:
+    """Let through whatever a test makes up."""
+    return call(x) * 2
+
+
+def replaced(call: Callable[[int], int], x: int) -> int:
+    """Let through an error of a kind that a test extended.
+
+    Raises:
+        OSError: If the call fails.
+    """
+    return call(x) * 2
+
+
+@contextmanager
+def doubled(x: int) -> Iterator[int]:
+    """Pass back an error that was raised in the `with` block."""
+    yield x * 2
+'''
+PROMISES_TESTS = """
+import pytest
+
+
+class MadeUpError(Exception):
+    pass
+
+
+class FakeError(OSError):
+    pass
+
+
+def refuse(x: int) -> int:
+    raise MadeUpError
+
+
+def fail(x: int) -> int:
+    raise FakeError
+
+
+@given(st.integers(-20, 20))
+def test_all(x: int) -> None:
+    assert module.unseen(x) == x + x + x
+    assert module.caught(x) == (x * x if x >= 0 else -1)
+    assert module.handed_on(abs, x) == abs(x) + abs(x)
+    with pytest.raises(MadeUpError):
+        module.handed_on(refuse, x)
+    assert module.replaced(abs, x) == abs(x) + abs(x)
+    with pytest.raises(OSError):
+        module.replaced(fail, x)
+    with module.doubled(x) as result:
+        assert result == x + x
+    with pytest.raises(ValueError), module.doubled(x):
+        raise ValueError
+    if x < 0:
+        with pytest.raises(ValueError):
+            module.documented(x)
+        with pytest.raises(OSError):
+            module.silent(x)
+    elif x > 10:
+        with pytest.raises(OSError):
+            module.documented(x)
+    else:
+        assert module.documented(x) == x + x
+        assert module.silent(x) == x**2
+"""
+
+
+def test_errors_are_compared_with_the_docstring(tmp_path: Path) -> None:
+    imports = (
+        "from collections.abc import Callable, Iterator\nfrom contextlib import contextmanager\n"
+    )
+    module = f"{imports}\n{PROMISES}"
+    code, printed = judge(tmp_path, module, IMPORTS + PROMISES_TESTS)
+    assert (code, rules_by_function(printed)) == (1, {"unseen": {"RAISES"}, "silent": {"RAISES"}})
+    assert "promises `KeyError`" in printed
+    assert "lets `LostError` out" in printed
 
 
 def test_no_functions_is_an_error(tmp_path: Path) -> None:

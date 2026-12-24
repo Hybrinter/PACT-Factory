@@ -2,6 +2,8 @@
 
 from collections.abc import Callable
 
+from pact.demo.units import Seconds
+
 
 def compared_with_itself(x: float) -> float:
     return x * 2.0
@@ -40,6 +42,10 @@ def unseen_error(x: float) -> float:
     if x > 1000.0:
         raise ValueError("too large")
     return x * 10.0
+
+
+def rounded_away(duration: Seconds) -> Seconds:
+    return Seconds(float(duration) * 13.0)
 
 
 def special_case(values: list[float]) -> float:
