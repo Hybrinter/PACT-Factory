@@ -61,7 +61,7 @@ def edit(path: str, old: str, new: str) -> list[str]:
         (CONTRACT, "max_changed_lines: 600", "max_changed_lines: 900", "from `600` to `900`"),
         (CONTRACT, "needs: [static, property]", "needs: [static]", "`automerge` changed"),
         (CONTRACT, "approvers: [", "approvers: [someone, ", "`approvers` changed"),
-        (CONTRACT, "landing: approve", "landing: auto", "from `approve` to `auto`"),
+        (CONTRACT, "landing: checks", "landing: auto", "from `checks` to `auto`"),
         (CI, "      - name: Types\n", "      - name: Typing\n", "Types` was removed"),
         (CI, "run: uv run codespell", "run: uv run codespell || true", "Spelling run` changed"),
         (

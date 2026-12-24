@@ -141,4 +141,7 @@ automerge:
   - {paths: ["packages/*/src/**"], needs: [static, test, property]}
   - {paths: ["tests/**", "packages/*/tests/**"], needs: [static, property]}
 approvers: [Hybrinter]
-landing: approve
+# A finished feature lands without a second approval once every required check passes, here and in
+# CI. The gate still waits for the owner if something needs them, such as an analysis, a check that
+# was never shown to fail before the work, or a recent revert.
+landing: checks
