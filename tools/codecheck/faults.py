@@ -46,6 +46,7 @@ LONGEST_TEXT = 60
 UNITS = "packages/*/src/**/units.py"
 
 type Function = ast.FunctionDef | ast.AsyncFunctionDef
+type Place = tuple[str, str, int]  # the file, qualified name and first line of a function
 
 
 def swaps(*pairs: tuple[str, str]) -> dict[type[ast.cmpop], type[ast.cmpop]]:
