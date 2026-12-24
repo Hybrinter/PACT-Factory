@@ -22,7 +22,13 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `proof` | Every component, once a proof exists | Critical logic meets approved contracts (section 5) |
 | `guard` | Every pull request, in CI | No check became weaker (below) |
 
-A finished feature runs every test, and `strength` on everything it changed, before it is offered for `main`. A nightly run covers the whole repository with more examples.
+**A finished feature,** before it is offered for `main`, runs every required check above on everything it changed, and `tests-all`: every test in the repository, with 1,000 random inputs for each property test instead of 100.
+
+**Every night,** on `main` and on each open feature, `tests-nightly` runs every test with 10,000 inputs, and `strength-nightly` judges the whole repository. A failure blocks nothing. The factory opens an issue labelled `nightly-failed` and closes it once the check passes again.
+
+- **New inputs each time.** The per-component checks try the same inputs on every run, so that a builder never fails by bad luck. `tests-all` and `tests-nightly` use a new seed, and print the command options that repeat the run. They can therefore find an old fault that the change did not cause.
+- **`strength-nightly` uses the usual inputs.** With more, the tests would notice more faults, so it would be more lenient than the check on each component. With new ones, a function close to the limit would pass one night and fail the next.
+- A test that sets its own `max_examples` keeps it in all of these runs.
 
 **`guard`: checks may not weaken over time.** It compares a pull request with `main` and fails if a check, rule, protected path or CI step is gone, a limit is looser, or an exception was added. It also fails for a change it cannot judge: any edit to an existing checker, an existing test in `tools/tests/` or `tests/acceptance/`, the container recipe, a new CI workflow, or a setting it does not know. Making a check stricter, adding one, and updating versions pass.
 
@@ -133,12 +139,20 @@ checks:                                      # added; `tests` gains the test pat
   - id: tests-all
     kind: test
     stage: feature
-    run: "pytest -q -p no:cacheprovider"
+    run: 'python -P tools/codecheck/deep.py --examples 1000 --seed "$FACTORY_SEED"'
+    covers: ["packages/*/src/**"]
     timeout: 1h
+  - id: tests-nightly
+    kind: test
+    stage: nightly
+    run: 'python -P tools/codecheck/deep.py --examples 10000 --seed "$FACTORY_SEED"'
+    covers: ["packages/*/src/**"]
+    timeout: 4h
   - id: strength-nightly
     kind: mutation
     stage: nightly
-    run: "python -P tools/codecheck/strength.py . --all --examples 1000 --seed $FACTORY_SEED"
+    run: "python -P tools/codecheck/strength.py --jobs 2"
+    covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
     timeout: 4h
   # Add with the first proof; it cannot pass before one exists.
   - id: proof
@@ -200,7 +214,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 3. **Built.** `guard`, required on `main`.
 4. **Built, report only.** `strength`. It runs in CI and in `tools/check.py`, but cannot stop a merge. Make it required once it has judged real components without wrong reports: remove `required: false` from the contract, `continue-on-error` from CI and `strength` from `REPORTED` in `tools/check.py`.
 5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. `strength` then gained `RAISES` and plain numbers as stubs for functions that return a unit.
-6. Add the finished-feature and nightly runs.
+6. **Built.** The finished-feature and nightly runs. Until `strength` is required (step 4), a finished feature does not run it; the nightly run does.
 7. Build one real feature with the owner still reviewing. Add `acceptance` with it.
 8. Remove the owner rule from source and test paths.
 9. Add `proof` and the list of powerful calls with the first mode table or command limit.

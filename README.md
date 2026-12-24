@@ -37,6 +37,11 @@ Linux x86, Linux ARM and Windows. It also installs each built package by itself.
 `main` has [its own workflow](.github/workflows/guard.yml). If it fails on a change you want, add the
 label `weaker-checks-approved` before you approve the pull request.
 
+The factory also runs every test with many more random inputs: 1,000 for each property test before a
+finished feature is offered for `main`, and 10,000 every night. A nightly failure opens an issue.
+To repeat such a run, use the options it prints last:
+`uv run python -P tools/codecheck/deep.py --examples 10000 --seed <seed>`.
+
 [docs/checks/design.md](docs/checks/design.md) explains what the checks are for and what comes next.
 
 Build a package with `uv build --package pact-flight`. Write its software bill of materials with
