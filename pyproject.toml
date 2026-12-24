@@ -69,6 +69,11 @@ line-length = 100
 target-version = "py314"
 src = ["packages/*/src", "tools"]
 
+[tool.ruff.per-file-target-version]
+# Flight code will run on Python 3.12, which cannot parse some of what ruff writes for 3.14.
+"packages/**" = "py312"
+"tests/**" = "py312"
+
 [tool.ruff.lint]
 # Every stable rule is on, and exceptions are listed here with a reason. A ruff upgrade can
 # therefore add rules, but only when uv.lock changes.
