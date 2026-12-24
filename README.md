@@ -8,7 +8,8 @@ with [software-factory](https://github.com/Hybrinter/software-factory).
 Install [uv](https://docs.astral.sh/uv/) 0.11.3 or newer, then run `uv sync`. It installs Python
 3.14, every package in the workspace and all developer tools, at the versions in `uv.lock`.
 
-Then run `git config core.hooksPath .githooks` once in each clone. Every commit will then fix the
+Then run `git config core.hooksPath .githooks` once in each clone. Claude Code does both by itself
+when a session starts. Every commit will then fix the
 Python files in it first, and stop if that changed anything so that you can stage the result.
 
 ## Checks
@@ -52,12 +53,14 @@ Build a package with `uv build --package pact-flight`. Write its software bill o
 Each directory under `packages/` is a separately built package that shares the `pact` namespace,
 so `packages/flight` is imported as `pact.flight`. To add one:
 
-1. Create `packages/<name>/` following `packages/flight`: a `pyproject.toml`, code in
-   `src/pact/<name>/` with an empty `py.typed`, tests in `tests/`, and a copy of `LICENSE` so
-   that the built package includes it. Do not create `src/pact/__init__.py`.
-2. In the root `pyproject.toml`, add it to the `workspace` dependency group, to
-   `[tool.uv.sources]` and to import-linter's `root_packages`.
-3. Run `uv sync`.
+1. Run `uv run tools/new_package.py <name>`. It creates `packages/<name>/` and registers it in the
+   root `pyproject.toml`. A test fails if a package is not registered. Do not create
+   `src/pact/__init__.py`.
+2. Choose its place in the `package-layers` contract in the root `pyproject.toml`. A new package
+   starts at the top: it may import every other package, and none may import it.
+3. Run `uv sync`, then add code and tests.
+
+`guard` reports the changed layers, so the pull request needs the label `weaker-checks-approved`.
 
 ## License
 

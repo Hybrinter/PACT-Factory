@@ -69,11 +69,6 @@ jobs:
       - name: Spelling
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run codespell
-      # Only reported for now: a problem marks this step, but does not fail the job.
-      - name: Strength of the tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        continue-on-error: true
-        run: uv run python -P tools/codecheck/strength.py --verbose
 
   test:
     name: Tests (${{ matrix.os }})
@@ -149,7 +144,32 @@ jobs:
           uv export --quiet --all-packages --no-emit-workspace --output-file "$RUNNER_TEMP/audit.txt"
           uv run pip-audit --disable-pip -r "$RUNNER_TEMP/audit.txt"
 
-  # The one check to require in branch protection. Add every new job to `needs`.
+  # Only reported for now, so it is left out of `needs` below: neither a problem nor running out
+  # of time may stop a merge. A pull request checks what it affects; the daily run, everything.
+  strength:
+    name: Strength of the tests
+    if: ${{ github.event_name != 'push' }}
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # a pull request is checked out as a merge, whose first parent is its base
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Install
+        run: uv sync
+      - name: Strength
+        continue-on-error: true
+        env:
+          SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: uv run python -P tools/codecheck/strength.py --verbose --jobs 4 --since "$SINCE"
+
+  # The one check to require in branch protection. Add every new job to `needs`, unless it only
+  # reports.
   ci:
     name: CI passed
     if: ${{ always() }}

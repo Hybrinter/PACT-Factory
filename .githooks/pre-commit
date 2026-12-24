@@ -1,2 +1,2 @@
 #!/bin/sh
-exec uv run --no-sync tools/fix.py --commit
+exec uv run --frozen tools/fix.py --commit

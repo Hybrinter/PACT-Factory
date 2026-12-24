@@ -133,6 +133,16 @@ unused-type-ignore = "error"
 root_packages = ["pact.flight"]
 include_external_packages = true
 
+# Every package is listed here, highest first. A package may import those below it, never those
+# above it. Write `"pact.a | pact.b"` for two that may not import each other.
+[[tool.importlinter.contracts]]
+id = "package-layers"
+name = "Packages import only the packages below them"
+type = "layers"
+layers = [
+    "pact.flight",
+]
+
 [[tool.importlinter.contracts]]
 id = "flight-without-ml-frameworks"
 name = "Flight code does not import machine-learning training frameworks"
