@@ -44,13 +44,13 @@ checks:
     red_run: "pytest -q -p no:cacheprovider"
     covers: ["packages/*/src/**"]
     timeout: 5m
-  # Not required yet: `factory doctor` and CI run it, but it cannot stop a merge.
+  # Judges what a change touches and what imports that directly, or everything if a shared setting
+  # changed. A finished feature runs it once more, on all its components together.
   - id: strength
     kind: property
     run: "python -P tools/codecheck/strength.py --jobs 2"
     covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
     timeout: 20m
-    required: false
   # A finished feature runs this and every required check above, on everything it changed.
   - id: tests-all
     kind: test
@@ -117,9 +117,11 @@ tests: ["tests/**", "packages/*/tests/**"]
 acceptance_dir: tests/acceptance/
 components: {roots: ["packages/*/"], max_changed_lines: 600}
 automerge:
-  # The only behavioural check is a small set of example-based unit tests, and nothing checks
-  # the tests themselves, so both wait for the owner.
-  - {paths: ["packages/*/src/**"], needs: [owner]}
-  - {paths: ["tests/**", "packages/*/tests/**"], needs: [owner]}
+  # A component merges without the owner once every required check passes. `needs` names the kinds
+  # of check that must cover a path; if `factory doctor` flags one of them, the path waits for the
+  # owner again. No check of kind `test` covers the tests (see `tests` above): `strength` judges
+  # them. Protected files are refused whatever is written here.
+  - {paths: ["packages/*/src/**"], needs: [static, test, property]}
+  - {paths: ["tests/**", "packages/*/tests/**"], needs: [static, property]}
 approvers: [Hybrinter]
 landing: approve

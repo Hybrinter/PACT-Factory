@@ -12,7 +12,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `guard` | No check is weaker than on `main` |
 | `acceptance` | Tests that the owner approved, which nobody may change afterwards |
 | `tests` | Behavior, with at least 90% of branches covered |
-| `strength` | Tests notice when a function is broken. Only reported for now |
+| `strength` | Tests notice when a function is broken |
 
 - `fix` cannot shorten long strings or docstrings. Wrap those yourself.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
