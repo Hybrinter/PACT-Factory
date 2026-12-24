@@ -146,7 +146,7 @@ This is the contract once every step in section 8 is done. The checker code live
 ```yaml
 environment: {seed_env: FACTORY_SEED, changed_env: FACTORY_CHANGED}   # added keys
 format: "python tools/fix.py"
-checks:                                      # added; `tests` gains the test paths under covers
+checks:                                      # added
   - {id: rules, kind: static, run: "python -P tools/codecheck/rules.py", timeout: 5m}
   - {id: specs, kind: static, run: "python -P tools/codecheck/specs.py", timeout: 5m}
   - id: acceptance
@@ -156,7 +156,7 @@ checks:                                      # added; `tests` gains the test pat
     timeout: 5m
   - id: strength
     kind: property
-    run: "python -P tools/codecheck/strength.py . --jobs 2"
+    run: "python -P tools/codecheck/strength.py --jobs 2"
     covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
     timeout: 20m
   - id: tests-all
@@ -186,16 +186,16 @@ protected: ["tools/**", "packages/*/src/**/units.py"]   # added
 components: {roots: ["packages/*/"], max_changed_lines: 600}
 automerge:                                   # last step; replaces both owner rules
   - {paths: ["packages/*/src/**"], needs: [static, test, property]}
-  - {paths: ["tests/**", "packages/*/tests/**"], needs: [static, test, property]}
+  - {paths: ["tests/**", "packages/*/tests/**"], needs: [static, property]}
 ```
 
-Every per-component check must pass before anything merges, whatever `needs` lists.
+Every per-component check must pass before anything merges, whatever `needs` lists. Tests do not need `test`, because no check of that kind covers them: with the tests deleted, `tests` would fail without proving anything. `strength` covers them.
 
-**Before source and test changes stop waiting for the owner:**
+**Before source and test changes stopped waiting for the owner,** three things had to be true. All were by 2026-12-24:
 
 1. `rules`, `strength` and `acceptance` pass on `main` in the factory's own container, and `factory doctor` flags none of them.
 2. The bad module and the rule-dodging module are test fixtures, and both fail.
-3. One real feature has been built with every check on and the owner still reviewing.
+3. One real feature has been built with every check on and the owner still reviewing. This was the trial in step 7 of section 8.
 
 ## 7. Consequences
 
@@ -234,14 +234,14 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 1. **Built.** `rules` with `TEXT`, `LOOP`, `RECUR` and `COPY`; a `match` that misses a case is an error; `tools/fix.py` and `tools/check.py`; the edit and commit hooks; `AGENTS.md` and `CLAUDE.md`; 600 lines per component.
 2. **Built, in the factory.** Format before commit, which this repository's contract turns on, the list of changed files, and five attempts.
 3. **Built.** `guard`, required on `main`.
-4. **Built, report only.** `strength`. It runs in CI and in `tools/check.py`, but cannot stop a merge. Make it required once it has judged real components without wrong reports: remove `required: false` from the contract, both `continue-on-error` lines from its CI job, which joins `needs`, and `strength` from `REPORTED` in `tools/check.py`.
+4. **Built.** `strength`, required in the factory, in CI and in `tools/check.py`. A pull request may take 30 minutes for it in CI and a component 20 in the factory. The daily CI run checks everything and may take 4 hours.
 5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. `strength` then gained `RAISES` and plain numbers as stubs for functions that return a unit.
-6. **Built.** The finished-feature and nightly runs. Until `strength` is required (step 4), a finished feature does not run it; the nightly run does.
-7. **Started.** `acceptance` is built. One test in `tests/acceptance/` stays on `main`, so that the check always has something to run. Next, build one real feature with the owner still reviewing. The first is a trial that will not be merged: the measurement update of a Kalman filter.
-8. Remove the owner rule from source and test paths.
+6. **Built.** The finished-feature and nightly runs.
+7. **Built.** `acceptance`. One test in `tests/acceptance/` stays on `main`, so that the check always has something to run. One real feature was built with the owner still reviewing: the measurement update of a Kalman filter, a trial that was kept out of `main`. It passed every check.
+8. **Built.** Source and tests no longer wait for the owner. Components merge once every required check passes; the owner approves briefs and finished features.
 9. **Built,** before steps 7 and 8 were finished: `proof` and the list of powerful calls. It passes while nothing needs a proof. It is in place before the first mode table or command limit, because a brief can only ask for a proof if the contract has the check. That feature then adds the first entry to the list.
 
-**Open until step 7:** a test file that ends the test run early with a success code makes `tests` pass although a test fails (tested). This is one reason the owner rule stays until `strength` and `acceptance` are in place.
+**Still partly open:** a test file that ends the test run early with a success code makes `tests` pass although a test fails (tested). `strength` refuses such a file if it imports a module that is being judged, but not if it imports none of our code (tested). `acceptance` and `strength` still run their own tests then, so a component could only hide failures elsewhere. It cannot reach `main`: `tests-all` and CI split the tests over several processes, where ending early is an error (tested).
 
 ## 9. Rejected
 
