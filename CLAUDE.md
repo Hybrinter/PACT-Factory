@@ -11,6 +11,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
 | `guard` | No check is weaker than on `main` |
 | `acceptance` | Tests that the owner approved, which nobody may change afterwards |
+| `proof` | Critical functions meet their approved proofs for every input |
 | `tests` | Behavior, with at least 90% of branches covered |
 | `strength` | Tests notice when a function is broken |
 

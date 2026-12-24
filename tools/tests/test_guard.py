@@ -108,6 +108,13 @@ def test_other_changes_are_not_reported(path: str, old: str, new: str) -> None:
     assert edit(path, old, new) == []
 
 
+def test_the_list_of_powerful_calls_may_only_grow() -> None:
+    old, new = "powerful = [", 'powerful = ["pact.flight.example.Gimbal.move", '
+    assert edit(SETTINGS, old, new) == []
+    longer = FILES | {SETTINGS: FILES[SETTINGS].replace(old, new)}
+    assert "powerful` lost `pact.flight.example" in str(guard.problems(longer, FILES))
+
+
 @pytest.mark.parametrize(("path", "kind"), [(SETTINGS, "pyproject.toml"), (CONTRACT, "contract")])
 def test_no_setting_can_disappear_unless_that_is_known_to_be_harmless(path: str, kind: str) -> None:
     read = guard.tool_settings if path == SETTINGS else guard.yaml_settings

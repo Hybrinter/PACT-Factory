@@ -28,6 +28,7 @@ CHECKS: dict[str, list[list[str]]] = {
     ],
     "spelling": [["codespell"]],
     "acceptance": [["pytest", "-q", "tests/acceptance"]],
+    "proof": [[sys.executable, "-P", "tools/codecheck/proof.py"]],
     "tests": [["pytest", "-q", "--cov", "-n", "auto"]],
     "strength": [
         [sys.executable, "-P", "tools/codecheck/strength.py", "--since", "origin/main"],

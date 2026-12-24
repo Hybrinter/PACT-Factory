@@ -33,6 +33,15 @@ checks:
     run: "pytest -q -p no:cacheprovider tests/acceptance"
     covers: ["packages/*/src/**"]
     timeout: 5m
+  # Proves claims for every input instead of trying some. An acceptance row should name this check
+  # if it is about critical logic: mode changes, command limits, interlocks, or deleting data. Its
+  # file goes in tests/acceptance/proofs/, and tools/codecheck/proof.py says how to write one.
+  # Passes while nothing needs a proof.
+  - id: proof
+    kind: proof
+    run: "python -P tools/codecheck/proof.py --jobs 2"
+    covers: ["packages/*/src/**"]
+    timeout: 10m
   # Runs every package's tests, and tests/acceptance/ again.
   # Only source is listed under covers: with the tests there too, deleting the covered files
   # would leave no tests to run, and the check would fail without proving anything.

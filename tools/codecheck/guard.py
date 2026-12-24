@@ -63,7 +63,16 @@ OVERRIDES = {
     ".coveragerc.toml",
     ".codespellrc",
 }
-TOOLS = {"codespell", "coverage", "deptry", "importlinter", "pyrefly", "pytest", "ruff"}
+TOOLS = {
+    "codecheck",
+    "codespell",
+    "coverage",
+    "deptry",
+    "importlinter",
+    "pyrefly",
+    "pytest",
+    "ruff",
+}
 STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE, tokenize.TSTRING_MIDDLE}
 
 type Key = tuple[str, ...]
@@ -86,6 +95,7 @@ class Rule(Enum):
 # also matches everything below it. A setting that no pattern matches may not change.
 RULES: dict[str, dict[str, Rule]] = {
     "pyproject.toml": {
+        "codecheck powerful": Rule.GROW,
         "ruff src": Rule.GROW,
         "ruff line-length": Rule.LOWER,
         "ruff exclude": Rule.SHRINK,
@@ -227,7 +237,9 @@ def harm(rule: Rule, old: object, new: object) -> str | None:
     match rule:
         case Rule.GROW:
             lost = entries(old) - entries(new)
-            return f"lost {show(lost)}" if lost else None
+            if lost:
+                return f"lost {show(lost)}"
+            return "was removed" if new is None else None
         case Rule.SHRINK:
             gained = entries(new) - entries(old)
             return f"gained {show(gained)}" if gained else None

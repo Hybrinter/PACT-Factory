@@ -31,6 +31,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Spelling | `uv run codespell` |
 | Tests and coverage | `uv run pytest --cov` (add `-n auto` to run in parallel) |
 | Tests the owner approved, by themselves | `uv run pytest tests/acceptance` |
+| Critical functions meet their approved proofs for every input | `uv run python -P tools/codecheck/proof.py` |
 | Tests notice when a function is broken | `uv run python -P tools/codecheck/strength.py` |
 | Known vulnerabilities | `uv export -q --no-emit-workspace -o audit.txt && uv run pip-audit --disable-pip -r audit.txt` |
 
