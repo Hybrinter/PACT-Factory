@@ -28,6 +28,7 @@ A finished feature runs every test, and `strength` on everything it changed, bef
 
 - **To accept a weaker check,** the owner adds the label `weaker-checks-approved`, waits for `guard` to pass, and only then approves. The label counts for one commit: after a push it has to be removed and added again. The factory tries to merge once per approval, so an approval given while `guard` is failing has to be given again.
 - **It judges itself safely.** CI runs the version on `main`, and only reads the pull request.
+- **It depends on three GitHub settings.** The label exists, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: the owner and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge, so a new account has to be added there.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
 - **Its limit:** an agent signed in to GitHub as the owner can add the label. Agents need their own login, or must be kept from adding labels and approving. A pull request that adds a workflow could also report `guard` as passed itself; `guard` reports every new workflow, and the owner sees it in the review.
 
@@ -184,7 +185,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 
 1. **Built.** `rules` with `TEXT`, `LOOP`, `RECUR` and `COPY`; a `match` that misses a case is an error; `tools/fix.py` and `tools/check.py`; the edit and commit hooks; `AGENTS.md` and `CLAUDE.md`; 600 lines per component.
 2. **Built, in the factory.** Format before commit, which this repository's contract turns on, the list of changed files, and five attempts.
-3. **Built.** `guard`. It protects `main` once branch protection there requires the status `guard`.
+3. **Built.** `guard`, required on `main`.
 4. Add `strength`, report only. Fix the known bugs first: it wrongly fails correct functions that cache results, and it demands a random-input test for a function with no arguments (both tested). Then make it required.
 5. Add `SPEC`, `units.py` and `UNIT`, enforced from the start. Bring `greet` into line.
 6. Add the finished-feature and nightly runs.
