@@ -61,7 +61,7 @@ def test_a_new_package_is_complete_and_registered(copy: Path) -> None:
     package = copy / "packages/example"
     settings = tomllib.loads((package / "pyproject.toml").read_text(encoding="utf-8"))
     assert settings["project"]["name"] == "pact-example"
-    assert settings["project"]["dependencies"] == []
+    assert settings["project"]["dependencies"] == ["pact-contracts"]
     assert settings["tool"]["uv"]["build-backend"]["module-name"] == "pact.example"
     assert (package / "src/pact/example/py.typed").is_file()
     assert (package / "LICENSE").is_file()

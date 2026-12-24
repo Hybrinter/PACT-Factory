@@ -262,14 +262,29 @@ forbidden_modules = [
 # A crash in the GPU runtime must not take the link down.
 [[tool.importlinter.contracts]]
 id = "link-without-model"
-name = "The link process does not load the model"
+name = "The link process loads neither the observer nor the model"
 type = "forbidden"
 source_modules = [
     "pact.flight.courier",
 ]
 forbidden_modules = [
+    "pact.flight.observer",
     "pact.vision",
 ]
+
+# Importing the courier runs `flight/__init__.py` first.
+[[tool.importlinter.contracts]]
+id = "flight-loads-nothing"
+name = "Importing flight loads neither the observer nor the model"
+type = "forbidden"
+source_modules = [
+    "pact.flight",
+]
+forbidden_modules = [
+    "pact.flight.observer",
+    "pact.vision",
+]
+as_packages = false
 
 # Time and randomness are passed in, so that a simulated run can be repeated exactly.
 [[tool.importlinter.contracts]]
@@ -277,6 +292,7 @@ id = "repeatable-flight-code"
 name = "Flight logic does not read clocks or draw random numbers itself"
 type = "forbidden"
 source_modules = [
+    "pact.bench.world",
     "pact.contracts",
     "pact.flight",
     "pact.imaging",

@@ -108,6 +108,8 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - name: Test
         run: uv run pytest packages tests
+      - name: Types
+        run: uv run pyrefly check --python-version 3.12 packages tests
 
   package:
     name: Packages
@@ -128,7 +130,7 @@ jobs:
           for package in packages/*/; do
             name=$(basename "$package")
             echo "== pact-$name"
-            uv venv --quiet "$RUNNER_TEMP/$name"
+            uv venv --quiet --python 3.12 "$RUNNER_TEMP/$name"
             uv export --quiet --package "pact-$name" --no-dev --no-emit-workspace \
               --output-file "$RUNNER_TEMP/$name.txt"
             uv pip install --python "$RUNNER_TEMP/$name" --find-links dist \

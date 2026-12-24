@@ -8,7 +8,7 @@ required-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-17T23:50:52.8765092Z"
+exclude-newer = "2026-12-17T23:56:02.6595217Z"
 exclude-newer-span = "P7D"
 
 [manifest]
@@ -841,6 +841,12 @@ workspace = [
 name = "pact-bench"
 version = "0.1.0"
 source = { editable = "packages/bench" }
+dependencies = [
+    { name = "pact-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "pact-contracts"
@@ -851,6 +857,12 @@ source = { editable = "packages/contracts" }
 name = "pact-drivers"
 version = "0.1.0"
 source = { editable = "packages/drivers" }
+dependencies = [
+    { name = "pact-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "pact-flight"
@@ -867,26 +879,56 @@ requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
 name = "pact-ground"
 version = "0.1.0"
 source = { editable = "packages/ground" }
+dependencies = [
+    { name = "pact-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "pact-imaging"
 version = "0.1.0"
 source = { editable = "packages/imaging" }
+dependencies = [
+    { name = "pact-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "pact-tracking"
 version = "0.1.0"
 source = { editable = "packages/tracking" }
+dependencies = [
+    { name = "pact-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "pact-training"
 version = "0.1.0"
 source = { editable = "packages/training" }
+dependencies = [
+    { name = "pact-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "pact-vision"
 version = "0.1.0"
 source = { editable = "packages/vision" }
+dependencies = [
+    { name = "pact-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
 
 [[package]]
 name = "pip"

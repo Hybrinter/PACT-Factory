@@ -9,7 +9,7 @@ description = "Commanding the payload and handling what it sends down"
 requires-python = ">=3.12,<3.15"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = []
+dependencies = ["pact-contracts"]
 
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
@@ -18,3 +18,7 @@ module-name = "pact.ground"
 [tool.deptry]
 # Sibling packages share the `pact` namespace; import-linter checks imports between them.
 known_first_party = ["pact"]
+
+[tool.deptry.per_rule_ignores]
+# deptry cannot see that a sibling package is used, because it counts all of `pact` as our own.
+DEP002 = ["pact-contracts"]

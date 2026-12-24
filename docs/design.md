@@ -39,9 +39,11 @@ A package may import those in lower rows, never those above it or beside it.
 - `ground` and `training` do not import `flight`, and `bench` does not import `training`.
 - `bench.world`, the simulated truth, imports only `contracts`. If it shared geometry with flight, a
   wrong sign would be in both, and every test would pass.
-- `flight.courier` does not import `vision`.
-- `contracts`, `imaging`, `tracking`, `vision` and `flight` do not read clocks or draw random
-  numbers. Both are passed in, so that a simulated run can be repeated exactly.
+- `flight.courier` imports neither `vision` nor `flight.observer`, and importing `flight` itself
+  loads neither.
+- `contracts`, `imaging`, `tracking`, `vision`, `flight` and `bench.world` do not read clocks or draw
+  random numbers. Both are passed in, so that a simulated run can be repeated exactly. This also
+  rules out `datetime`, so times are plain numbers there.
 - Only `training` imports a machine-learning training framework.
 
 ## Where things go
@@ -52,7 +54,8 @@ A package may import those in lower rows, never those above it or beside it.
 - **Images, datasets, trained models and test evidence** stay out of git.
 - **Dependencies** are added with the first code that uses them. A package that imports a sibling
   also lists it under `dependencies` and under `DEP002`, as `packages/flight/pyproject.toml` does.
-  No local check notices if the first is missing, but CI installs every package by itself.
+  A test fails if the first is missing. The factory cannot change `pyproject.toml`, so the owner
+  adds dependencies before a feature starts. Every package already has `contracts`.
 
 ## Python versions
 
