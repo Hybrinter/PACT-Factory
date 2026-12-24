@@ -51,6 +51,9 @@ jobs:
       - name: Code rules
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run python -P tools/codecheck/rules.py
+      - name: Docstrings and units
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run python -P tools/codecheck/specs.py
       - name: Import rules
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run lint-imports

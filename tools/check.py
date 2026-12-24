@@ -19,6 +19,7 @@ CHECKS: dict[str, list[list[str]]] = {
     "format": [["ruff", "format", "--check"]],
     "types": [["pyrefly", "check"]],
     "rules": [[sys.executable, "-P", "tools/codecheck/rules.py"]],
+    "specs": [[sys.executable, "-P", "tools/codecheck/specs.py"]],
     "guard": [[sys.executable, "-P", "tools/codecheck/guard.py"]],
     "imports": [["lint-imports"]],
     "dependencies": [
