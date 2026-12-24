@@ -3,11 +3,13 @@
 import io
 import json
 import re
+import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import check
 import fix
+from codecheck import guard
 
 if TYPE_CHECKING:
     import pytest
@@ -28,6 +30,19 @@ def test_agents_are_told_about_every_check() -> None:
 
 def test_both_instruction_files_say_the_same() -> None:
     assert (ROOT / "AGENTS.md").read_bytes() == (ROOT / "CLAUDE.md").read_bytes()
+
+
+def test_builders_cannot_add_a_file_that_overrides_the_settings() -> None:
+    contract = (ROOT / ".factory/repo.yaml").read_text(encoding="utf-8")
+    section = contract.partition("\nprotected:")[2].partition("\nforbid_added:")[0]
+    protected = set(re.findall(r'^  - "([^"]+)"', section, re.MULTILINE))
+    assert {f"**/{name}" for name in guard.OVERRIDES} - protected == set()
+
+
+def test_no_command_runs_hardware_tests_by_default() -> None:
+    settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    options = settings["tool"]["pytest"]["addopts"]
+    assert options[options.index("-m") + 1] == "not hardware"
 
 
 def test_an_unknown_check_is_refused() -> None:

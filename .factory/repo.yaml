@@ -88,9 +88,12 @@ protected:
   - "packages/*/src/**/units.py" # a new unit is the owner's decision
   - "pyproject.toml"
   - "uv.lock"
-  # None of the paths below exist yet. At the root or in a subdirectory, such a file can replace
-  # a tool's settings in pyproject.toml, or change which tests are collected.
   - "**/pyproject.toml"
+  # None of the files below exist yet. At the root or in a subdirectory, such a file can replace
+  # a tool's settings in pyproject.toml, or change which tests are collected. `**/` includes the
+  # root. A test requires every file that `guard` knows to be here.
+  - "**/pytest.toml"
+  - "**/.pytest.toml"
   - "conftest.py"
   - "**/conftest.py"
   - "pytest.ini"
@@ -108,9 +111,13 @@ protected:
   - "pyrefly.toml"
   - "**/pyrefly.toml"
   - ".importlinter"
+  - "**/.importlinter"
   - ".coveragerc"
+  - "**/.coveragerc"
   - ".coveragerc.toml"
+  - "**/.coveragerc.toml"
   - ".codespellrc"
+  - "**/.codespellrc"
 forbid_added:
   - '#.*\b[nN][oO][qQ][aA]\b'
   - 'isort:\s*(skip|off)'
