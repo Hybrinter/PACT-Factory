@@ -1,0 +1,202 @@
+# Checks that shape what agents write
+
+Date: 2026-12-23. Status: approved by the owner. Section 8 says what is built.
+
+Merged by Claude Opus 5.6 (chair) from two rounds of designs by Claude Opus 5.6 and Gemini Neon, six research reports, and the owner's decisions of the same day. "Tested" means the chair ran it. "Reported" means a designer ran it and the chair did not repeat it. Everything else is judgment.
+
+## 1. The idea
+
+Rules about how code looks can be satisfied without fixing anything. One question is hard to fake: **if this function were wrong, would a test notice?** The main check asks that of every function, by breaking it on purpose and running its tests. A short list of static rules supports it.
+
+The starting point (tested): a deliberately bad 112-line module passed all seven current checks with 95% coverage. Eight deliberate faults were then put in its code, and its tests noticed none.
+
+## 2. The checks
+
+| Check | Runs | What it requires |
+| --- | --- | --- |
+| Ruff, pyrefly, import, dependency and spelling checks | Every component | Style, types, layering, and that every `match` handles every case |
+| `rules` | Every component | The static rules in section 3 |
+| `tests` | Every component | Tests pass and cover 90% of branches. Once the repository is large: only tests of changed modules and of the modules that import them directly |
+| `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
+| `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
+| `proof` | Every component, once a proof exists | Critical logic meets approved contracts (section 5) |
+| `guard` | Every pull request, in CI | No check became weaker (below) |
+
+A finished feature runs every test, and `strength` on everything it changed, before it is offered for `main`. A nightly run covers the whole repository with more examples.
+
+**`guard`: checks may not weaken over time.** It compares a pull request with `main` and fails if a rule is gone, a threshold is lower, an exception was added or a file lost its protection, unless the owner approves that explicitly. The known-bad examples in `tools/tests/examples/` must go on failing. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat. It runs in CI because the factory's gate has no git history to compare with. It protects only if those agents cannot approve pull requests as the owner, so they need their own GitHub login or must be blocked from approving.
+
+**Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings.
+
+**Instructions stay short.** `AGENTS.md` and `CLAUDE.md` say how to run the fixer and the checks, with one line for each check. The factory gives its builders only `CLAUDE.md`, so a test keeps the two identical.
+
+Two changes to the factory support this: it formats before it commits, and it tells checks which files changed.
+
+## 3. Static rules
+
+Each message says how to fix the problem. The rules cover `packages/` and `tests/`, but not the checkers in `tools/`, which never fly and have to walk code nested to any depth.
+
+| Rule | Requires | Known way around it |
+| --- | --- | --- |
+| `SPEC` | Docstrings written as specs (below) | Padded prose |
+| `TEXT` | No comments, and no bare strings used as comments | Longer docstrings |
+| `LOOP` | No `while`, endless iterators or absurdly large literal bounds | A huge bound held in a variable |
+| `RECUR` | No direct or mutual recursion | Calls through a lookup table; `strength` catches these if a test triggers them |
+| `COPY` | No function that copies another with names changed | A small edit to the copy |
+| `UNIT` | Every number in a function's inputs, outputs or dataclass fields has a unit type; bare `float` is rejected | Labelling a real unit `Unitless` |
+
+**Docstrings as specs.** Tests need none.
+
+| Item | Required sections |
+| --- | --- |
+| Public function | Summary; `Args:` with every parameter in order; `Returns:` unless it returns nothing; `Raises:` for every exception raised in the body |
+| Public dataclass | Summary; `Attributes:` with every field in order |
+| Other public class | Summary |
+| Code that substitutes a value when data is missing or an error is caught | `Defaults:` saying what is substituted, when, and how a caller can tell |
+
+A description that only repeats the name is rejected. No check can tell whether the prose is true. `strength` does check that each documented exception is seen in a test, and that no undocumented one appears.
+
+**Naming.** Ruff already enforces the standard Python cases: PascalCase for classes, snake_case for functions and variables, upper case for constants. camelCase is rejected. Nothing needs adding.
+
+**Units.** A `units.py` gives each unit its own type, such as `Radians` or `Seconds`, so that a reader sees what each number is. A true ratio is `Unitless`. An agent that needs a missing unit asks for it. An array with mixed units describes them in its docstring. The types cost nothing at run time. Pyrefly then rejects `Radians(degrees + radians)` (tested). `Radians(float(a) + float(b))` still passes (tested), and units inside NumPy arrays are not checked.
+
+**Loops.** Waiting, retries and convergence use `for _ in range(limit)` and raise if the limit is reached. The main loop runs a set number of ticks and exits cleanly, and the service manager restarts it. "Forever" then lives in one reviewed configuration line, and the ban needs no exception.
+
+## 4. Test strength and property tests
+
+For every public function, `strength` requires:
+
+1. a Hypothesis property test that reaches it with at least 10 different inputs;
+2. that a property test fails when the function's body is replaced by a stub;
+3. that the tests catch at least 80% of the small faults put into it (one may always survive), including every removed `raise`.
+
+A function whose inputs are all enums or booleans may use a test that tries every combination instead.
+
+What it showed (tested):
+
+- It failed a module written to follow the letter of the rules while proving nothing. The alternative, which only required property tests to *run* each function, passed that module.
+- It found untested behavior in the other designer's own Kalman filter.
+- On a good module (Kalman filter, bounded loop, mode table) it caught all 117 faults in 7 seconds on Windows.
+
+**For a Kalman filter,** the factory's builder tests that covariance stays symmetric and positive semi-definite, that two short predictions equal one long one, and that updates agree with a second formula. The acceptance author, from the other vendor, tests long runs, dropouts, angle wrap-around, and whether the error matches the stated uncertainty.
+
+**It can be forged.** A test that deliberately tampers with the test runner can make `strength` report success (tested). The separate `acceptance` run still caught that forgery (tested), because it never loads the builder's tests. This is why acceptance tests run alone.
+
+## 5. Critical logic
+
+Mode changes, command limits, interlocks, and deletion of science data. The Kalman filter does not belong here; property tests suit it better. There is no special folder: the code stays where the design puts it. A function is critical in either of two cases:
+
+- **An approved proof names it.** If the function is renamed or removed, the proof fails.
+- **It directly calls something on a short, protected list of powerful calls,** such as moving the gimbal, changing mode or deleting data. It must then have a proof, so an agent cannot leave critical code unproven by not mentioning it.
+
+- **Mode logic:** a test tries every reachable state and event, using the real function.
+- **Numeric limits:** CrossHair must confirm the contract over all paths. It never confirmed a correct floating-point version (reported), so these functions use whole numbers.
+- **Who writes the proofs:** the acceptance author, in `tests/acceptance/proofs/`, approved by the owner with the brief. A proof must also fail when the function is replaced by a stub, because an empty proof passed one prototype (reported).
+
+## 6. Contract
+
+This is the contract once every step in section 8 is done. The checker code lives in `tools/codecheck/`, protected from the factory. It knows nothing about PACT, so moving it out later means moving one folder.
+
+```yaml
+environment: {seed_env: FACTORY_SEED, changed_env: FACTORY_CHANGED}   # added keys
+format: "python tools/fix.py"
+checks:                                      # added; `tests` gains the test paths under covers
+  - {id: rules, kind: static, run: "python -P tools/codecheck/rules.py", timeout: 5m}
+  - id: acceptance
+    kind: test
+    run: "pytest -q -p no:cacheprovider tests/acceptance"
+    covers: ["packages/*/src/**", "tests/**"]
+    timeout: 5m
+  - id: strength
+    kind: property
+    run: "python -P tools/codecheck/strength.py . --jobs 2"
+    covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
+    timeout: 20m
+  - id: tests-all
+    kind: test
+    stage: feature
+    run: "pytest -q -p no:cacheprovider"
+    timeout: 1h
+  - id: strength-nightly
+    kind: mutation
+    stage: nightly
+    run: "python -P tools/codecheck/strength.py . --all --examples 1000 --seed $FACTORY_SEED"
+    timeout: 4h
+  # Add with the first proof; it cannot pass before one exists.
+  - id: proof
+    kind: proof
+    run: "python -P tools/codecheck/proof.py ."
+    covers: ["packages/*/src/**"]
+    timeout: 10m
+protected: ["tools/**", "packages/*/src/**/units.py"]   # added
+components: {roots: ["packages/*/"], max_changed_lines: 600}
+automerge:                                   # last step; replaces both owner rules
+  - {paths: ["packages/*/src/**"], needs: [static, test, property]}
+  - {paths: ["tests/**", "packages/*/tests/**"], needs: [static, test, property]}
+```
+
+Every per-component check must pass before anything merges, whatever `needs` lists.
+
+**Before source and test changes stop waiting for the owner:**
+
+1. `rules`, `strength` and `acceptance` pass on `main` in the factory's own container, and `factory doctor` flags none of them.
+2. The bad module and the rule-dodging module are test fixtures, and both fail.
+3. One real feature has been built with every check on and the owner still reviewing.
+
+## 7. Consequences
+
+**For the owner**
+
+- Routine component reviews go away. The brief and the finished feature still need approval, as the factory's design already says.
+- **The acceptance table becomes the most important thing to read.** It is the main defense against code and tests that agree on the same wrong idea.
+- New units, new dependencies, proofs and any weakening of a check still come to the owner.
+- About 1,000 lines of checker code to maintain.
+
+**For the agents**
+
+- More attempts per component at first, mostly on `strength`. The factory stops after five attempts, so some components will come back as decisions. The effect on quota has not been measured.
+- Docstrings were about 40% of the good module's lines (reported). That is why the size limit goes from 400 to 600.
+- Numerical work reads differently: explicit iteration limits, `covariance` instead of `P`, and no note beside a dense line of math.
+
+**As the repository grows**
+
+- Testing everything on every component would take an estimated 5 to 6 minutes at 10,000 lines and about an hour at 100,000 (extrapolated). Testing only what changed and its direct importers avoids that.
+- The cost: a change can break something two or more imports away, and only the finished feature's full run or the nightly run will show it.
+
+**What still gets through**
+
+- A wrong formula that the tests repeat, if no acceptance test covers it.
+- Missing data replaced by a default, once documented. It becomes visible, not impossible.
+- Pointless wrappers and factories, modes kept as plain strings, and shared module-level state. Banning these was left out on purpose.
+- Wrong units inside arrays, timing, concurrency, performance and hardware behavior.
+- Production code that deliberately attacks the test runner. Only the reviewer can catch it.
+
+**When to remove a rule:** when more than one report in ten leads to no useful change, or when agents answer it with padding. The repeated-name test and `COPY` are the likeliest to go.
+
+## 8. Order of work
+
+Each step is useful alone. All of it is done by the owner with agents in chat, never by the factory.
+
+1. **Built.** `rules` with `TEXT`, `LOOP`, `RECUR` and `COPY`; a `match` that misses a case is an error; `tools/fix.py` and `tools/check.py`; the edit and commit hooks; `AGENTS.md` and `CLAUDE.md`; 600 lines per component.
+2. **Built in the factory, not merged.** Format before commit, the list of changed files, five attempts. Add `format` to this repository's contract only once the factory that runs the gate has that change: an older one refuses a contract with a key it does not know.
+3. Add `guard`, before more checks exist that could be weakened.
+4. Add `strength`, report only. Fix the known bugs first: it wrongly fails correct functions that cache results, and it demands a random-input test for a function with no arguments (both tested). Then make it required.
+5. Add `SPEC`, `units.py` and `UNIT`, enforced from the start. Bring `greet` into line.
+6. Add the finished-feature and nightly runs.
+7. Build one real feature with the owner still reviewing. Add `acceptance` with it.
+8. Remove the owner rule from source and test paths.
+9. Add `proof` and the list of powerful calls with the first mode table or command limit.
+
+**Open until step 7:** a test file that ends the test run early with a success code makes `tests` pass although a test fails (tested). This is one reason the owner rule stays until `strength` and `acceptance` are in place.
+
+## 9. Rejected
+
+| Idea | Why |
+| --- | --- |
+| Tight limits on function length | Every function in the bad module was short |
+| Checking unit arithmetic from variable names | Rejected correct physics: metres + metres × radians (tested) |
+| Property tests that only have to run the code | Passed tests that prove almost nothing (tested) |
+| Breaking a random sample of the code | The verdict changed with the seed (reported) |
+| Running the strength check in GitHub CI | The gate gets only pass or fail, so the builder cannot see what to repair |
+| A supervisor around pytest to detect faked runs | Beaten by a test that reads its secret (tested). `strength` stops the simple tricks (reported), and `acceptance` covers forgery |
+| Unused-code detection per component | Flags new functions whose callers are not built yet (tested) |

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-sync \"$CLAUDE_PROJECT_DIR/tools/fix.py\" --edited",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

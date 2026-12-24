@@ -65,7 +65,7 @@ pact-flight = { workspace = true }
 [tool.ruff]
 line-length = 100
 target-version = "py314"
-src = ["packages/*/src"]
+src = ["packages/*/src", "tools"]
 
 [tool.ruff.lint]
 # Every stable rule is on, and exceptions are listed here with a reason. A ruff upgrade can
@@ -89,6 +89,12 @@ ignore = [
     "S101",    # pytest uses assert
     "SLF001",  # tests may reach into internals
 ]
+"tools/**" = [
+    "INP001", # scripts, not packages
+    "S603",   # they run fixed commands
+    "S607",   # found on the PATH that `uv run` sets
+    "T201",   # printing is how they report
+]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -108,13 +114,16 @@ skip = "uv.lock,.git,.venv"
 preset = "strict"
 python-version = "3.14"
 python-platform = ["linux", "win32"]
-project-includes = ["packages/*/src/**/*.py", "packages/*/tests/**/*.py"]
+project-includes = ["packages/*/src/**/*.py", "packages/*/tests/**/*.py", "tools/**/*.py"]
+search-path = ["tools"]
 # By default Pyrefly skips everything on the site-packages path. On Linux that includes the
 # source of our own packages, because they are installed in editable mode.
 disable-project-excludes-heuristics = true
 min-severity = "warn"
 
 [tool.pyrefly.errors]
+non-exhaustive-match = "error"
+unreachable-match-case = "error"
 unused-type-ignore = "error"
 
 # --- Architecture -----------------------------------------------------------------------------
@@ -135,7 +144,8 @@ forbidden_modules = ["jax", "tensorflow", "torch", "torchvision"]
 [tool.pytest]
 minversion = "9.0"
 strict = true
-testpaths = ["packages", "tests"]
+testpaths = ["packages", "tests", "tools"]
+pythonpath = ["tools"]
 addopts = ["-ra", "--import-mode=importlib"]
 filterwarnings = ["error"]
 timeout = "60"

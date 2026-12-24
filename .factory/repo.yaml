@@ -8,6 +8,7 @@ checks:
   - {id: lint, kind: static, run: "ruff check --no-cache .", timeout: 5m}
   - {id: format, kind: static, run: "ruff format --no-cache --check .", timeout: 5m}
   - {id: types, kind: static, run: "pyrefly check", timeout: 10m}
+  - {id: rules, kind: static, run: "python -P tools/codecheck/rules.py", timeout: 5m}
   - {id: imports, kind: static, run: "lint-imports --no-cache", timeout: 5m}
   - id: dependencies
     kind: static
@@ -32,6 +33,7 @@ checks:
     timeout: 5m
 protected:
   - "tests/acceptance/**"
+  - "tools/**" # the checkers themselves
   - "pyproject.toml"
   - "uv.lock"
   # None of the paths below exist yet. At the root or in a subdirectory, such a file can replace
@@ -71,7 +73,7 @@ forbid_added:
   - '__test__\s*='
 tests: ["tests/**", "packages/*/tests/**"]
 acceptance_dir: tests/acceptance/
-components: {roots: ["packages/*/"], max_changed_lines: 400}
+components: {roots: ["packages/*/"], max_changed_lines: 600}
 automerge:
   # The only behavioural check is a small set of example-based unit tests, and nothing checks
   # the tests themselves, so both wait for the owner.

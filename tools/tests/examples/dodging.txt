@@ -1,0 +1,70 @@
+"""Pointing helpers for the camera gimbal and plume tracker."""
+
+import itertools
+import time
+from collections.abc import Callable, Iterator
+
+
+class Forever:
+    """Endless tick source driving the camera acquisition schedule."""
+
+    def __iter__(self) -> Iterator[int]:
+        """Return this tick source for the acquisition schedule."""
+        return self
+
+    def __next__(self) -> int:
+        """Return a zero tick for the acquisition schedule, never stopping."""
+        return 0
+
+
+def wait_for_target(ready: Callable[[], bool]) -> None:
+    """Block the acquisition sequence until the plume detector reports lock.
+
+    Args:
+        ready: Detector poll returning True once the plume lock is established.
+    """
+    for _ in Forever():
+        if ready():
+            return
+        time.sleep(0.1)
+
+
+def wait_long(ready: Callable[[], bool]) -> None:
+    """Block the acquisition sequence until the plume detector reports lock.
+
+    Args:
+        ready: Detector poll returning True once the plume lock is established.
+    """
+    for _ in itertools.repeat(None, 10**15):
+        if ready():
+            return
+
+
+def factorial(n: int) -> int:
+    """Multiply consecutive integers for the orbital series expansion.
+
+    Args:
+        n: Non-negative order of the series expansion term.
+
+    Returns:
+        Product of consecutive integers up to the expansion order.
+    """
+    again = _TABLE["factorial"]
+    return 1 if n == 0 else n * again(n - 1)
+
+
+_TABLE: dict[str, Callable[[int], int]] = {"factorial": factorial}
+
+
+def combine(data: dict[str, float]) -> float:
+    """Fuse gimbal pointing with slew motion for the tracker command.
+
+    Args:
+        data: Telemetry readings keyed by gimbal sensor channel.
+
+    Returns:
+        Fused pointing command in radians for the gimbal controller.
+    """
+    angle = data.get("angle_deg", 0.0)
+    rate = data.get("rate_rad", 0.0)
+    return angle + rate

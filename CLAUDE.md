@@ -1,0 +1,15 @@
+# Working in this repository
+
+Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Every check must pass.
+
+| Check | What it tests |
+| --- | --- |
+| `lint`, `format`, `spelling` | Style, naming, docstrings and line length |
+| `types` | Types match, and every case is handled |
+| `rules` | No comments, `while` loops, recursion or copied functions |
+| `imports`, `dependencies` | Packages import only what they may and declare what they use |
+| `tests` | Behavior, with at least 90% of branches covered |
+
+- `fix` cannot shorten long strings or docstrings. Wrap those yourself.
+- Never weaken a check or work around it. If one seems wrong, say so and stop.
+- Do not change `tools/`, `.factory/` or any tool's settings unless the task is about them.
