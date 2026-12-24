@@ -42,15 +42,16 @@ checks:
     run: "python -P tools/codecheck/proof.py --jobs 2"
     covers: ["packages/*/src/**"]
     timeout: 10m
-  # Runs every package's tests, and tests/acceptance/ again.
+  # Runs every package's tests, and tests/acceptance/ again. The tests of the checkers in tools/
+  # are left to `tests-all` and CI, because no builder can change what they test.
   # Only source is listed under covers: with the tests there too, deleting the covered files
   # would leave no tests to run, and the check would fail without proving anything.
   # `red_run` is used to prove that tests fail without the code. It leaves coverage out, because
   # missing the coverage floor would look like such a failure.
   - id: tests
     kind: test
-    run: "COVERAGE_FILE=/tmp/.coverage pytest -q -p no:cacheprovider --cov"
-    red_run: "pytest -q -p no:cacheprovider"
+    run: "COVERAGE_FILE=/tmp/.coverage pytest -q -p no:cacheprovider packages tests --cov"
+    red_run: "pytest -q -p no:cacheprovider packages tests"
     covers: ["packages/*/src/**"]
     timeout: 5m
   # Judges what a change touches and what imports that directly, or everything if a shared setting

@@ -21,15 +21,14 @@ from typing import TYPE_CHECKING
 # `python -P` leaves out this file's own directory, so that nothing there can hide a library.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from codecheck.faults import last_name
+from codecheck.faults import FUNCTION, Function, last_name
 from codecheck.rules import Finding, Module, load, own_nodes
+from codecheck.scope import SOURCES
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
-SOURCES = "packages/*/src/**/*.py"
 UNITS = "units.py"  # the one file that may build types from a bare `float`
-FUNCTION = (ast.FunctionDef, ast.AsyncFunctionDef)
 SPECIAL = {"__init__", "__post_init__", "__call__"}  # called by users of a class, if not by name
 RECORDS = {"NamedTuple", "TypedDict"}  # classes that hold fields, like a dataclass
 PLAIN = {"Returns", "Yields", "Defaults"}  # sections that hold text instead of a list
@@ -49,8 +48,6 @@ handle handles process processes function method class data specified current ne
 float int str string bool boolean list dict tuple array number manager factory helper
 initialize initializes create creates module
 """
-
-type Function = ast.FunctionDef | ast.AsyncFunctionDef
 
 
 @dataclass(frozen=True)

@@ -184,7 +184,6 @@ addopts = ["-ra", "--import-mode=importlib", "-m", "not hardware"]
 filterwarnings = ["error"]
 timeout = "60"
 markers = [
-    "slow: takes more than a few seconds",
     "hardware: needs a physical device attached",
 ]
 

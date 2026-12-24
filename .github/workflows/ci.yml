@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  UV_VERSION: "0.14.0" # keep equal to .factory/Containerfile
+  UV_VERSION: "0.14.0" # keep equal to .factory/Containerfile and guard.yml
   UV_LOCKED: "1" # fail if uv.lock is out of date instead of updating it
 
 defaults:

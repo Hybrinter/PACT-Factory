@@ -43,8 +43,6 @@ OPTIONS = [
 CACHED = type(functools.cache(len))
 SLOWDOWN = 10  # how many times slower a fault may make the tests before it counts as a hang
 
-type Place = tuple[str, str, int]  # the file, qualified name and first line of a function
-
 
 @dataclass(frozen=True)
 class Job:
@@ -293,7 +291,7 @@ class Plugin:
         watcher = Watcher(self.root, self.targets)
         if not self.baseline(items, watcher):
             return True
-        live: defaultdict[Place, list[FunctionType]] = defaultdict(list)
+        live: defaultdict[faults.Place, list[FunctionType]] = defaultdict(list)
         for found in gc.get_objects():
             if isinstance(found, FunctionType):
                 code = found.__code__
@@ -334,7 +332,7 @@ class Plugin:
         number: int,
         fault: faults.Fault,
         fact: Fact,
-        live: dict[Place, list[FunctionType]],
+        live: dict[faults.Place, list[FunctionType]],
         items: list[pytest.Item],
     ) -> Result:
         """Put in one fault, run the tests that reach it until one fails, and take it out."""

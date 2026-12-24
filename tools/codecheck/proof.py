@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 
 PROOFS = "tests/acceptance/proofs"
 
-type Plan = dict[prover.Place, tuple[faults.Target, list[faults.Fault]]]
+type Plan = dict[faults.Place, tuple[faults.Target, list[faults.Fault]]]
 
 
 # --- Proofs -----------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ def idle(
 
 def prove_all(
     root: Path, plan: Plan, jobs: int, patience: float
-) -> tuple[list[Finding], set[prover.Place]]:
+) -> tuple[list[Finding], set[faults.Place]]:
     """Try every claim; return what is wrong, and which functions the claims name."""
     found: list[Finding] = []
     tasks: list[Task] = []
@@ -200,7 +200,7 @@ def uses(module: rules.Module, call: str, *, is_method: bool) -> set[int]:
 
 
 def unproven(
-    modules: list[rules.Module], calls: list[str], named: set[prover.Place]
+    modules: list[rules.Module], calls: list[str], named: set[faults.Place]
 ) -> Iterator[Finding]:
     """Report code that uses a powerful call although no proof names it."""
     known = {

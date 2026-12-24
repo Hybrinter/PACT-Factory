@@ -26,7 +26,12 @@ from enum import Enum, auto
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, cast
 
+# `python -P` leaves out this file's own directory, so that nothing there can hide a library.
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
 import yaml
+
+from codecheck.scope import is_any
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
@@ -167,11 +172,6 @@ def matches(key: Key, pattern: str) -> bool:
     return len(key) >= len(parts) and all(
         part in ("*", name) for part, name in zip(parts, key, strict=False)
     )
-
-
-def is_any(path: str, patterns: Iterable[str]) -> bool:
-    """Tell whether a path matches one of several globs."""
-    return any(PurePosixPath(path).full_match(pattern) for pattern in patterns)
 
 
 def named(value: object) -> object:
