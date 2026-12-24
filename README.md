@@ -23,6 +23,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Format | `uv run ruff format --check` |
 | Types | `uv run pyrefly check` |
 | Code rules: no comments, `while` loops, recursion or copied functions | `uv run python -P tools/codecheck/rules.py` |
+| No check is weaker than on `main` | `uv run python -P tools/codecheck/guard.py` |
 | Import rules | `uv run lint-imports` |
 | Declared dependencies | `uv run deptry packages/flight/src --config packages/flight/pyproject.toml` |
 | Spelling | `uv run codespell` |
@@ -30,7 +31,9 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Known vulnerabilities | `uv export -q --no-emit-workspace -o audit.txt && uv run pip-audit --disable-pip -r audit.txt` |
 
 [CI](.github/workflows/ci.yml) runs all of these on every pull request and daily, with the tests on
-Linux x86, Linux ARM and Windows. It also installs each built package by itself.
+Linux x86, Linux ARM and Windows. It also installs each built package by itself. The comparison with
+`main` has [its own workflow](.github/workflows/guard.yml). If it fails on a change you want, add the
+label `weaker-checks-approved` before you approve the pull request.
 
 [docs/checks/design.md](docs/checks/design.md) explains what the checks are for and what comes next.
 

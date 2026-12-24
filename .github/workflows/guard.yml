@@ -1,0 +1,63 @@
+name: Guard
+
+# Fails when a pull request makes a check weaker. See tools/codecheck/guard.py.
+#
+# `pull_request_target` runs this file and the guard as they are on `main`, so a pull request
+# cannot change what judges it. The pull request is only read, never run: do not add a step that
+# installs or runs anything from it.
+on:
+  pull_request_target:
+    branches: [main]
+    # Each run answers for one commit. A push needs the label again, because its run has none.
+    types: [opened, reopened, synchronize, labeled]
+
+permissions:
+  contents: read
+  statuses: write
+
+concurrency:
+  group: guard-${{ github.event.pull_request.number }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  guard:
+    name: Compare the checks with main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      NUMBER: ${{ github.event.pull_request.number }}
+      LABELED_BY: ${{ github.event.action == 'labeled' && github.event.label.name == 'weaker-checks-approved' && github.event.sender.login || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - name: Install
+        run: uv sync --locked --only-group lint
+      # The status, not this job, is what branch protection requires: the newest one counts, so
+      # the owner's label replaces an earlier failure. Without a status nothing can merge.
+      - name: Compare
+        run: |
+          git fetch --quiet origin "refs/pull/$NUMBER/head"
+          code=0
+          uv run --no-sync python -P tools/codecheck/guard.py origin/main "$HEAD" \
+            --labeled-by "$LABELED_BY" | tee "$GITHUB_STEP_SUMMARY" || code=$?
+          case "$code" in
+            0) state=success; text="No check is weaker, or the owner accepted it" ;;
+            1) state=failure; text="A check is weaker. Undo it, or the owner adds the label" ;;
+            *) state=error; text="The checks could not be compared" ;;
+          esac
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f context=guard \
+            -f state="$state" -f description="$text" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          exit "$code"

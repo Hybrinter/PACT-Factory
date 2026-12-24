@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_every_component_check_of_the_factory_is_run() -> None:
     contract = (ROOT / ".factory/repo.yaml").read_text(encoding="utf-8")
     section = contract.partition("\nchecks:")[2].partition("\nprotected:")[0]
-    assert set(re.findall(r"\bid: (\w+)", section)) == set(check.CHECKS)
+    assert set(re.findall(r"\bid: (\w+)", section)) == set(check.CHECKS) - {"guard"}
 
 
 def test_agents_are_told_about_every_check() -> None:
