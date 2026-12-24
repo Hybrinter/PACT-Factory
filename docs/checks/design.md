@@ -19,7 +19,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `tests` | Every component | Tests pass and cover 90% of branches. Once the repository is large: only tests of changed modules and of the modules that import them directly |
 | `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
 | `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
-| `proof` | Every component, once a proof exists | Critical logic meets approved contracts (section 5) |
+| `proof` | Every component | Critical logic meets approved proofs, and code that uses a powerful call has one (section 5) |
 | `guard` | Every pull request, in CI | No check became weaker (below) |
 
 **A finished feature,** before it is offered for `main`, runs every required check above on everything it changed, and `tests-all`: every test in the repository, with 1,000 random inputs for each property test instead of 100.
@@ -110,11 +110,19 @@ What it showed (tested):
 Mode changes, command limits, interlocks, and deletion of science data. The Kalman filter does not belong here; property tests suit it better. There is no special folder: the code stays where the design puts it. A function is critical in either of two cases:
 
 - **An approved proof names it.** If the function is renamed or removed, the proof fails.
-- **It directly calls something on a short, protected list of powerful calls,** such as moving the gimbal, changing mode or deleting data. It must then have a proof, so an agent cannot leave critical code unproven by not mentioning it.
+- **It uses something on a short, protected list of powerful calls,** such as moving the gimbal, changing mode or deleting data. It must then have a proof (`POWER`), so an agent cannot leave critical code unproven by not mentioning it. The list is `powerful` in `pyproject.toml`. It is empty until the first such function exists, and `guard` lets it grow but not shrink.
 
-- **Mode logic:** a test tries every reachable state and event, using the real function.
-- **Numeric limits:** CrossHair must confirm the contract over all paths. It never confirmed a correct floating-point version (reported), so these functions use whole numbers.
-- **Who writes the proofs:** the acceptance author, in `tests/acceptance/proofs/`, approved by the owner with the brief. A proof must also fail when the function is replaced by a stub, because an empty proof passed one prototype (reported).
+A proof is a function named `prove_...` that takes the inputs as parameters and raises an error if a claim is broken. The start of `tools/codecheck/proof.py` has an example.
+
+- **Mode logic:** if every input is an enum or a boolean, the check tries every combination on the real function.
+- **Numeric limits:** otherwise CrossHair must confirm the claim for every value the types allow (`PROOF`). "Not confirmed" counts as a failure. A limit on one or two decimal numbers takes 3 to 5 seconds. A claim about three took 49 of the 60 seconds allowed, and the same claim about whole numbers 0.1, so logic that compares several values should use whole numbers (all tested). This corrects the earlier report that decimals could never be confirmed. `nan` and infinity are included.
+- **Code that acts:** the function gets the gimbal or the storage as a parameter, and the proof passes a stand-in that records the calls. The check blocks real side effects such as writing files.
+- **Who writes the proofs:** the acceptance author, in `tests/acceptance/proofs/`, approved by the owner with the brief.
+- **A proof must also fail when the function does nothing** (`IDLE`). "The gimbal never moves in safe mode" is also true of code that never moves it, so a proof has to say when it does move.
+
+**What a proof does not cover:** what earlier calls left behind in a module; time; and whether the claim is the right one, which only the owner can judge. A `True` passed as a whole number is not tried. Any method with the same name as a powerful one counts as powerful, because an object's type cannot be read from the text.
+
+**How far to trust CrossHair (tested):** of about 50 claims, it wrongly confirmed two, both of the kinds just named: a list kept in a module, and `True` as a number. It found one wrong value hidden among all whole numbers, in a table and behind a cache.
 
 ## 6. Contract
 
@@ -154,10 +162,9 @@ checks:                                      # added; `tests` gains the test pat
     run: "python -P tools/codecheck/strength.py --jobs 2"
     covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
     timeout: 4h
-  # Add with the first proof; it cannot pass before one exists.
   - id: proof
     kind: proof
-    run: "python -P tools/codecheck/proof.py ."
+    run: "python -P tools/codecheck/proof.py --jobs 2"
     covers: ["packages/*/src/**"]
     timeout: 10m
 protected: ["tools/**", "packages/*/src/**/units.py"]   # added
@@ -182,7 +189,7 @@ Every per-component check must pass before anything merges, whatever `needs` lis
 - Routine component reviews go away. The brief and the finished feature still need approval, as the factory's design already says.
 - **The acceptance table becomes the most important thing to read.** It is the main defense against code and tests that agree on the same wrong idea.
 - New units, new dependencies, proofs and any weakening of a check still come to the owner.
-- About 2,500 lines of checker code to maintain, not counting their tests.
+- About 3,300 lines of checker code to maintain, not counting their tests.
 
 **For the agents**
 
@@ -217,7 +224,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 6. **Built.** The finished-feature and nightly runs. Until `strength` is required (step 4), a finished feature does not run it; the nightly run does.
 7. **Started.** `acceptance` is built. One test in `tests/acceptance/` stays on `main`, so that the check always has something to run. Next, build one real feature with the owner still reviewing. The first is a trial that will not be merged: the measurement update of a Kalman filter.
 8. Remove the owner rule from source and test paths.
-9. Add `proof` and the list of powerful calls with the first mode table or command limit.
+9. **Built,** before steps 7 and 8 were finished: `proof` and the list of powerful calls. It passes while nothing needs a proof. It is in place before the first mode table or command limit, because a brief can only ask for a proof if the contract has the check. That feature then adds the first entry to the list.
 
 **Open until step 7:** a test file that ends the test run early with a success code makes `tests` pass although a test fails (tested). This is one reason the owner rule stays until `strength` and `acceptance` are in place.
 
