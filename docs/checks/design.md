@@ -39,7 +39,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 - **Agents have their own GitHub account,** `hybrinter-agents`, which can push branches and open pull requests. It is not an approver, so `guard` refuses the label from it. The owner approves its pull requests directly; `factory propose` is only needed for the owner's own changes.
 - **Its limit:** an agent that gets hold of the owner's GitHub login can still add the label and approve, so that login must not be saved where agents can use it. A pull request that adds a workflow could also report `guard` as passed itself; `guard` reports every new workflow, and the owner sees it in the review.
 
-**Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings.
+**Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings. Files in `specs/` are left out: ruff also formats Python samples in Markdown, and no builder may edit a brief.
 
 **Instructions stay short.** `AGENTS.md` and `CLAUDE.md` say how to run the fixer and the checks, with one line for each check. The factory gives its builders only `CLAUDE.md`, so a test keeps the two identical.
 
