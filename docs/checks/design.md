@@ -61,7 +61,7 @@ Each message says how to fix the problem. The rules cover `packages/` and `tests
 | Other public class | Summary |
 | Any function, private ones included, that substitutes a value when data is missing or an error is caught | `Defaults:` saying what is substituted, when, and how a caller can tell |
 
-A description that only repeats the name is rejected. No check can tell whether the prose is true. Once `SPEC` exists, `strength` will also check that each documented exception is seen in a test, and that no undocumented one appears.
+A description that only repeats the name is rejected. No check can tell whether the prose is true. `strength` compares the documented exceptions with those that tests see (section 4).
 
 **Naming.** Ruff already enforces the standard Python cases: PascalCase for classes, snake_case for functions and variables, upper case for constants. camelCase is rejected. Nothing needs adding.
 
@@ -78,6 +78,10 @@ For every public function, `strength` requires:
 3. that the tests catch at least 80% of the small faults put into it (one may always survive), including every removed `raise`.
 
 A function whose inputs are all enums or booleans, or that has no inputs, may use ordinary tests that try every combination instead. A private function needs no property test of its own, but its tests must notice a stub and the small faults.
+
+It also compares exceptions with the docstrings (`RAISES`). A test must see every exception a function documents, and a public function may not let out one that it does not document. Documenting a class covers its subclasses. An exception raised inside a `with` block is not blamed on the context manager, and a class that a test made up counts as the class it is based on. An undocumented exception is found only if some test triggers it, and a method marked `@override` is not asked to document what it lets out.
+
+A function that returns a unit is replaced by one that returns 0.0 or 1.0, so a test that only checks that some number comes back is not enough.
 
 It also reports a function that is called again while still running (`RECUR`), and tests that no longer pass once the faults are gone (`STATE`), which means a module keeps state between tests. It refuses to judge if a test fails, ends the run early or is written but never run.
 
@@ -195,7 +199,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 2. **Built, in the factory.** Format before commit, which this repository's contract turns on, the list of changed files, and five attempts.
 3. **Built.** `guard`, required on `main`.
 4. **Built, report only.** `strength`. It runs in CI and in `tools/check.py`, but cannot stop a merge. Make it required once it has judged real components without wrong reports: remove `required: false` from the contract, `continue-on-error` from CI and `strength` from `REPORTED` in `tools/check.py`.
-5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. Still to do in `strength`: check that every documented exception is seen in a test and that no undocumented one appears, and use a plain number as the stub for a function that returns a unit.
+5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. `strength` then gained `RAISES` and plain numbers as stubs for functions that return a unit.
 6. Add the finished-feature and nightly runs.
 7. Build one real feature with the owner still reviewing. Add `acceptance` with it.
 8. Remove the owner rule from source and test paths.

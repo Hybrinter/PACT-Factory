@@ -8,6 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from pact.demo import module
+from pact.demo.units import Seconds
 
 REAL = st.integers(-10, 10).map(float)
 
@@ -46,6 +47,11 @@ def test_ignores_its_helper(x: float) -> None:
 @given(REAL)
 def test_unseen_error(x: float) -> None:
     assert module.unseen_error(x) == x * 10.0
+
+
+@given(REAL)
+def test_rounded_away(duration: float) -> None:
+    assert module.rounded_away(Seconds(duration)) is not None
 
 
 @given(st.lists(REAL))

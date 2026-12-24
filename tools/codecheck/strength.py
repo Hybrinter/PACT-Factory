@@ -14,6 +14,8 @@ PROPERTY  Every public function has a Hypothesis test that tries at least 10 dif
           booleans, tests that try every combination will do.
 FAULTS    The tests notice at least 80% of the faults (one may always go unnoticed), and every
           removed `raise`.
+RAISES    Every error that a docstring promises is seen in a test, and no public function lets
+          out an error that it does not promise.
 RECUR     No function is called again while it is still running.
 STATE     The tests still pass afterwards, so no fault left anything behind.
 
@@ -38,7 +40,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import ast
 
-from codecheck import faults, scope, worker
+from codecheck import errors, faults, scope, worker
 from codecheck.rules import Finding
 
 if TYPE_CHECKING:
@@ -225,7 +227,7 @@ def judge_faults(
     )
 
 
-def judge(plan: Plan, outcome: Outcome) -> list[Finding]:
+def judge(plan: Plan, outcome: Outcome, promises: errors.Promises) -> list[Finding]:
     """Turn the results into findings."""
     found: list[Finding] = []
     number = 0
@@ -236,6 +238,8 @@ def judge(plan: Plan, outcome: Outcome) -> list[Finding]:
         def report(rule: str, message: str, where: faults.Target = target) -> None:
             found.append(Finding(where.path, where.line, rule, message))
 
+        for message in promises.broken(target, fact.left) if fact.tests else ():
+            report("RAISES", message)
         if fact.tests and any(not result.applied for _, result in tried):
             report("FAULTS", f"`{target.name}` cannot be broken, so its tests cannot be judged")
             continue
@@ -304,7 +308,7 @@ def check(root: Path, given: argparse.Namespace) -> list[Finding]:
         f"{len(plan)} functions, {count} faults, {len(outcome.ran)} tests: "
         f"{time.monotonic() - begun:.1f}s (the tests alone take {outcome.seconds:.1f}s)"
     )
-    return judge(plan, outcome)
+    return judge(plan, outcome, errors.Promises(root, chosen.sources))
 
 
 def list_unnoticed(plan: Plan, outcome: Outcome) -> None:
