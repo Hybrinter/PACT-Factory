@@ -155,7 +155,7 @@ Every per-component check must pass before anything merges, whatever `needs` lis
 
 **For the owner**
 
-- Routine component reviews go away. The brief and the finished feature still need approval, as the factory's design already says.
+- Routine component reviews go away. The brief still needs approval. Since 2026-12-24 a finished feature lands without one when every required check passes, unless the gate finds a reason to ask.
 - **The acceptance table becomes the most important thing to read.** It is the main defense against code and tests that agree on the same wrong idea.
 - New units, new dependencies, proofs and any weakening of a check still come to the owner.
 - About 3,300 lines of checker code to maintain, not counting their tests.
@@ -192,7 +192,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. `strength` then gained `RAISES` and plain numbers as stubs for functions that return a unit.
 6. **Built.** The finished-feature and nightly runs.
 7. **Built.** `acceptance`. One test in `tests/acceptance/` stays on `main`, so that the check always has something to run. One real feature was built with the owner still reviewing: the measurement update of a Kalman filter, a trial that was kept out of `main`. It passed every check.
-8. **Built.** Source and tests no longer wait for the owner. Components merge once every required check passes; the owner approves briefs and finished features.
+8. **Built.** Source and tests no longer wait for the owner. Components merge once every required check passes, and so do finished features (`landing: checks` in the contract); the owner approves briefs.
 9. **Built,** before steps 7 and 8 were finished: `proof` and the list of powerful calls. It passes while nothing needs a proof. It is in place before the first mode table or command limit, because a brief can only ask for a proof if the contract has the check. That feature then adds the first entry to the list.
 
 **Still partly open:** a test file that ends the test run early with a success code makes `tests` pass although a test fails (tested). `strength` refuses such a file if it imports a module that is being judged, but not if it imports none of our code (tested). `acceptance` and `strength` still run their own tests then, so a component could only hide failures elsewhere. It cannot reach `main`: `tests-all` and CI split the tests over several processes, where ending early is an error (tested).
