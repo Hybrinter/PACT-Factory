@@ -129,7 +129,7 @@ checks:                                      # added; `tests` gains the test pat
   - id: acceptance
     kind: test
     run: "pytest -q -p no:cacheprovider tests/acceptance"
-    covers: ["packages/*/src/**", "tests/**"]
+    covers: ["packages/*/src/**"]
     timeout: 5m
   - id: strength
     kind: property
@@ -215,7 +215,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 4. **Built, report only.** `strength`. It runs in CI and in `tools/check.py`, but cannot stop a merge. Make it required once it has judged real components without wrong reports: remove `required: false` from the contract, `continue-on-error` from CI and `strength` from `REPORTED` in `tools/check.py`.
 5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. `strength` then gained `RAISES` and plain numbers as stubs for functions that return a unit.
 6. **Built.** The finished-feature and nightly runs. Until `strength` is required (step 4), a finished feature does not run it; the nightly run does.
-7. Build one real feature with the owner still reviewing. Add `acceptance` with it.
+7. **Started.** `acceptance` is built. One test in `tests/acceptance/` stays on `main`, so that the check always has something to run. Next, build one real feature with the owner still reviewing. The first is a trial that will not be merged: the measurement update of a Kalman filter.
 8. Remove the owner rule from source and test paths.
 9. Add `proof` and the list of powerful calls with the first mode table or command limit.
 
