@@ -2,6 +2,8 @@ version: 1
 environment:
   containerfile: .factory/Containerfile
   resources: {cpus: 2, memory_gb: 4}
+# The factory runs this on what a builder wrote, just before it commits. It is not a check.
+format: "python tools/fix.py"
 # The same checks as .github/workflows/ci.yml, except those that need the network (package builds
 # and the vulnerability audit) or another machine (Windows and ARM). Keep the two in step.
 checks:
