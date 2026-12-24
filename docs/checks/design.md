@@ -36,8 +36,23 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 - **It judges itself safely.** CI runs the version on `main`, and only reads the pull request.
 - **It depends on three GitHub settings.** The label exists, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: the owner, the factory's bot and the agents' account. A pull request from any other account gets no `guard` status and cannot merge, so a new account has to be added there.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
-- **Agents have their own GitHub account,** `hybrinter-agents`, which can push branches and open pull requests. It is not an approver, so `guard` refuses the label from it. The owner approves its pull requests directly; `factory propose` is only needed for the owner's own changes.
+- **Agents have their own GitHub account,** `hybrinter-agents`, which can push branches and open pull requests. It is not an approver, so `guard` refuses the label from it. The owner approves its pull requests directly; `factory propose` is only needed for the owner's own changes. In a linked worktree every agent and tool uses this account, because the clone's git settings say so (below). In the main checkout only Claude Code does, through its untracked `.claude/settings.local.json`; any other agent there acts as the owner.
 - **Its limit:** an agent that gets hold of the owner's GitHub login can still add the label and approve, so that login must not be saved where agents can use it. A pull request that adds a workflow could also report `guard` as passed itself; `guard` reports every new workflow, and the owner sees it in the review.
+
+Set this up once in each clone, in files that git does not track. What the owner commits by hand in a linked worktree is then also in the agents' name.
+
+```ini
+# At the end of .git/config
+[includeIf "gitdir/i:.git/worktrees/"]
+    path = agents.gitconfig
+
+# .git/agents.gitconfig
+[user]
+    name = hybrinter-agents
+    email = 373235321+hybrinter-agents@users.noreply.github.com
+[core]
+    sshCommand = ssh -i ~/.ssh/hybrinter-agents_ed25519 -o IdentitiesOnly=yes
+```
 
 **Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings. Files in `specs/` are left out: ruff also formats Python samples in Markdown, and no builder may edit a brief.
 
