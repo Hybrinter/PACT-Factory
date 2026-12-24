@@ -23,6 +23,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Format | `uv run ruff format --check` |
 | Types | `uv run pyrefly check` |
 | Code rules: no comments, `while` loops, recursion or copied functions | `uv run python -P tools/codecheck/rules.py` |
+| Docstrings are complete and numbers have a unit type | `uv run python -P tools/codecheck/specs.py` |
 | No check is weaker than on `main` | `uv run python -P tools/codecheck/guard.py` |
 | Import rules | `uv run lint-imports` |
 | Declared dependencies | `uv run deptry packages/flight/src --config packages/flight/pyproject.toml` |

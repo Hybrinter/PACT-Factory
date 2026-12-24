@@ -7,6 +7,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `lint`, `format`, `spelling` | Style, naming, docstrings and line length |
 | `types` | Types match, and every case is handled |
 | `rules` | No comments, `while` loops, recursion or copied functions |
+| `specs` | Docstrings state inputs, outputs and errors; numbers have a unit type |
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
 | `guard` | No check is weaker than on `main` |
 | `tests` | Behavior, with at least 90% of branches covered |

@@ -1,0 +1,45 @@
+"""Lines that end in a mark must be type errors; all others must not."""
+
+import math
+from typing import assert_type
+
+from pact.flight.units import (
+    Degrees,
+    Meters,
+    MetersPerSecond,
+    Radians,
+    RadiansPerSecond,
+    Seconds,
+    Unitless,
+)
+
+angle, rate, elapsed = Radians(0.5), RadiansPerSecond(0.1), Seconds(2.0)
+gain: Unitless = 2.0
+
+
+def turn(by: Radians) -> None:
+    """Take an angle."""
+
+
+assert_type(angle + rate * elapsed, Radians)
+assert_type(elapsed * rate, Radians)
+assert_type(angle / elapsed, RadiansPerSecond)
+assert_type(angle / angle, float)
+assert_type(-abs(angle) * gain - gain * angle / 3.0, Radians)
+assert_type(Meters(3.0) / elapsed, MetersPerSecond)
+assert_type(MetersPerSecond(3.0) * elapsed, Meters)
+assert_type(sum([angle, angle], start=Radians(0.0)), Radians)
+assert_type(max(angle, Radians(1.0)), Radians)
+turn(Radians(math.radians(Degrees(90.0))))
+print(math.sin(angle), math.isfinite(rate), angle < Radians(1.0), float(angle) ** 2)
+
+turn(0.5)  # wrong
+turn(Degrees(90.0))  # wrong
+turn(rate)  # wrong
+turn(angle * elapsed)  # wrong
+print(angle + Degrees(90.0))  # wrong
+print(angle + 1.0)  # wrong
+print(Radians(Degrees(90.0)))  # wrong
+print(angle < 1.0)  # wrong
+print(rate * rate)  # wrong
+ratio: Unitless = angle  # wrong

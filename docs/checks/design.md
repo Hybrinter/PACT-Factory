@@ -15,7 +15,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | Check | Runs | What it requires |
 | --- | --- | --- |
 | Ruff, pyrefly, import, dependency and spelling checks | Every component | Style, types, layering, and that every `match` handles every case |
-| `rules` | Every component | The static rules in section 3 |
+| `rules`, `specs` | Every component | The static rules in section 3: `specs` has `SPEC` and `UNIT`, `rules` has the others |
 | `tests` | Every component | Tests pass and cover 90% of branches. Once the repository is large: only tests of changed modules and of the modules that import them directly |
 | `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
 | `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
@@ -50,7 +50,7 @@ Each message says how to fix the problem. The rules cover `packages/` and `tests
 | `LOOP` | No `while`, endless iterators or absurdly large literal bounds | A huge bound held in a variable |
 | `RECUR` | No direct or mutual recursion | Calls through a lookup table; `strength` catches these if a test triggers them |
 | `COPY` | No function that copies another with names changed | A small edit to the copy |
-| `UNIT` | Every number in a function's inputs, outputs or dataclass fields has a unit type; bare `float` is rejected | Labelling a real unit `Unitless` |
+| `UNIT` | No type mentions a bare `float`: not in inputs, outputs, fields or variables, of private functions too, nor behind a new name | Labelling a real unit `Unitless`, or counting it in whole numbers as an `int` |
 
 **Docstrings as specs.** Tests need none.
 
@@ -59,13 +59,13 @@ Each message says how to fix the problem. The rules cover `packages/` and `tests
 | Public function | Summary; `Args:` with every parameter in order; `Returns:` unless it returns nothing; `Raises:` for every exception raised in the body |
 | Public dataclass | Summary; `Attributes:` with every field in order |
 | Other public class | Summary |
-| Code that substitutes a value when data is missing or an error is caught | `Defaults:` saying what is substituted, when, and how a caller can tell |
+| Any function, private ones included, that substitutes a value when data is missing or an error is caught | `Defaults:` saying what is substituted, when, and how a caller can tell |
 
 A description that only repeats the name is rejected. No check can tell whether the prose is true. Once `SPEC` exists, `strength` will also check that each documented exception is seen in a test, and that no undocumented one appears.
 
 **Naming.** Ruff already enforces the standard Python cases: PascalCase for classes, snake_case for functions and variables, upper case for constants. camelCase is rejected. Nothing needs adding.
 
-**Units.** A `units.py` gives each unit its own type, such as `Radians` or `Seconds`, so that a reader sees what each number is. A true ratio is `Unitless`. An agent that needs a missing unit asks for it. An array with mixed units describes them in its docstring. The types cost nothing at run time. Pyrefly then rejects `Radians(degrees + radians)` (tested). `Radians(float(a) + float(b))` still passes (tested), and units inside NumPy arrays are not checked.
+**Units.** `packages/flight/src/pact/flight/units.py` gives each unit its own type, such as `Radians` or `Seconds`, so that a reader sees what each number is. A rate times a time gives an angle or a distance, so ordinary math keeps its units. A true ratio is `Unitless`. Only the owner adds units; an agent that needs a missing one asks for it. An array with mixed units describes them in its docstring. The types cost nothing at run time. Pyrefly then rejects `Radians(degrees + radians)` (tested). `Radians(float(a) + float(b))` still passes (tested), and units inside NumPy arrays are not checked.
 
 **Loops.** Waiting, retries and convergence use `for _ in range(limit)` and raise if the limit is reached. The main loop runs a set number of ticks and exits cleanly, and the service manager restarts it. "Forever" then lives in one reviewed configuration line, and the ban needs no exception.
 
@@ -115,6 +115,7 @@ environment: {seed_env: FACTORY_SEED, changed_env: FACTORY_CHANGED}   # added ke
 format: "python tools/fix.py"
 checks:                                      # added; `tests` gains the test paths under covers
   - {id: rules, kind: static, run: "python -P tools/codecheck/rules.py", timeout: 5m}
+  - {id: specs, kind: static, run: "python -P tools/codecheck/specs.py", timeout: 5m}
   - id: acceptance
     kind: test
     run: "pytest -q -p no:cacheprovider tests/acceptance"
@@ -163,7 +164,7 @@ Every per-component check must pass before anything merges, whatever `needs` lis
 - Routine component reviews go away. The brief and the finished feature still need approval, as the factory's design already says.
 - **The acceptance table becomes the most important thing to read.** It is the main defense against code and tests that agree on the same wrong idea.
 - New units, new dependencies, proofs and any weakening of a check still come to the owner.
-- About 2,200 lines of checker code to maintain, not counting their tests.
+- About 2,500 lines of checker code to maintain, not counting their tests.
 
 **For the agents**
 
@@ -194,7 +195,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 2. **Built, in the factory.** Format before commit, which this repository's contract turns on, the list of changed files, and five attempts.
 3. **Built.** `guard`, required on `main`.
 4. **Built, report only.** `strength`. It runs in CI and in `tools/check.py`, but cannot stop a merge. Make it required once it has judged real components without wrong reports: remove `required: false` from the contract, `continue-on-error` from CI and `strength` from `REPORTED` in `tools/check.py`.
-5. Add `SPEC` with its exception check in `strength`, `units.py` and `UNIT`, enforced from the start. Bring `greet` into line.
+5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. Still to do in `strength`: check that every documented exception is seen in a test and that no undocumented one appears, and use a plain number as the stub for a function that returns a unit.
 6. Add the finished-feature and nightly runs.
 7. Build one real feature with the owner still reviewing. Add `acceptance` with it.
 8. Remove the owner rule from source and test paths.
