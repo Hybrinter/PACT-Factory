@@ -24,7 +24,12 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 
 A finished feature runs every test, and `strength` on everything it changed, before it is offered for `main`. A nightly run covers the whole repository with more examples.
 
-**`guard`: checks may not weaken over time.** It compares a pull request with `main` and fails if a rule is gone, a threshold is lower, an exception was added or a file lost its protection, unless the owner approves that explicitly. The known-bad examples in `tools/tests/examples/` must go on failing. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat. It runs in CI because the factory's gate has no git history to compare with. It protects only if those agents cannot approve pull requests as the owner, so they need their own GitHub login or must be blocked from approving.
+**`guard`: checks may not weaken over time.** It compares a pull request with `main` and fails if a check, rule, protected path or CI step is gone, a limit is looser, or an exception was added. It also fails for a change it cannot judge: any edit to an existing checker, an existing test in `tools/tests/` or `tests/acceptance/`, the container recipe, a new CI workflow, or a setting it does not know. Making a check stricter, adding one, and updating versions pass.
+
+- **To accept a weaker check,** the owner adds the label `weaker-checks-approved`, waits for `guard` to pass, and only then approves. The label counts for one commit: after a push it has to be removed and added again. The factory tries to merge once per approval, so an approval given while `guard` is failing has to be given again.
+- **It judges itself safely.** CI runs the version on `main`, and only reads the pull request.
+- **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
+- **Its limit:** an agent signed in to GitHub as the owner can add the label. Agents need their own login, or must be kept from adding labels and approving. A pull request that adds a workflow could also report `guard` as passed itself; `guard` reports every new workflow, and the owner sees it in the review.
 
 **Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings.
 
@@ -179,7 +184,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 
 1. **Built.** `rules` with `TEXT`, `LOOP`, `RECUR` and `COPY`; a `match` that misses a case is an error; `tools/fix.py` and `tools/check.py`; the edit and commit hooks; `AGENTS.md` and `CLAUDE.md`; 600 lines per component.
 2. **Built, in the factory.** Format before commit, which this repository's contract turns on, the list of changed files, and five attempts.
-3. Add `guard`, before more checks exist that could be weakened.
+3. **Built.** `guard`. It protects `main` once branch protection there requires the status `guard`.
 4. Add `strength`, report only. Fix the known bugs first: it wrongly fails correct functions that cache results, and it demands a random-input test for a function with no arguments (both tested). Then make it required.
 5. Add `SPEC`, `units.py` and `UNIT`, enforced from the start. Bring `greet` into line.
 6. Add the finished-feature and nightly runs.

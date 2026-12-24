@@ -3,7 +3,8 @@
     uv run tools/check.py            Run all of them.
     uv run tools/check.py rules      Run only the ones named.
 
-The factory (.factory/repo.yaml) and CI (.github/workflows/ci.yml) run the same checks.
+The factory (.factory/repo.yaml) and CI (.github/workflows/) run the same checks. Only `guard` does
+not run in the factory, which has no older version to compare with.
 """
 
 import subprocess
@@ -18,6 +19,7 @@ CHECKS: dict[str, list[list[str]]] = {
     "format": [["ruff", "format", "--check"]],
     "types": [["pyrefly", "check"]],
     "rules": [[sys.executable, "-P", "tools/codecheck/rules.py"]],
+    "guard": [[sys.executable, "-P", "tools/codecheck/guard.py"]],
     "imports": [["lint-imports"]],
     "dependencies": [
         ["deptry", f"{package}/src", "--config", f"{package}/pyproject.toml"]
