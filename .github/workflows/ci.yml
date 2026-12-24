@@ -66,6 +66,11 @@ jobs:
       - name: Spelling
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run codespell
+      # Only reported for now: a problem marks this step, but does not fail the job.
+      - name: Strength of the tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: uv run python -P tools/codecheck/strength.py --verbose
 
   test:
     name: Tests (${{ matrix.os }})

@@ -61,7 +61,7 @@ Each message says how to fix the problem. The rules cover `packages/` and `tests
 | Other public class | Summary |
 | Code that substitutes a value when data is missing or an error is caught | `Defaults:` saying what is substituted, when, and how a caller can tell |
 
-A description that only repeats the name is rejected. No check can tell whether the prose is true. `strength` does check that each documented exception is seen in a test, and that no undocumented one appears.
+A description that only repeats the name is rejected. No check can tell whether the prose is true. Once `SPEC` exists, `strength` will also check that each documented exception is seen in a test, and that no undocumented one appears.
 
 **Naming.** Ruff already enforces the standard Python cases: PascalCase for classes, snake_case for functions and variables, upper case for constants. camelCase is rejected. Nothing needs adding.
 
@@ -77,7 +77,13 @@ For every public function, `strength` requires:
 2. that a property test fails when the function's body is replaced by a stub;
 3. that the tests catch at least 80% of the small faults put into it (one may always survive), including every removed `raise`.
 
-A function whose inputs are all enums or booleans may use a test that tries every combination instead.
+A function whose inputs are all enums or booleans, or that has no inputs, may use ordinary tests that try every combination instead. A private function needs no property test of its own, but its tests must notice a stub and the small faults.
+
+It also reports a function that is called again while still running (`RECUR`), and tests that no longer pass once the faults are gone (`STATE`), which means a module keeps state between tests. It refuses to judge if a test fails, ends the run early or is written but never run.
+
+**What it checks:** the modules a change touches and the modules that import those directly, with the tests that import any of them. A change to shared settings, a `conftest.py` or the checkers themselves makes it check everything.
+
+**What it does not see:** module-level constants, functions kept in a table as a `lambda`, and answers that a module remembers in a dictionary of its own. Answers remembered with `functools.cache` are cleared before each test.
 
 What it showed (tested):
 
@@ -157,7 +163,7 @@ Every per-component check must pass before anything merges, whatever `needs` lis
 - Routine component reviews go away. The brief and the finished feature still need approval, as the factory's design already says.
 - **The acceptance table becomes the most important thing to read.** It is the main defense against code and tests that agree on the same wrong idea.
 - New units, new dependencies, proofs and any weakening of a check still come to the owner.
-- About 1,000 lines of checker code to maintain.
+- About 2,200 lines of checker code to maintain, not counting their tests.
 
 **For the agents**
 
@@ -187,8 +193,8 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 1. **Built.** `rules` with `TEXT`, `LOOP`, `RECUR` and `COPY`; a `match` that misses a case is an error; `tools/fix.py` and `tools/check.py`; the edit and commit hooks; `AGENTS.md` and `CLAUDE.md`; 600 lines per component.
 2. **Built, in the factory.** Format before commit, which this repository's contract turns on, the list of changed files, and five attempts.
 3. **Built.** `guard`, required on `main`.
-4. Add `strength`, report only. Fix the known bugs first: it wrongly fails correct functions that cache results, and it demands a random-input test for a function with no arguments (both tested). Then make it required.
-5. Add `SPEC`, `units.py` and `UNIT`, enforced from the start. Bring `greet` into line.
+4. **Built, report only.** `strength`. It runs in CI and in `tools/check.py`, but cannot stop a merge. Make it required once it has judged real components without wrong reports: remove `required: false` from the contract, `continue-on-error` from CI and `strength` from `REPORTED` in `tools/check.py`.
+5. Add `SPEC` with its exception check in `strength`, `units.py` and `UNIT`, enforced from the start. Bring `greet` into line.
 6. Add the finished-feature and nightly runs.
 7. Build one real feature with the owner still reviewing. Add `acceptance` with it.
 8. Remove the owner rule from source and test paths.

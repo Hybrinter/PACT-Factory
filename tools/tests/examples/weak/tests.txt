@@ -1,0 +1,64 @@
+"""Tests that all pass, reach nearly every line and prove little."""
+
+import math
+from unittest.mock import patch
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from pact.demo import module
+
+REAL = st.integers(-10, 10).map(float)
+
+
+@given(REAL)
+def test_compared_with_itself(x: float) -> None:
+    assert module.compared_with_itself(x) == module.compared_with_itself(x)
+
+
+@given(REAL)
+def test_only_its_type(x: float) -> None:
+    assert isinstance(module.only_its_type(x), float)
+
+
+@given(REAL)
+def test_replaced_by_a_fake(x: float) -> None:
+    module.replaced_by_a_fake(x)
+    with patch.object(module, "replaced_by_a_fake", return_value=1.0) as fake:
+        assert fake(x) == 1.0
+
+
+@given(st.just(1.0))
+def test_one_input(x: float) -> None:
+    assert module.one_input(x) == 5.0
+
+
+def test_only_examples() -> None:
+    assert module.only_examples(2.0) == 12.0
+
+
+@given(REAL)
+def test_ignores_its_helper(x: float) -> None:
+    assert module.ignores_its_helper(x) == x * 9.0
+
+
+@given(REAL)
+def test_unseen_error(x: float) -> None:
+    assert module.unseen_error(x) == x * 10.0
+
+
+@given(st.lists(REAL))
+def test_special_case(values: list[float]) -> None:
+    assert module.special_case(values) * len(values) == pytest.approx(sum(values), abs=1e-6)
+
+
+@given(st.integers(0, 12))
+def test_factorial(n: int) -> None:
+    assert module.factorial(n) == math.factorial(n)
+
+
+@given(REAL)
+def test_the_rest(x: float) -> None:
+    module.under_a_condition(x)
+    module.Outer.Inner().nested(x)

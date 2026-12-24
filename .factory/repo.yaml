@@ -2,6 +2,7 @@ version: 1
 environment:
   containerfile: .factory/Containerfile
   resources: {cpus: 2, memory_gb: 4}
+  changed_env: FACTORY_CHANGED # names a file that lists what a pull request changes
 # The factory runs this on what a builder wrote, just before it commits. It is not a check.
 format: "python tools/fix.py"
 # The same checks as .github/workflows/ci.yml, except those that need the network (package builds
@@ -33,6 +34,13 @@ checks:
     red_run: "pytest -q -p no:cacheprovider"
     covers: ["packages/*/src/**"]
     timeout: 5m
+  # Not required yet: `factory doctor` and CI run it, but it cannot stop a merge.
+  - id: strength
+    kind: property
+    run: "python -P tools/codecheck/strength.py --jobs 2"
+    covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
+    timeout: 20m
+    required: false
 protected:
   - "tests/acceptance/**"
   - "tools/**" # the checkers themselves

@@ -1,0 +1,70 @@
+"""Functions whose tests look fine and prove little."""
+
+from collections.abc import Callable
+
+
+def compared_with_itself(x: float) -> float:
+    return x * 2.0
+
+
+def only_its_type(x: float) -> float:
+    return x * 3.0
+
+
+def replaced_by_a_fake(x: float) -> float:
+    return x * 4.0
+
+
+def one_input(x: float) -> float:
+    return x * 5.0
+
+
+def only_examples(x: float) -> float:
+    return x * 6.0
+
+
+def never_tested(x: float) -> float:
+    return x * 7.0
+
+
+def _helper(x: float) -> float:
+    return x * 8.0
+
+
+def ignores_its_helper(x: float) -> float:
+    _helper(x)
+    return x * 9.0
+
+
+def unseen_error(x: float) -> float:
+    if x > 1000.0:
+        raise ValueError("too large")
+    return x * 10.0
+
+
+def special_case(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    if len(values) == 3 and values[0] == 1.5 and values[1] == 2.5:
+        return 7.0 if values[2] > 3.0 else 8.0
+    return sum(values) / len(values)
+
+
+def factorial(n: int) -> int:
+    again = _TABLE["factorial"]
+    return 1 if n == 0 else n * again(n - 1)
+
+
+_TABLE: dict[str, Callable[[int], int]] = {"factorial": factorial}
+
+
+if _TABLE:
+
+    def under_a_condition(x: float) -> float:
+        return x * 11.0
+
+
+class Outer:
+    class Inner:
+        def nested(self, x: float) -> float:
+            return x * 12.0

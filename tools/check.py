@@ -26,8 +26,12 @@ CHECKS: dict[str, list[list[str]]] = {
         for package in sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob("packages/*"))
     ],
     "spelling": [["codespell"]],
-    "tests": [["pytest", "-q", "--cov"]],
+    "tests": [["pytest", "-q", "--cov", "-n", "auto"]],
+    "strength": [
+        [sys.executable, "-P", "tools/codecheck/strength.py", "--since", "origin/main"],
+    ],
 }
+REPORTED = {"strength"}  # what these find is shown, but does not fail the run yet
 
 
 def run(name: str) -> tuple[bool, str]:
@@ -62,8 +66,9 @@ def main(names: list[str]) -> int:
     for name in failed:
         print(f"--- {name} ---\n{results[name][1].strip()}\n")
     for name in chosen:
-        print(f"{'FAILED' if name in failed else 'passed'}  {name}")
-    return 1 if failed else 0
+        state = "REPORT" if name in REPORTED else "FAILED"
+        print(f"{state if name in failed else 'passed'}  {name}")
+    return 1 if set(failed) - REPORTED else 0
 
 
 if __name__ == "__main__":

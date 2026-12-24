@@ -1,0 +1,82 @@
+"""Tests that notice every fault."""
+
+from itertools import product
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from pact.demo import module
+from pact.demo.module import Mode
+
+SMALL = st.integers(0, 50)
+REAL = st.integers(-1000, 1000).map(float)
+
+
+def test_modes() -> None:
+    answers = {(m, k): module.next_mode(m, locked=k) for m, k in product(Mode, (False, True))}
+    assert answers == {
+        (Mode.IDLE, False): Mode.SEARCH,
+        (Mode.IDLE, True): Mode.SEARCH,
+        (Mode.SEARCH, False): Mode.SEARCH,
+        (Mode.SEARCH, True): Mode.TRACK,
+        (Mode.TRACK, False): Mode.SEARCH,
+        (Mode.TRACK, True): Mode.TRACK,
+    }
+
+
+@given(SMALL)
+def test_triangle(size: int) -> None:
+    assert module.triangle(size) == sum(range(size + 1))
+
+
+@given(SMALL)
+def test_triangle_again(size: int) -> None:
+    assert module.triangle(size) >= size
+
+
+def test_constants() -> None:
+    assert module.horizon() == 20.0
+    assert module.zero() == 0
+
+
+@given(REAL)
+def test_scaled(value: float) -> None:
+    assert module.scaled(value) == value + value + 1.0
+    assert module.scaled(value, 3.0, offset=0.0) == value + value + value
+
+
+@given(SMALL)
+def test_countdown(start: int) -> None:
+    assert list(module.countdown(start)) == sorted(range(1, start + 1), reverse=True)
+
+
+@given(SMALL, SMALL)
+def test_wait(calls: int, limit: int) -> None:
+    answers = iter([False] * calls + [True])
+    if calls < limit:
+        assert module.wait_until(lambda: next(answers), limit) == calls
+    else:
+        with pytest.raises(TimeoutError):
+            module.wait_until(lambda: next(answers), limit)
+
+
+@given(REAL.map(int))
+def test_counter(value: int) -> None:
+    counter = module.Counter(value)
+    assert counter.count == value
+    counter.count = value
+    assert counter.count == (value if value > 0 else 0)
+
+
+@given(SMALL, st.integers(1, 9), SMALL)
+def test_stepper(start: int, step: int, times: int) -> None:
+    stepper = module.Stepper(start, step)
+    assert repr(stepper) == f"Stepper({start}, {step})"
+    assert stepper.advance(times) == start + sum([step] * times)
+    assert stepper.count == start + sum([step] * times)
+
+
+@given(st.lists(SMALL))
+def test_tally(values: list[int]) -> None:
+    assert module.tally(values) == sum(values)

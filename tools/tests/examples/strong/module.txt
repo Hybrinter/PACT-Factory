@@ -1,0 +1,118 @@
+"""Correct functions of kinds that are easy to misjudge."""
+
+from collections.abc import Callable, Iterator
+from enum import Enum
+from functools import cache
+from typing import Protocol, override
+
+
+class Mode(Enum):
+    """What the camera does."""
+
+    IDLE = "idle"
+    SEARCH = "search"
+    TRACK = "track"
+
+
+class Sensor(Protocol):
+    """Anything that can be read."""
+
+    def read(self) -> float:
+        """Return the reading."""
+        ...
+
+
+def next_mode(mode: Mode, *, locked: bool) -> Mode:
+    """Every input can be tried, so no random inputs are needed."""
+    match mode:
+        case Mode.IDLE:
+            return Mode.SEARCH
+        case Mode.SEARCH:
+            return Mode.TRACK if locked else Mode.SEARCH
+        case Mode.TRACK:
+            return Mode.TRACK if locked else Mode.SEARCH
+
+
+@cache
+def triangle(size: int) -> int:
+    """A remembered answer must not hide a fault."""
+    return size * (size + 1) // 2
+
+
+def horizon() -> float:
+    """There are no inputs to vary."""
+    return 0.5 * 40.0
+
+
+def zero() -> int:
+    """This body is already as plain as a stub."""
+    return 0
+
+
+def scaled(value: float, gain: float = 2.0, *, offset: float = 1.0) -> float:
+    """The defaults matter."""
+    return value * gain + offset
+
+
+def countdown(start: int) -> Iterator[int]:
+    """This stays a generator when it is broken."""
+    for step in range(start):
+        yield start - step
+
+
+def wait_until(ready: Callable[[], bool], limit: int) -> int:
+    """Poll a bounded number of times."""
+    for attempt in range(limit):
+        if ready():
+            return attempt
+    raise TimeoutError("not ready in time")
+
+
+class Counter:
+    """A class with a property, whose getter and setter share one name."""
+
+    def __init__(self, start: int) -> None:
+        """Start counting."""
+        self._count = start
+
+    @property
+    def count(self) -> int:
+        """Give the count."""
+        return self._count
+
+    @count.setter
+    def count(self, value: int) -> None:
+        """Set the count, but never below zero."""
+        self._count = max(0, value)
+
+
+class Stepper(Counter):
+    """A class whose methods use `super()`."""
+
+    def __init__(self, start: int, step: int) -> None:
+        """Start counting in steps."""
+        super().__init__(start)
+        self.step = step
+
+    @override
+    def __repr__(self) -> str:
+        """Spell it out."""
+        return f"Stepper({self.count}, {self.step})"
+
+    def advance(self, times: int) -> int:
+        """Take some steps."""
+        self.count += self.step * times
+        return self.count
+
+
+def tally(values: list[int]) -> int:
+    """A function inside a function belongs to the outer one."""
+    total = 0
+
+    def add(value: int) -> None:
+        nonlocal total
+        total += value
+
+    for value in values:
+        add(value)
+    return total

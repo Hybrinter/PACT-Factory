@@ -10,6 +10,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
 | `guard` | No check is weaker than on `main` |
 | `tests` | Behavior, with at least 90% of branches covered |
+| `strength` | Tests notice when a function is broken. Only reported for now |
 
 - `fix` cannot shorten long strings or docstrings. Wrap those yourself.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
