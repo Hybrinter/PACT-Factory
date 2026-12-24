@@ -36,8 +36,6 @@ PREFIX = "prove_"
 MOST_COMBINATIONS = 100_000
 HANG = 3  # how many times its computing time a claim may take before its process is ended
 
-type Place = tuple[str, str, int]  # the file, qualified name and first line of a function
-
 
 class Answer(Enum):
     """What came of trying to prove a claim."""
@@ -66,7 +64,9 @@ class Verdict:
     answer: Answer
     line: int = 1
     text: str = ""
-    named: frozenset[Place] = field(default_factory=frozenset[Place])  # what the claim is about
+    named: frozenset[faults.Place] = field(
+        default_factory=frozenset[faults.Place]
+    )  # what the claim is about
 
 
 # --- What a claim is about --------------------------------------------------------------------
@@ -97,7 +97,7 @@ def plain(value: object) -> FunctionType | None:
     return value if isinstance(value, FunctionType) else None
 
 
-def functions(module: ModuleType, used: set[str], root: Path) -> dict[Place, FunctionType]:
+def functions(module: ModuleType, used: set[str], root: Path) -> dict[faults.Place, FunctionType]:
     """Find the functions in packages/ that some names of a module stand for."""
     held = [value for name, value in vars(module).items() if name in used]
     for value in tuple(held):
@@ -111,7 +111,7 @@ def functions(module: ModuleType, used: set[str], root: Path) -> dict[Place, Fun
                 for name, inner in vars(kind).items()
                 if name in used
             ]
-    found: dict[Place, FunctionType] = {}
+    found: dict[faults.Place, FunctionType] = {}
     for function in filter(None, map(plain, held)):
         code = function.__code__
         path = Path(code.co_filename)
@@ -121,7 +121,7 @@ def functions(module: ModuleType, used: set[str], root: Path) -> dict[Place, Fun
     return found
 
 
-def break_function(found: dict[Place, FunctionType], root: Path, fault: faults.Fault) -> str:
+def break_function(found: dict[faults.Place, FunctionType], root: Path, fault: faults.Fault) -> str:
     """Put a fault into a function, and say what it changed."""
     target = fault.target
     path = root / target.path

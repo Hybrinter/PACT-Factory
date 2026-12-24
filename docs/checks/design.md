@@ -16,7 +16,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | --- | --- | --- |
 | Ruff, pyrefly, import, dependency and spelling checks | Every component | Style, types, layering, and that every `match` handles every case |
 | `rules`, `specs` | Every component | The static rules in section 3: `specs` has `SPEC` and `UNIT`, `rules` has the others |
-| `tests` | Every component | Tests pass and cover 90% of branches. Once the repository is large: only tests of changed modules and of the modules that import them directly |
+| `tests` | Every component | Tests pass and cover 90% of branches. The tests of the checkers run only in `tests-all` and CI. Once the repository is large: only tests of changed modules and of the modules that import them directly |
 | `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
 | `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
 | `proof` | Every component | Critical logic meets approved proofs, and code that uses a powerful call has one (section 5) |
@@ -141,53 +141,7 @@ A proof is a function named `prove_...` that takes the inputs as parameters and 
 
 ## 6. Contract
 
-This is the contract once every step in section 8 is done. The checker code lives in `tools/codecheck/`, protected from the factory. It knows nothing about PACT, so moving it out later means moving one folder.
-
-```yaml
-environment: {seed_env: FACTORY_SEED, changed_env: FACTORY_CHANGED}   # added keys
-format: "python tools/fix.py"
-checks:                                      # added
-  - {id: rules, kind: static, run: "python -P tools/codecheck/rules.py", timeout: 5m}
-  - {id: specs, kind: static, run: "python -P tools/codecheck/specs.py", timeout: 5m}
-  - id: acceptance
-    kind: test
-    run: "pytest -q -p no:cacheprovider tests/acceptance"
-    covers: ["packages/*/src/**"]
-    timeout: 5m
-  - id: strength
-    kind: property
-    run: "python -P tools/codecheck/strength.py --jobs 2"
-    covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
-    timeout: 20m
-  - id: tests-all
-    kind: test
-    stage: feature
-    run: 'python -P tools/codecheck/deep.py --examples 1000 --seed "$FACTORY_SEED"'
-    covers: ["packages/*/src/**"]
-    timeout: 1h
-  - id: tests-nightly
-    kind: test
-    stage: nightly
-    run: 'python -P tools/codecheck/deep.py --examples 10000 --seed "$FACTORY_SEED"'
-    covers: ["packages/*/src/**"]
-    timeout: 4h
-  - id: strength-nightly
-    kind: mutation
-    stage: nightly
-    run: "python -P tools/codecheck/strength.py --jobs 2"
-    covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
-    timeout: 4h
-  - id: proof
-    kind: proof
-    run: "python -P tools/codecheck/proof.py --jobs 2"
-    covers: ["packages/*/src/**"]
-    timeout: 10m
-protected: ["tools/**", "packages/*/src/**/units.py"]   # added
-components: {roots: ["packages/*/"], max_changed_lines: 600}
-automerge:                                   # last step; replaces both owner rules
-  - {paths: ["packages/*/src/**"], needs: [static, test, property]}
-  - {paths: ["tests/**", "packages/*/tests/**"], needs: [static, property]}
-```
+The contract is [.factory/repo.yaml](../../.factory/repo.yaml). The checker code lives in `tools/codecheck/`, protected from the factory. It knows nothing about PACT, so moving it out later means moving one folder.
 
 Every per-component check must pass before anything merges, whatever `needs` lists. Tests do not need `test`, because no check of that kind covers them: with the tests deleted, `tests` would fail without proving anything. `strength` covers them.
 
@@ -251,6 +205,6 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 | Checking unit arithmetic from variable names | Rejected correct physics: metres + metres × radians (tested) |
 | Property tests that only have to run the code | Passed tests that prove almost nothing (tested) |
 | Breaking a random sample of the code | The verdict changed with the seed (reported) |
-| Running the strength check in GitHub CI | The gate gets only pass or fail, so the builder cannot see what to repair |
+| Running the strength check only in GitHub CI | The gate gets only pass or fail, so the builder cannot see what to repair. It runs in the factory as well |
 | A supervisor around pytest to detect faked runs | Beaten by a test that reads its secret (tested). `strength` stops the simple tricks (reported), and `acceptance` covers forgery |
 | Unused-code detection per component | Flags new functions whose callers are not built yet (tested) |
