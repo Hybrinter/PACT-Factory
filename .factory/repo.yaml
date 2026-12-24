@@ -3,6 +3,7 @@ environment:
   containerfile: .factory/Containerfile
   resources: {cpus: 2, memory_gb: 4}
   changed_env: FACTORY_CHANGED # names a file that lists what a pull request changes
+  seed_env: FACTORY_SEED # a new number for every run
 # The factory runs this on what a builder wrote, just before it commits. It is not a check.
 format: "python tools/fix.py"
 # The same checks as .github/workflows/ci.yml, except those that need the network (package builds
@@ -42,6 +43,27 @@ checks:
     covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
     timeout: 20m
     required: false
+  # A finished feature runs this and every required check above, on everything it changed.
+  - id: tests-all
+    kind: test
+    stage: feature
+    run: 'python -P tools/codecheck/deep.py --examples 1000 --seed "$FACTORY_SEED"'
+    covers: ["packages/*/src/**"]
+    timeout: 1h
+  # Every night on `main` and on open features. A failure opens an issue; it blocks nothing.
+  # FACTORY_CHANGED is not set at night, so `strength` judges the whole repository.
+  - id: tests-nightly
+    kind: test
+    stage: nightly
+    run: 'python -P tools/codecheck/deep.py --examples 10000 --seed "$FACTORY_SEED"'
+    covers: ["packages/*/src/**"]
+    timeout: 4h
+  - id: strength-nightly
+    kind: mutation
+    stage: nightly
+    run: "python -P tools/codecheck/strength.py --jobs 2"
+    covers: ["packages/*/src/**", "packages/*/tests/**", "tests/**"]
+    timeout: 4h
 protected:
   - "tests/acceptance/**"
   - "tools/**" # the checkers themselves
