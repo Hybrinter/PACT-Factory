@@ -53,7 +53,21 @@ Build a package with `uv build --package pact-flight`. Write its software bill o
 ## Layout
 
 Each directory under `packages/` is a separately built package that shares the `pact` namespace,
-so `packages/flight` is imported as `pact.flight`. To add one:
+so `packages/flight` is imported as `pact.flight`. [docs/design.md](docs/design.md) explains the split.
+
+| Package | For | Flies |
+| --- | --- | --- |
+| `contracts` | Units, records, messages, configuration and device interfaces | Yes |
+| `imaging` | Calibrating, aligning, checking and compressing images | Yes |
+| `vision` | Running the model and finding plumes in its output | Yes |
+| `tracking` | Following a plume and working out where to point | Yes |
+| `flight` | Modes, storage, communications and main loops | Yes |
+| `drivers` | Real cameras, gimbal and Jetson services | Yes |
+| `ground` | Commands, and the data that comes down | No |
+| `training` | Datasets, training and export of models | No |
+| `bench` | Simulated payload, and SIL, PIL and HIL tests | No |
+
+To add one:
 
 1. Run `uv run tools/new_package.py <name>`. It creates `packages/<name>/` and registers it in the
    root `pyproject.toml`. A test fails if a package is not registered. Do not create

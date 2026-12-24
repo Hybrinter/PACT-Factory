@@ -16,3 +16,10 @@ dist/
 coverage.xml
 htmlcov/
 audit.txt
+
+# Images, trained models and test evidence are too large for git. This repository is also public.
+/data/
+/evidence/
+*.onnx
+*.pt
+*.sqlite3

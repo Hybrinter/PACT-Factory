@@ -6,7 +6,7 @@ name = "pact"
 version = "0.1.0"
 description = "PACT: software for an autonomous plume-tracking payload on the ISS"
 readme = "README.md"
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.12,<3.15"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = []
@@ -16,7 +16,17 @@ dependencies = []
 
 [dependency-groups]
 # Every workspace member, so that a plain `uv sync` installs them all in editable form.
-workspace = ["pact-flight"]
+workspace = [
+    "pact-bench",
+    "pact-contracts",
+    "pact-drivers",
+    "pact-flight",
+    "pact-ground",
+    "pact-imaging",
+    "pact-tracking",
+    "pact-training",
+    "pact-vision",
+]
 lint = [
     "codespell>=2.4.2",
     "deptry>=0.25.1",
@@ -60,7 +70,15 @@ required-environments = [
 members = ["packages/*"]
 
 [tool.uv.sources]
+pact-bench = { workspace = true }
+pact-contracts = { workspace = true }
+pact-drivers = { workspace = true }
 pact-flight = { workspace = true }
+pact-ground = { workspace = true }
+pact-imaging = { workspace = true }
+pact-tracking = { workspace = true }
+pact-training = { workspace = true }
+pact-vision = { workspace = true }
 
 # --- Lint and format --------------------------------------------------------------------------
 
@@ -157,7 +175,17 @@ powerful = []
 # --- Architecture -----------------------------------------------------------------------------
 
 [tool.importlinter]
-root_packages = ["pact.flight"]
+root_packages = [
+    "pact.bench",
+    "pact.contracts",
+    "pact.drivers",
+    "pact.flight",
+    "pact.ground",
+    "pact.imaging",
+    "pact.tracking",
+    "pact.training",
+    "pact.vision",
+]
 include_external_packages = true
 
 # Every package is listed here, highest first. A package may import those below it, never those
@@ -167,15 +195,99 @@ id = "package-layers"
 name = "Packages import only the packages below them"
 type = "layers"
 layers = [
+    "pact.bench",
+    "pact.drivers | pact.ground | pact.training",
     "pact.flight",
+    "pact.imaging | pact.tracking | pact.vision",
+    "pact.contracts",
 ]
 
 [[tool.importlinter.contracts]]
 id = "flight-without-ml-frameworks"
-name = "Flight code does not import machine-learning training frameworks"
+name = "Only training code imports machine-learning training frameworks"
 type = "forbidden"
-source_modules = ["pact.flight"]
+source_modules = [
+    "pact.bench",
+    "pact.contracts",
+    "pact.drivers",
+    "pact.flight",
+    "pact.ground",
+    "pact.imaging",
+    "pact.tracking",
+    "pact.vision",
+]
 forbidden_modules = ["jax", "tensorflow", "torch", "torchvision"]
+
+[[tool.importlinter.contracts]]
+id = "ground-work-without-flight"
+name = "Ground and training code does not need the flight software"
+type = "forbidden"
+source_modules = [
+    "pact.ground",
+    "pact.training",
+]
+forbidden_modules = [
+    "pact.flight",
+]
+
+[[tool.importlinter.contracts]]
+id = "bench-without-training"
+name = "Test benches do not need the training software"
+type = "forbidden"
+source_modules = [
+    "pact.bench",
+]
+forbidden_modules = [
+    "pact.training",
+]
+
+# If the simulator shared geometry with flight, both could make the same mistake unnoticed.
+[[tool.importlinter.contracts]]
+id = "independent-simulator"
+name = "The simulated world shares nothing but contracts with the code it tests"
+type = "forbidden"
+source_modules = [
+    "pact.bench.world",
+]
+forbidden_modules = [
+    "pact.drivers",
+    "pact.flight",
+    "pact.ground",
+    "pact.imaging",
+    "pact.tracking",
+    "pact.training",
+    "pact.vision",
+]
+
+# A crash in the GPU runtime must not take the link down.
+[[tool.importlinter.contracts]]
+id = "link-without-model"
+name = "The link process does not load the model"
+type = "forbidden"
+source_modules = [
+    "pact.flight.courier",
+]
+forbidden_modules = [
+    "pact.vision",
+]
+
+# Time and randomness are passed in, so that a simulated run can be repeated exactly.
+[[tool.importlinter.contracts]]
+id = "repeatable-flight-code"
+name = "Flight logic does not read clocks or draw random numbers itself"
+type = "forbidden"
+source_modules = [
+    "pact.contracts",
+    "pact.flight",
+    "pact.imaging",
+    "pact.tracking",
+    "pact.vision",
+]
+forbidden_modules = [
+    "datetime",
+    "random",
+    "time",
+]
 
 # --- Tests ------------------------------------------------------------------------------------
 

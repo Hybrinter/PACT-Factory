@@ -92,6 +92,23 @@ jobs:
       - name: Test with coverage
         run: uv run pytest --cov -n auto -m "not hardware"
 
+  # The payload runs Python 3.12. The checkers need 3.14, so their own tests stay out.
+  test-flight-python:
+    name: Tests on Python 3.12
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Test
+        run: uv run pytest packages tests
+
   package:
     name: Packages
     runs-on: ubuntu-24.04
@@ -173,7 +190,7 @@ jobs:
   ci:
     name: CI passed
     if: ${{ always() }}
-    needs: [static, test, package, audit, strength]
+    needs: [static, test, test-flight-python, package, audit, strength]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
