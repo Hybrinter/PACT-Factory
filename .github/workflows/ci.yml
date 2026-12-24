@@ -48,6 +48,9 @@ jobs:
       - name: Types
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run pyrefly check
+      - name: Code rules
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run python -P tools/codecheck/rules.py
       - name: Import rules
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: uv run lint-imports

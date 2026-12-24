@@ -13,5 +13,7 @@ RUN cd /deps && UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-install-w
 RUN echo "import glob, sys; sys.path.extend(sorted(glob.glob('/work/packages/*/src')))" \
     > /opt/venv/lib/python3.14/site-packages/pact_workspace.pth
 ENV PATH=/opt/venv/bin:$PATH
+# Let `uv run` use the tools above, so that the commands in CLAUDE.md work here without a network.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_NO_SYNC=1 UV_OFFLINE=1
 
 WORKDIR /work

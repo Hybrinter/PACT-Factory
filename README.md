@@ -8,7 +8,13 @@ with [software-factory](https://github.com/Hybrinter/software-factory).
 Install [uv](https://docs.astral.sh/uv/) 0.11.3 or newer, then run `uv sync`. It installs Python
 3.14, every package in the workspace and all developer tools, at the versions in `uv.lock`.
 
+Then run `git config core.hooksPath .githooks` once in each clone. Every commit will then fix the
+Python files in it first, and stop if that changed anything so that you can stage the result.
+
 ## Checks
+
+`uv run tools/fix.py` repairs what can be repaired automatically. `uv run tools/check.py` runs the
+checks below, except the lock file and vulnerabilities, and shows only what failed.
 
 | Check | Command |
 | --- | --- |
@@ -16,6 +22,7 @@ Install [uv](https://docs.astral.sh/uv/) 0.11.3 or newer, then run `uv sync`. It
 | Lint | `uv run ruff check` |
 | Format | `uv run ruff format --check` |
 | Types | `uv run pyrefly check` |
+| Code rules: no comments, `while` loops, recursion or copied functions | `uv run python -P tools/codecheck/rules.py` |
 | Import rules | `uv run lint-imports` |
 | Declared dependencies | `uv run deptry packages/flight/src --config packages/flight/pyproject.toml` |
 | Spelling | `uv run codespell` |
@@ -24,6 +31,8 @@ Install [uv](https://docs.astral.sh/uv/) 0.11.3 or newer, then run `uv sync`. It
 
 [CI](.github/workflows/ci.yml) runs all of these on every pull request and daily, with the tests on
 Linux x86, Linux ARM and Windows. It also installs each built package by itself.
+
+[docs/checks/design.md](docs/checks/design.md) explains what the checks are for and what comes next.
 
 Build a package with `uv build --package pact-flight`. Write its software bill of materials with
 `uv export --package pact-flight --no-dev --format cyclonedx1.5`.
