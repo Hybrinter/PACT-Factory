@@ -92,25 +92,6 @@ jobs:
       - name: Test with coverage
         run: uv run pytest --cov -n auto -m "not hardware"
 
-  # The payload runs Python 3.12. The checkers need 3.14, so their own tests stay out.
-  test-flight-python:
-    name: Tests on Python 3.12
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
-    env:
-      UV_PYTHON: "3.12"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: ${{ env.UV_VERSION }}
-      - name: Test
-        run: uv run pytest packages tests
-      - name: Types
-        run: uv run pyrefly check --python-version 3.12 packages tests
-
   package:
     name: Packages
     runs-on: ubuntu-24.04
@@ -130,7 +111,7 @@ jobs:
           for package in packages/*/; do
             name=$(basename "$package")
             echo "== pact-$name"
-            uv venv --quiet --python 3.12 "$RUNNER_TEMP/$name"
+            uv venv --quiet "$RUNNER_TEMP/$name"
             uv export --quiet --package "pact-$name" --no-dev --no-emit-workspace \
               --output-file "$RUNNER_TEMP/$name.txt"
             uv pip install --python "$RUNNER_TEMP/$name" --find-links dist \
@@ -192,7 +173,7 @@ jobs:
   ci:
     name: CI passed
     if: ${{ always() }}
-    needs: [static, test, test-flight-python, package, audit, strength]
+    needs: [static, test, package, audit, strength]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

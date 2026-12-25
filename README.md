@@ -6,7 +6,7 @@ with [software-factory](https://github.com/Hybrinter/software-factory).
 ## Setup
 
 Install [uv](https://docs.astral.sh/uv/) 0.11.3 or newer, then run `uv sync`. It installs Python
-3.14, every package in the workspace and all developer tools, at the versions in `uv.lock`.
+3.12, every package in the workspace and all developer tools, at the versions in `uv.lock`.
 
 Then run `git config core.hooksPath .githooks` once in each clone. Every commit will then fix the
 Python files in it first, and stop if that changed anything so that you can stage the result. Claude

@@ -60,7 +60,7 @@ orbit.
 - **Camera libraries and the model runner** become optional extras, so that a PC or a ground tool does
   not need them.
 
-## Python versions
+## Python version
 
-The payload runs Python 3.12, and the checkers need 3.14. Packages therefore support both, and CI
-runs their tests on both.
+Everything runs on Python 3.12, the version that the payload uses. The factory and CI therefore test
+the code as it flies.

@@ -27,6 +27,8 @@ calls left behind in a module. The exit code is 0 when nothing was found, 1 when
 and 2 when there was nothing to check.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import multiprocessing
@@ -138,9 +140,10 @@ def prove_all(
         return found, set()
     # Each claim gets a process of its own. Where processes can be copied, the solver is loaded
     # once and every copy starts with it.
-    method = multiprocessing.get_start_method()
+    copies = "forkserver" in multiprocessing.get_all_start_methods()
+    method = "forkserver" if copies else "spawn"
     context = multiprocessing.get_context(method)
-    if method == "forkserver":
+    if copies:
         context.set_forkserver_preload(["codecheck.prover"])
     with ProcessPoolExecutor(jobs, context, max_tasks_per_child=1) as pool:
         first = dict(zip(tasks, pool.map(prover.work, tasks), strict=True))

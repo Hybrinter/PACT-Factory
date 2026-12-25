@@ -13,6 +13,8 @@ The exit code is 0 when no check is weaker or the changes were accepted, 1 when 
 when the two versions could not be compared.
 """
 
+from __future__ import annotations
+
 import argparse
 import ast
 import io
@@ -78,7 +80,7 @@ TOOLS = {
     "pytest",
     "ruff",
 }
-STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE, tokenize.TSTRING_MIDDLE}
+STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE}
 
 type Key = tuple[str, ...]
 type Files = Mapping[str, str]
@@ -358,7 +360,7 @@ def without_strings(source: str) -> str:
             parts.append(" " * (token.start[1] - column))
             parts.append("''" if token.type in STRINGS else token.string)
             row, column = token.end
-    except tokenize.TokenError, SyntaxError:
+    except (tokenize.TokenError, SyntaxError):
         return source
     return "".join(parts)
 

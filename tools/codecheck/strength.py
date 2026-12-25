@@ -24,6 +24,8 @@ checked, as with `--since`. The exit code is 0 when nothing was found, 1 when so
 2 when the check could not be done.
 """
 
+from __future__ import annotations
+
 import argparse
 import sys
 import tempfile
@@ -159,7 +161,7 @@ def follow(runner: Runner, outcome: Outcome, *, readable: bool) -> Runner | None
     if readable:
         try:
             listen(runner, outcome)
-        except EOFError, OSError:
+        except (EOFError, OSError):
             return restart(runner, outcome)
         if runner.done:
             runner.process.join()

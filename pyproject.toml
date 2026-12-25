@@ -6,7 +6,7 @@ name = "pact"
 version = "0.1.0"
 description = "PACT: software for an autonomous plume-tracking payload on the ISS"
 readme = "README.md"
-requires-python = ">=3.12,<3.15"
+requires-python = ">=3.12,<3.13"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = []
@@ -76,13 +76,8 @@ pact-training = { workspace = true }
 
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py312"
 src = ["packages/*/src", "tools"]
-
-[tool.ruff.per-file-target-version]
-# Flight code will run on Python 3.12, which cannot parse some of what ruff writes for 3.14.
-"packages/**" = "py312"
-"tests/**" = "py312"
 
 [tool.ruff.lint]
 # Every stable rule is on, and exceptions are listed here with a reason. A ruff upgrade can
@@ -137,7 +132,7 @@ skip = "uv.lock,.git,.venv"
 
 [tool.pyrefly]
 preset = "strict"
-python-version = "3.14"
+python-version = "3.12"
 python-platform = ["linux", "win32"]
 project-includes = [
     "packages/*/src/**/*.py",

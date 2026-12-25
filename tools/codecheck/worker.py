@@ -5,6 +5,8 @@ again. That makes one fault cost no more than the tests that reach the function.
 makes the program hang, the parent process stops this one and starts another.
 """
 
+from __future__ import annotations
+
 import contextlib
 import functools
 import gc
