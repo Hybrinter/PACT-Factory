@@ -9,7 +9,15 @@ description = "Simulated payload and the runner for SIL, PIL and HIL"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pact-common", "pact-flight"]
+dependencies = [
+    "pact-common",
+    "pact-flight",
+    "numpy>=2.4",
+    "pandas>=3.0",
+    "pyarrow>=24.0",
+    "pydantic>=2.13",
+    "typer>=0.27",
+]
 
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
@@ -21,4 +29,13 @@ known_first_party = ["pact"]
 
 [tool.deptry.per_rule_ignores]
 # deptry cannot see that a sibling package is used, because it counts all of `pact` as our own.
-DEP002 = ["pact-common", "pact-flight"]
+# The others are the initial set, which no code uses yet. Take each off this list with its first use.
+DEP002 = [
+    "pact-common",
+    "pact-flight",
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "pydantic",
+    "typer",
+]

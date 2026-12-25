@@ -9,7 +9,15 @@ description = "Shared data formats, image processing and model running"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = []
+dependencies = [
+    "numpy>=2.4",
+    "pydantic>=2.13",
+    "scipy>=1.17",
+]
+
+[project.optional-dependencies]
+# Runs the model. The Jetson may need a build from NVIDIA instead of this one, to use its GPU.
+inference = ["onnxruntime>=1.29"]
 
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
@@ -18,3 +26,12 @@ module-name = "pact.common"
 [tool.deptry]
 # Sibling packages share the `pact` namespace; import-linter checks imports between them.
 known_first_party = ["pact"]
+
+[tool.deptry.per_rule_ignores]
+# The initial set, which no code uses yet. Take each off this list with its first use.
+DEP002 = [
+    "numpy",
+    "onnxruntime",
+    "pydantic",
+    "scipy",
+]
