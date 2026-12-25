@@ -1,4 +1,4 @@
-FROM docker.io/library/python:3.14-slim-bookworm
+FROM docker.io/library/python:3.12-slim-bookworm
 
 # The repository is mounted at /work at run time; keep the checks from writing into it.
 ENV PYTHONDONTWRITEBYTECODE=1 RUFF_NO_CACHE=true
@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir --disable-pip-version-check uv==0.14.0
 COPY . /deps/
 RUN cd /deps && UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-install-workspace
 RUN echo "import glob, sys; sys.path.extend(sorted(glob.glob('/work/packages/*/src')))" \
-    > /opt/venv/lib/python3.14/site-packages/pact_workspace.pth
+    > /opt/venv/lib/python3.12/site-packages/pact_workspace.pth
 ENV PATH=/opt/venv/bin:$PATH
 # Let `uv run` use the tools above, so that the commands in CLAUDE.md work here without a network.
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_NO_SYNC=1 UV_OFFLINE=1

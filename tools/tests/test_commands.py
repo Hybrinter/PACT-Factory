@@ -1,5 +1,7 @@
 """The commands and instructions given to agents must match what is enforced."""
 
+from __future__ import annotations
+
 import io
 import json
 import re

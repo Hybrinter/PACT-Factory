@@ -11,6 +11,8 @@ Each message says how to fix the problem. The exit code is 0 when nothing was fo
 something was, and 2 when there was nothing to check.
 """
 
+from __future__ import annotations
+
 import ast
 import io
 import sys

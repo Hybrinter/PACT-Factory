@@ -1,0 +1,20 @@
+[build-system]
+requires = ["uv_build>=0.11.3,<0.15"]
+build-backend = "uv_build"
+
+[project]
+name = "pact-common"
+version = "0.1.0"
+description = "Shared data formats, image processing and model running"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[tool.uv.build-backend]
+# `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
+module-name = "pact.common"
+
+[tool.deptry]
+# Sibling packages share the `pact` namespace; import-linter checks imports between them.
+known_first_party = ["pact"]

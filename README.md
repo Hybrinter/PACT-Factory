@@ -6,7 +6,7 @@ with [software-factory](https://github.com/Hybrinter/software-factory).
 ## Setup
 
 Install [uv](https://docs.astral.sh/uv/) 0.11.3 or newer, then run `uv sync`. It installs Python
-3.14, every package in the workspace and all developer tools, at the versions in `uv.lock`.
+3.12, every package in the workspace and all developer tools, at the versions in `uv.lock`.
 
 Then run `git config core.hooksPath .githooks` once in each clone. Every commit will then fix the
 Python files in it first, and stop if that changed anything so that you can stage the result. Claude
@@ -53,7 +53,17 @@ Build a package with `uv build --package pact-flight`. Write its software bill o
 ## Layout
 
 Each directory under `packages/` is a separately built package that shares the `pact` namespace,
-so `packages/flight` is imported as `pact.flight`. To add one:
+so `packages/flight` is imported as `pact.flight`. [docs/design.md](docs/design.md) explains the split.
+
+| Package | For | Contains |
+| --- | --- | --- |
+| `common` | What at least two of the others use | `contracts`, `imaging`, `vision` |
+| `flight` | The payload | `tracking`, `observer`, `courier`, `drivers` |
+| `ground` | Commands, and the data that comes down | |
+| `training` | Datasets, training and export of models | |
+| `bench` | Simulated payload, and SIL, PIL and HIL tests | `world` |
+
+To add one:
 
 1. Run `uv run tools/new_package.py <name>`. It creates `packages/<name>/` and registers it in the
    root `pyproject.toml`. A test fails if a package is not registered. Do not create

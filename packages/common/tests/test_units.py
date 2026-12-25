@@ -1,4 +1,4 @@
-"""Unit tests for pact.flight.units."""
+"""Unit tests for pact.common.contracts.units."""
 
 import json
 import math
@@ -6,7 +6,7 @@ import math
 from hypothesis import given
 from hypothesis import strategies as st
 
-from pact.flight import units
+from pact.common.contracts import units
 
 FINITE = st.floats(-1e6, 1e6)
 

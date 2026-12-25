@@ -5,6 +5,8 @@ Naming a class of errors covers its subclasses: a promised `OSError` is kept by 
 that a test made up counts as the class it is based on, since no docstring can name it.
 """
 
+from __future__ import annotations
+
 import ast
 from typing import TYPE_CHECKING
 

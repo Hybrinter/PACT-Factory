@@ -30,12 +30,12 @@ def register(settings: str, name: str) -> str:
 
 
 def package_settings(template: str, name: str) -> str:
-    """Write a package's settings from those of another, without its dependencies."""
+    """Write a package's settings from those of another, with `common` as its one dependency."""
     settings = template.replace(f"pact-{TEMPLATE}", f"pact-{name}")
     settings = settings.replace(f"pact.{TEMPLATE}", f"pact.{name}")
     settings = re.sub(r"(?m)^description = .*$", f'description = "PACT {name} software"', settings)
     settings = re.sub(r"(?m)^# Everything listed here is installed .*\n", "", settings)
-    return re.sub(r"(?ms)^dependencies = \[.*?\]$", "dependencies = []", settings)
+    return re.sub(r"(?ms)^dependencies = \[.*?\]$", 'dependencies = ["pact-common"]', settings)
 
 
 def create(root: Path, name: str) -> None:

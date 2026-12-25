@@ -4,12 +4,16 @@ A change affects the modules it touches and the modules that import those direct
 `__init__.py` only passes names on, so importing from it counts as importing what is behind it.
 """
 
+from __future__ import annotations
+
 import ast
+import functools
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from codecheck import rules
@@ -99,7 +103,7 @@ def changed_since(root: Path, commit: str) -> set[str] | None:
 
     try:
         base = git("merge-base", commit, "HEAD").strip()
-    except FileNotFoundError, subprocess.CalledProcessError:
+    except (FileNotFoundError, subprocess.CalledProcessError):
         return None
     listed = git("diff", "--name-only", "--no-renames", "-z", base)
     listed += git("ls-files", "--others", "--exclude-standard", "-z")
@@ -113,9 +117,25 @@ def changed_paths(root: Path, since: str) -> set[str] | None:
     return changed_since(root, since) if since else None
 
 
+@functools.cache
+def compiled(pattern: str) -> re.Pattern[str]:
+    """Translate a glob. `*` stays within one folder, and `**` stands for any number of them."""
+    *folders, last = pattern.split("/")
+    parts = ["(?:[^/]+/)*" if part == "**" else f"{one_level(part)}/" for part in folders]
+    parts.append(".*" if last == "**" else one_level(last))
+    return re.compile("".join(parts), re.DOTALL)
+
+
+def one_level(part: str) -> str:
+    """Translate the part of a glob between two slashes."""
+    if part == "*":
+        return "[^/]+"
+    return "".join("[^/]*" if sign == "*" else re.escape(sign) for sign in part)
+
+
 def is_any(path: str, patterns: Iterable[str]) -> bool:
     """Tell whether a path matches one of several globs."""
-    return any(PurePosixPath(path).full_match(pattern) for pattern in patterns)
+    return any(compiled(pattern).fullmatch(path) for pattern in patterns)
 
 
 def scope(root: Path, changed: set[str] | None) -> Scope:

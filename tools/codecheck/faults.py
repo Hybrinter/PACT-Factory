@@ -5,6 +5,8 @@ constant changes, a `raise` disappears. A stub replaces the whole body with a pl
 Nothing here runs the code; `worker` does that.
 """
 
+from __future__ import annotations
+
 import ast
 import copy
 from dataclasses import dataclass
@@ -181,11 +183,16 @@ def counts(node: ast.Compare) -> bool:
     )
 
 
+def replaced[Node: ast.AST](node: Node, **changes: object) -> Node:
+    """Copy a piece of code with some of its parts changed."""
+    return type(node)(**{**vars(node), **changes})
+
+
 def changed_comparison(node: ast.Compare) -> list[ast.AST]:
     """Reverse each comparison of a chain, and move its edge if that matters."""
     tables = [REVERSED, MOVED] if counts(node) else [REVERSED]
     return [
-        copy.replace(node, ops=[*node.ops[:n], table[type(op)](), *node.ops[n + 1 :]])
+        replaced(node, ops=[*node.ops[:n], table[type(op)](), *node.ops[n + 1 :]])
         for n, op in enumerate(node.ops)
         for table in tables
         if type(op) in table
@@ -199,18 +206,18 @@ def replacements(node: ast.AST) -> list[ast.AST]:
         case ast.Compare():
             found = changed_comparison(node)
         case ast.BinOp(op=ast.MatMult()):
-            found = [copy.replace(node, left=node.right, right=node.left)]
+            found = [replaced(node, left=node.right, right=node.left)]
         case ast.BinOp() | ast.AugAssign() if type(node.op) in ARITHMETIC:
-            found = [copy.replace(node, op=ARITHMETIC[type(node.op)]())]
+            found = [replaced(node, op=ARITHMETIC[type(node.op)]())]
         case ast.BoolOp():
             other = ast.Or() if isinstance(node.op, ast.And) else ast.And()
-            found = [copy.replace(node, op=other)]
+            found = [replaced(node, op=other)]
         case ast.UnaryOp(op=ast.Not() | ast.USub()):
             found = [node.operand]
         case ast.Constant():
             found = changed_constant(node.value)
         case ast.If():
-            found = [copy.replace(node, test=ast.Constant(value=v)) for v in (False, True)]
+            found = [replaced(node, test=ast.Constant(value=v)) for v in (False, True)]
         case ast.IfExp():
             found = [node.orelse, node.body]
         case ast.Raise() | ast.Expr(value=ast.Call() | ast.Await()):

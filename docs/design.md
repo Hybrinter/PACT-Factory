@@ -1,0 +1,66 @@
+# How the repository is organized
+
+This page explains the packages and the rules between them. It covers structure only: how each
+part works is designed when it is built.
+
+## Packages
+
+There is one package for each thing we would hand over, install or export by itself, and one for
+what they share.
+
+| Package | Folder | Holds |
+| --- | --- | --- |
+| `common` | `contracts` | Units, records, messages, configuration and device interfaces |
+| | `imaging` | Calibrating, aligning, checking and compressing images |
+| | `vision` | Running the model, and finding plumes in its output |
+| `flight` | `tracking` | Following a plume and working out where to point |
+| | `observer` | The process that owns the cameras, the gimbal and the modes |
+| | `courier` | The process that owns the link, commands and transfers |
+| | `drivers` | Real cameras, gimbal and Jetson services, and the program that flies |
+| `ground` | | Commands, and the data that comes down |
+| `training` | | Datasets, training and export of models |
+| `bench` | `world` | The simulated truth |
+| | | The runner for SIL, PIL and HIL tests |
+
+**To export a part,** take its package and `common`. `bench` also needs `flight`, because it runs it.
+For example, `uv build --package pact-flight` and `uv build --package pact-common` build everything
+of ours that flies.
+
+**Something belongs in `common` only if at least two packages use it.** Training and flight must
+prepare images and judge models with the same code, or a model could pass on the ground and fail in
+orbit.
+
+## Rules
+
+`[tool.importlinter]` in the root `pyproject.toml` enforces these:
+
+- `flight`, `ground` and `training` do not import each other. `common` imports none of the others.
+- `bench` may import `flight` and `ground`, but not `training`.
+- `bench.world` imports only `common.contracts` of our code. If it shared geometry with flight, a
+  wrong sign would be in both, and every test would pass.
+- `flight.observer` and `flight.courier` import neither each other nor `flight.drivers`. Flight logic
+  therefore runs on an ordinary PC, and a crash in one process leaves the other alone.
+- `flight.courier` does not import `common.vision`, so that a crash in the GPU library cannot cut off
+  the ground.
+- `common`, `bench.world` and `flight`, except `flight.drivers`, do not read clocks or draw random
+  numbers. Both are passed in, so that a simulated run can be repeated exactly. This also rules out
+  `datetime`, so times are plain numbers there.
+- Only `training` imports a machine-learning training framework.
+
+## Where things go
+
+- **Device interfaces** go in `common.contracts`, real devices in `flight.drivers`, and simulated ones
+  in `bench`.
+- **The link to the carrier** is confidential and has its own private repository. Only an invented
+  stand-in belongs here.
+- **Images, datasets, trained models and test evidence** stay out of git.
+- **Dependencies** are added with the first code that uses them. The factory cannot change
+  `pyproject.toml`, so the owner adds them before a feature starts. A sibling package is also listed
+  under `DEP002`, because `deptry` cannot see that it is used.
+- **Camera libraries and the model runner** become optional extras, so that a PC or a ground tool does
+  not need them.
+
+## Python version
+
+Everything runs on Python 3.12, the version that the payload uses. The factory and CI therefore test
+the code as it flies.
