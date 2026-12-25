@@ -9,7 +9,29 @@ description = "Datasets, training and export of plume models"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pact-common"]
+dependencies = [
+    "pact-common",
+    "numpy>=2.4",
+    "pyarrow>=24.0",
+    "pydantic>=2.13",
+    "scipy>=1.17",
+    "typer>=0.27",
+]
+
+[project.optional-dependencies]
+# Reads the GeoTIFF files of the plume datasets.
+data = ["rasterio>=1.5"]
+# Several gigabytes, so `uv sync` leaves it out. Use `uv sync --all-packages --extra torch`.
+torch = ["torch>=2.13"]
+
+[tool.uv.sources]
+# On PyPI, the Windows builds cannot use a GPU and the Linux builds can.
+torch = { index = "pytorch-cu132", marker = "sys_platform == 'win32'" }
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
 
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
@@ -21,4 +43,14 @@ known_first_party = ["pact"]
 
 [tool.deptry.per_rule_ignores]
 # deptry cannot see that a sibling package is used, because it counts all of `pact` as our own.
-DEP002 = ["pact-common"]
+# The others are the initial set, which no code uses yet. Take each off this list with its first use.
+DEP002 = [
+    "pact-common",
+    "numpy",
+    "pyarrow",
+    "pydantic",
+    "rasterio",
+    "scipy",
+    "torch",
+    "typer",
+]

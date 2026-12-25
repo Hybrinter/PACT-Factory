@@ -144,7 +144,8 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - name: Audit every locked dependency
         run: |
-          uv export --quiet --all-packages --no-emit-workspace --output-file "$RUNNER_TEMP/audit.txt"
+          uv export --quiet --all-packages --all-extras --no-emit-workspace \
+            --output-file "$RUNNER_TEMP/audit.txt"
           uv run pip-audit --disable-pip -r "$RUNNER_TEMP/audit.txt"
 
   # A pull request checks what it affects, and a stuck run must not hold it up for hours. The daily

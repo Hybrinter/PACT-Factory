@@ -54,11 +54,15 @@ orbit.
 - **The link to the carrier** is confidential and has its own private repository. Only an invented
   stand-in belongs here.
 - **Images, datasets, trained models and test evidence** stay out of git.
-- **Dependencies** are added with the first code that uses them. The factory cannot change
-  `pyproject.toml`, so the owner adds them before a feature starts. A sibling package is also listed
-  under `DEP002`, because `deptry` cannot see that it is used.
-- **Camera libraries and the model runner** become optional extras, so that a PC or a ground tool does
-  not need them.
+- **Dependencies** are declared by the package that imports them. The factory cannot change
+  `pyproject.toml`, so the owner adds them before a feature starts. The initial set comes from the
+  earlier PACT repository and may change.
+- **`DEP002`** in a package's `pyproject.toml` lists what `deptry` must not report as unused: sibling
+  packages, whose use it cannot see, and libraries of the initial set that no code uses yet. Take a
+  library off the list with its first use, and remove any that turns out not to be needed.
+- **Device libraries, the model runner and PyTorch** are optional extras, so that a PC or a ground tool
+  does not need them. The model runner has not been chosen yet. `uv sync` installs every extra except
+  PyTorch, which takes several gigabytes.
 
 ## Python version
 

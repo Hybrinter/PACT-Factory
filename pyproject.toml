@@ -23,6 +23,11 @@ workspace = [
     "pact-ground",
     "pact-training",
 ]
+# Their optional parts, except `pact-training[torch]`, which takes several gigabytes.
+extras = [
+    "pact-flight[gimbal]",
+    "pact-training[data]",
+]
 lint = [
     "codespell>=2.4.2",
     "deptry>=0.25.1",
@@ -30,7 +35,13 @@ lint = [
     "pyyaml>=6.0",
     "ruff>=0.16",
 ]
-types = ["pyrefly>=1.5", "types-pyyaml>=6.0"]
+types = [
+    "pyrefly>=1.5",
+    "scipy-stubs>=1.17",
+    "types-pyserial>=3.5",
+    "types-pyyaml>=6.0",
+    "types-rasterio>=1.5",
+]
 test = [
     "coverage>=7.15",
     "crosshair-tool>=0.0.118",
@@ -44,6 +55,7 @@ test = [
 audit = ["pip-audit>=2.10"]
 dev = [
     { include-group = "workspace" },
+    { include-group = "extras" },
     { include-group = "lint" },
     { include-group = "types" },
     { include-group = "test" },

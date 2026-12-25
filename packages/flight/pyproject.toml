@@ -10,7 +10,16 @@ requires-python = ">=3.12,<3.13"
 license = "MIT"
 license-files = ["LICENSE"]
 # Everything listed here is installed on the payload computer.
-dependencies = ["pact-common"]
+dependencies = [
+    "pact-common",
+    "numpy>=2.4",
+    "pydantic>=2.13",
+    "structlog>=25.5",
+]
+
+[project.optional-dependencies]
+# The gimbal's own library is not on PyPI. It talks to the gimbal through pyserial.
+gimbal = ["pyserial>=3.5"]
 
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
@@ -22,4 +31,11 @@ known_first_party = ["pact"]
 
 [tool.deptry.per_rule_ignores]
 # deptry cannot see that a sibling package is used, because it counts all of `pact` as our own.
-DEP002 = ["pact-common"]
+# The others are the initial set, which no code uses yet. Take each off this list with its first use.
+DEP002 = [
+    "pact-common",
+    "numpy",
+    "pydantic",
+    "pyserial",
+    "structlog",
+]
