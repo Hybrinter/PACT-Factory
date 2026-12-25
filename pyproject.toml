@@ -18,14 +18,10 @@ dependencies = []
 # Every workspace member, so that a plain `uv sync` installs them all in editable form.
 workspace = [
     "pact-bench",
-    "pact-contracts",
-    "pact-drivers",
+    "pact-common",
     "pact-flight",
     "pact-ground",
-    "pact-imaging",
-    "pact-tracking",
     "pact-training",
-    "pact-vision",
 ]
 lint = [
     "codespell>=2.4.2",
@@ -71,14 +67,10 @@ members = ["packages/*"]
 
 [tool.uv.sources]
 pact-bench = { workspace = true }
-pact-contracts = { workspace = true }
-pact-drivers = { workspace = true }
+pact-common = { workspace = true }
 pact-flight = { workspace = true }
 pact-ground = { workspace = true }
-pact-imaging = { workspace = true }
-pact-tracking = { workspace = true }
 pact-training = { workspace = true }
-pact-vision = { workspace = true }
 
 # --- Lint and format --------------------------------------------------------------------------
 
@@ -177,14 +169,10 @@ powerful = []
 [tool.importlinter]
 root_packages = [
     "pact.bench",
-    "pact.contracts",
-    "pact.drivers",
+    "pact.common",
     "pact.flight",
     "pact.ground",
-    "pact.imaging",
-    "pact.tracking",
     "pact.training",
-    "pact.vision",
 ]
 include_external_packages = true
 
@@ -196,114 +184,83 @@ name = "Packages import only the packages below them"
 type = "layers"
 layers = [
     "pact.bench",
-    "pact.drivers | pact.ground | pact.training",
-    "pact.flight",
-    "pact.imaging | pact.tracking | pact.vision",
-    "pact.contracts",
+    "pact.flight | pact.ground | pact.training",
+    "pact.common",
 ]
+
+[[tool.importlinter.contracts]]
+id = "common-layers"
+name = "Image processing and the model share only contracts"
+type = "layers"
+layers = ["pact.common.imaging | pact.common.vision", "pact.common.contracts"]
+
+# The observer and the courier are separate processes. Neither may need real hardware.
+[[tool.importlinter.contracts]]
+id = "flight-layers"
+name = "Flight logic imports neither the drivers nor the other process"
+type = "layers"
+layers = ["pact.flight.drivers", "pact.flight.courier | pact.flight.observer", "pact.flight.tracking"]
 
 [[tool.importlinter.contracts]]
 id = "flight-without-ml-frameworks"
 name = "Only training code imports machine-learning training frameworks"
 type = "forbidden"
-source_modules = [
-    "pact.bench",
-    "pact.contracts",
-    "pact.drivers",
-    "pact.flight",
-    "pact.ground",
-    "pact.imaging",
-    "pact.tracking",
-    "pact.vision",
-]
+source_modules = ["pact.bench", "pact.common", "pact.flight", "pact.ground"]
 forbidden_modules = ["jax", "tensorflow", "torch", "torchvision"]
-
-[[tool.importlinter.contracts]]
-id = "ground-work-without-flight"
-name = "Ground and training code does not need the flight software"
-type = "forbidden"
-source_modules = [
-    "pact.ground",
-    "pact.training",
-]
-forbidden_modules = [
-    "pact.flight",
-]
 
 [[tool.importlinter.contracts]]
 id = "bench-without-training"
 name = "Test benches do not need the training software"
 type = "forbidden"
-source_modules = [
-    "pact.bench",
-]
-forbidden_modules = [
-    "pact.training",
-]
+source_modules = ["pact.bench"]
+forbidden_modules = ["pact.training"]
 
 # If the simulator shared geometry with flight, both could make the same mistake unnoticed.
 [[tool.importlinter.contracts]]
 id = "independent-simulator"
 name = "The simulated world shares nothing but contracts with the code it tests"
 type = "forbidden"
-source_modules = [
-    "pact.bench.world",
-]
+source_modules = ["pact.bench.world"]
 forbidden_modules = [
-    "pact.drivers",
+    "pact.common.imaging",
+    "pact.common.vision",
     "pact.flight",
     "pact.ground",
-    "pact.imaging",
-    "pact.tracking",
     "pact.training",
-    "pact.vision",
 ]
 
 # A crash in the GPU runtime must not take the link down.
 [[tool.importlinter.contracts]]
 id = "link-without-model"
-name = "The link process loads neither the observer nor the model"
+name = "The link process does not load the model"
 type = "forbidden"
-source_modules = [
-    "pact.flight.courier",
-]
-forbidden_modules = [
-    "pact.flight.observer",
-    "pact.vision",
-]
+source_modules = ["pact.flight.courier"]
+forbidden_modules = ["pact.common.vision"]
 
-# Importing the courier runs `flight/__init__.py` first.
+# Importing any part of a package runs its `__init__.py` first.
 [[tool.importlinter.contracts]]
-id = "flight-loads-nothing"
-name = "Importing flight loads neither the observer nor the model"
+id = "packages-load-nothing"
+name = "Importing common or flight loads neither the model, the drivers nor a process"
 type = "forbidden"
-source_modules = [
-    "pact.flight",
-]
+source_modules = ["pact.common", "pact.flight"]
 forbidden_modules = [
+    "pact.common.vision",
+    "pact.flight.courier",
+    "pact.flight.drivers",
     "pact.flight.observer",
-    "pact.vision",
 ]
 as_packages = false
 
-# Time and randomness are passed in, so that a simulated run can be repeated exactly.
+# Time and randomness are passed in, so that a simulated run can be repeated exactly. Only the
+# drivers read the real clock.
 [[tool.importlinter.contracts]]
 id = "repeatable-flight-code"
 name = "Flight logic does not read clocks or draw random numbers itself"
 type = "forbidden"
-source_modules = [
-    "pact.bench.world",
-    "pact.contracts",
-    "pact.flight",
-    "pact.imaging",
-    "pact.tracking",
-    "pact.vision",
-]
-forbidden_modules = [
-    "datetime",
-    "random",
-    "time",
-]
+source_modules = ["pact.bench.world", "pact.common", "pact.flight"]
+forbidden_modules = ["datetime", "random", "time"]
+ignore_imports = ["pact.flight.drivers -> *", "pact.flight.drivers.** -> *"]
+unmatched_ignore_imports_alerting = "none"
 
 # --- Tests ------------------------------------------------------------------------------------
 

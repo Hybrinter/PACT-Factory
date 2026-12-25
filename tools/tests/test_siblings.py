@@ -26,11 +26,11 @@ def test_every_package_declares_the_siblings_it_imports() -> None:
 
 
 def test_an_undeclared_sibling_is_noticed(tmp_path: Path) -> None:
-    package = tmp_path / "imaging"
-    code = package / "src/pact/imaging"
+    package = tmp_path / "ground"
+    code = package / "src/pact/ground"
     code.mkdir(parents=True)
     (package / "pyproject.toml").write_text("[project]\ndependencies = []\n", encoding="utf-8")
     (code / "__init__.py").write_text(
-        "from pact.contracts import units\nfrom pact.imaging import other\n", encoding="utf-8"
+        "from pact.common import contracts\nfrom pact.ground import other\n", encoding="utf-8"
     )
-    assert undeclared(package) == {"pact-contracts"}
+    assert undeclared(package) == {"pact-common"}

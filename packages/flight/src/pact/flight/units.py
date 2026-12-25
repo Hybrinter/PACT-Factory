@@ -1,6 +1,6 @@
-"""The units of `pact.contracts.units`, under the name that approved tests use."""
+"""The units of `pact.common.contracts.units`, under the name that approved tests use."""
 
-from pact.contracts.units import (
+from pact.common.contracts.units import (
     Degrees,
     Meters,
     MetersPerSecond,

@@ -8,21 +8,17 @@ required-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-17T23:56:02.6595217Z"
+exclude-newer = "2026-12-18T00:06:05.145963Z"
 exclude-newer-span = "P7D"
 
 [manifest]
 members = [
     "pact",
     "pact-bench",
-    "pact-contracts",
-    "pact-drivers",
+    "pact-common",
     "pact-flight",
     "pact-ground",
-    "pact-imaging",
-    "pact-tracking",
     "pact-training",
-    "pact-vision",
 ]
 
 [[package]]
@@ -721,14 +717,10 @@ dev = [
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "pact-bench" },
-    { name = "pact-contracts" },
-    { name = "pact-drivers" },
+    { name = "pact-common" },
     { name = "pact-flight" },
     { name = "pact-ground" },
-    { name = "pact-imaging" },
-    { name = "pact-tracking" },
     { name = "pact-training" },
-    { name = "pact-vision" },
     { name = "pip-audit" },
     { name = "pyrefly" },
     { name = "pytest" },
@@ -763,14 +755,10 @@ types = [
 ]
 workspace = [
     { name = "pact-bench" },
-    { name = "pact-contracts" },
-    { name = "pact-drivers" },
+    { name = "pact-common" },
     { name = "pact-flight" },
     { name = "pact-ground" },
-    { name = "pact-imaging" },
-    { name = "pact-tracking" },
     { name = "pact-training" },
-    { name = "pact-vision" },
 ]
 
 [package.metadata]
@@ -785,14 +773,10 @@ dev = [
     { name = "hypothesis", specifier = ">=6.170" },
     { name = "import-linter", specifier = ">=2.12" },
     { name = "pact-bench", editable = "packages/bench" },
-    { name = "pact-contracts", editable = "packages/contracts" },
-    { name = "pact-drivers", editable = "packages/drivers" },
+    { name = "pact-common", editable = "packages/common" },
     { name = "pact-flight", editable = "packages/flight" },
     { name = "pact-ground", editable = "packages/ground" },
-    { name = "pact-imaging", editable = "packages/imaging" },
-    { name = "pact-tracking", editable = "packages/tracking" },
     { name = "pact-training", editable = "packages/training" },
-    { name = "pact-vision", editable = "packages/vision" },
     { name = "pip-audit", specifier = ">=2.10" },
     { name = "pyrefly", specifier = ">=1.5" },
     { name = "pytest", specifier = ">=9.1" },
@@ -827,14 +811,10 @@ types = [
 ]
 workspace = [
     { name = "pact-bench", editable = "packages/bench" },
-    { name = "pact-contracts", editable = "packages/contracts" },
-    { name = "pact-drivers", editable = "packages/drivers" },
+    { name = "pact-common", editable = "packages/common" },
     { name = "pact-flight", editable = "packages/flight" },
     { name = "pact-ground", editable = "packages/ground" },
-    { name = "pact-imaging", editable = "packages/imaging" },
-    { name = "pact-tracking", editable = "packages/tracking" },
     { name = "pact-training", editable = "packages/training" },
-    { name = "pact-vision", editable = "packages/vision" },
 ]
 
 [[package]]
@@ -842,93 +822,53 @@ name = "pact-bench"
 version = "0.1.0"
 source = { editable = "packages/bench" }
 dependencies = [
-    { name = "pact-contracts" },
+    { name = "pact-common" },
+    { name = "pact-flight" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
-
-[[package]]
-name = "pact-contracts"
-version = "0.1.0"
-source = { editable = "packages/contracts" }
-
-[[package]]
-name = "pact-drivers"
-version = "0.1.0"
-source = { editable = "packages/drivers" }
-dependencies = [
-    { name = "pact-contracts" },
+requires-dist = [
+    { name = "pact-common", editable = "packages/common" },
+    { name = "pact-flight", editable = "packages/flight" },
 ]
 
-[package.metadata]
-requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
+[[package]]
+name = "pact-common"
+version = "0.1.0"
+source = { editable = "packages/common" }
 
 [[package]]
 name = "pact-flight"
 version = "0.1.0"
 source = { editable = "packages/flight" }
 dependencies = [
-    { name = "pact-contracts" },
+    { name = "pact-common" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "pact-common", editable = "packages/common" }]
 
 [[package]]
 name = "pact-ground"
 version = "0.1.0"
 source = { editable = "packages/ground" }
 dependencies = [
-    { name = "pact-contracts" },
+    { name = "pact-common" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
-
-[[package]]
-name = "pact-imaging"
-version = "0.1.0"
-source = { editable = "packages/imaging" }
-dependencies = [
-    { name = "pact-contracts" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
-
-[[package]]
-name = "pact-tracking"
-version = "0.1.0"
-source = { editable = "packages/tracking" }
-dependencies = [
-    { name = "pact-contracts" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "pact-common", editable = "packages/common" }]
 
 [[package]]
 name = "pact-training"
 version = "0.1.0"
 source = { editable = "packages/training" }
 dependencies = [
-    { name = "pact-contracts" },
+    { name = "pact-common" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
-
-[[package]]
-name = "pact-vision"
-version = "0.1.0"
-source = { editable = "packages/vision" }
-dependencies = [
-    { name = "pact-contracts" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "pact-contracts", editable = "packages/contracts" }]
+requires-dist = [{ name = "pact-common", editable = "packages/common" }]
 
 [[package]]
 name = "pip"

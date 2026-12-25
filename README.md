@@ -55,17 +55,13 @@ Build a package with `uv build --package pact-flight`. Write its software bill o
 Each directory under `packages/` is a separately built package that shares the `pact` namespace,
 so `packages/flight` is imported as `pact.flight`. [docs/design.md](docs/design.md) explains the split.
 
-| Package | For | Flies |
+| Package | For | Contains |
 | --- | --- | --- |
-| `contracts` | Units, records, messages, configuration and device interfaces | Yes |
-| `imaging` | Calibrating, aligning, checking and compressing images | Yes |
-| `vision` | Running the model and finding plumes in its output | Yes |
-| `tracking` | Following a plume and working out where to point | Yes |
-| `flight` | Modes, storage, communications and main loops | Yes |
-| `drivers` | Real cameras, gimbal and Jetson services | Yes |
-| `ground` | Commands, and the data that comes down | No |
-| `training` | Datasets, training and export of models | No |
-| `bench` | Simulated payload, and SIL, PIL and HIL tests | No |
+| `common` | What at least two of the others use | `contracts`, `imaging`, `vision` |
+| `flight` | The payload | `tracking`, `observer`, `courier`, `drivers` |
+| `ground` | Commands, and the data that comes down | |
+| `training` | Datasets, training and export of models | |
+| `bench` | Simulated payload, and SIL, PIL and HIL tests | `world` |
 
 To add one:
 
