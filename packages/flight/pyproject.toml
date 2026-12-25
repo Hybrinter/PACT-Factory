@@ -20,7 +20,6 @@ dependencies = [
 [project.optional-dependencies]
 # The gimbal's own library is not on PyPI. It talks to the gimbal through pyserial.
 gimbal = ["pyserial>=3.5"]
-inference = ["pact-common[inference]"]
 
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.

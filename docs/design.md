@@ -61,7 +61,8 @@ orbit.
   packages, whose use it cannot see, and libraries of the initial set that no code uses yet. Take a
   library off the list with its first use, and remove any that turns out not to be needed.
 - **Device libraries, the model runner and PyTorch** are optional extras, so that a PC or a ground tool
-  does not need them. `uv sync` installs all of them except PyTorch, which takes several gigabytes.
+  does not need them. The model runner has not been chosen yet. `uv sync` installs every extra except
+  PyTorch, which takes several gigabytes.
 
 ## Python version
 

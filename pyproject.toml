@@ -25,9 +25,8 @@ workspace = [
 ]
 # Their optional parts, except `pact-training[torch]`, which takes several gigabytes.
 extras = [
-    "pact-common[inference]",
-    "pact-flight[gimbal,inference]",
-    "pact-training[data,export]",
+    "pact-flight[gimbal]",
+    "pact-training[data]",
 ]
 lint = [
     "codespell>=2.4.2",

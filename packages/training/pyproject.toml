@@ -21,7 +21,6 @@ dependencies = [
 [project.optional-dependencies]
 # Reads the GeoTIFF files of the plume datasets.
 data = ["rasterio>=1.5"]
-export = ["onnx>=1.22", "onnxruntime>=1.29"]
 # Several gigabytes, so `uv sync` leaves it out. Use `uv sync --all-packages --extra torch`.
 torch = ["torch>=2.13"]
 
@@ -48,8 +47,6 @@ known_first_party = ["pact"]
 DEP002 = [
     "pact-common",
     "numpy",
-    "onnx",
-    "onnxruntime",
     "pyarrow",
     "pydantic",
     "rasterio",

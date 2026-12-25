@@ -15,10 +15,6 @@ dependencies = [
     "scipy>=1.17",
 ]
 
-[project.optional-dependencies]
-# Runs the model. The Jetson may need a build from NVIDIA instead of this one, to use its GPU.
-inference = ["onnxruntime>=1.29"]
-
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
 module-name = "pact.common"
@@ -31,7 +27,6 @@ known_first_party = ["pact"]
 # The initial set, which no code uses yet. Take each off this list with its first use.
 DEP002 = [
     "numpy",
-    "onnxruntime",
     "pydantic",
     "scipy",
 ]
