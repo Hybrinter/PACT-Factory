@@ -128,6 +128,9 @@ def test_the_guard_runs_in_its_own_workflow() -> None:
     events = workflow[True]["pull_request_target"]["types"]  # YAML takes the key `on` for true
     assert set(events) == {"opened", "reopened", "synchronize", "labeled", "unlabeled"}
     assert workflow["concurrency"]["queue"] == "max"
+    # GitHub refuses to take a label off a pull request with `issues: write` (tried on 2026-12-26).
+    expected = {"contents": "read", "statuses": "write", "pull-requests": "write"}
+    assert workflow["permissions"] == expected
     commands = [step.get("run", "") for step in workflow["jobs"]["guard"]["steps"]]
     assert "-f context=guard" in commands[0]
     assert "-f state=pending" in commands[0]
