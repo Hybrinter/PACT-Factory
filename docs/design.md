@@ -14,7 +14,8 @@ what they share.
 | | `imaging` | Calibrating, aligning, checking and compressing images |
 | | `vision` | Running the model, and finding plumes in its output |
 | `flight` | `tracking` | Following a plume and working out where to point |
-| | `observer` | The process that owns the cameras, the gimbal and the modes |
+| | `observer` | The process that owns the cameras, the model and the modes |
+| | `motion` | The process that alone commands the gimbal, and carries out a stow |
 | | `courier` | The process that owns the link, commands and transfers |
 | | `drivers` | Real cameras, gimbal and Jetson services, and the program that flies |
 | `ground` | | Commands, and the data that comes down |
@@ -38,10 +39,11 @@ orbit.
 - `bench` may import `flight` and `ground`, but not `training`.
 - `bench.world` imports only `common.contracts` of our code. If it shared geometry with flight, a
   wrong sign would be in both, and every test would pass.
-- `flight.observer` and `flight.courier` import neither each other nor `flight.drivers`. Flight logic
-  therefore runs on an ordinary PC, and a crash in one process leaves the other alone.
-- `flight.courier` does not import `common.vision`, so that a crash in the GPU library cannot cut off
-  the ground.
+- `flight.observer`, `flight.motion` and `flight.courier` import neither each other nor
+  `flight.drivers`. Flight logic therefore runs on an ordinary PC, and a crash in one process leaves
+  the others alone.
+- `flight.courier` and `flight.motion` do not import `common.vision`, so that a crash in the GPU
+  library can neither cut off the ground nor block a stow (SAF-005).
 - `common`, `bench.world` and `flight`, except `flight.drivers`, do not read clocks or draw random
   numbers. Both are passed in, so that a simulated run can be repeated exactly. This also rules out
   `datetime`, so times are plain numbers there.

@@ -211,3 +211,33 @@ def test_the_type_checker_keeps_units_apart(tmp_path: Path) -> None:
     wrong = {n for n, line in enumerate(source.splitlines(), 1) if line.endswith("# wrong")}
     reported = re.findall(r"^\s*ERROR .*?example\.py:(\d+):", done.stdout, re.MULTILINE)
     assert {int(line) for line in reported} == wrong, done.stdout
+
+
+def test_an_unfinished_function_needs_all_but_the_error(tmp_path: Path) -> None:
+    whole = document(TURN, SUMMARY + ARGS + RETURNS, "raise NotImplementedError")
+    assert findings(tmp_path / "a", whole) == []
+    rules = {
+        f.rule
+        for f in findings(tmp_path / "b", document(TURN, SUMMARY, "raise NotImplementedError"))
+    }
+    assert rules == {"SPEC"}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "raise NotImplementedError('later')",
+        "print(1)\n    raise NotImplementedError",
+        "if angle:\n        raise NotImplementedError",
+        "try:\n        print(1)\n    except NotImplementedError:\n        raise",
+        "raise builtins.NotImplementedError",
+        "raise NotImplementedError from None",
+    ],
+)
+def test_a_function_is_either_unfinished_or_not(tmp_path: Path, body: str) -> None:
+    source = document("_turn(angle: int) -> None", SUMMARY, body)
+    assert [finding.rule for finding in findings(tmp_path, source)] == ["STUB"]
+
+
+def test_the_error_cannot_hide_behind_another_name(tmp_path: Path) -> None:
+    assert [f.rule for f in findings(tmp_path, "Later = NotImplementedError\n")] == ["STUB"]

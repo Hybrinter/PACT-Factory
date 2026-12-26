@@ -16,7 +16,7 @@ PLACES = (
     ("workspace = [", '"pact-{name}", '),
     ("[tool.uv.sources]\n", "pact-{name} = {{ workspace = true }}\n"),
     ("root_packages = [", '"pact.{name}", '),
-    ("layers = [\n", '    "pact.{name}",\n'),
+    ('below them"\ntype = "layers"\nlayers = [\n', '    "pact.{name}",\n'),
 )
 
 
