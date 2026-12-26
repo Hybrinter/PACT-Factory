@@ -22,7 +22,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
 | `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
 | `proof` | Every component | Critical logic meets approved proofs, and code that uses a powerful call has one (section 5) |
-| `guard` | Every pull request, in CI | The checks did not change, unless the owner accepts it (below) |
+| `guard` | Every pull request, in CI | Nothing protected changed, unless the owner accepts it (below) |
 | `cui` | Every component, and every commit | No file carries a marking for controlled information (CUI), and every file is plain text, so that this can be checked. It cannot recognize unmarked information |
 
 **A finished feature,** before it is offered for `main`, runs every required check above on everything it changed, and `tests-all`: every test in the repository, with 1,000 random inputs for each property test instead of 100.
@@ -33,15 +33,28 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 - **`strength-nightly` uses the usual inputs.** With more, the tests would notice more faults, so it would be more lenient than the check on each component. With new ones, a function close to the limit would pass one night and fail the next.
 - A test that sets its own `max_examples` keeps it in all of these runs.
 
-**`guard`: only the owner changes the checks.** It compares a pull request with `main` and fails if anything that the checks consist of or depend on is different, also if it looks stricter. Until 2026-12-26 it let additions pass. That was wrong: a new file in `tools/codecheck/` could end every checker with a success code, and one line added to a test file could remove the tests above it (tested).
+**`guard`: only the owner accepts a protected change.** It compares a pull request with `main` and sorts what it finds under five guards. Each has a label of its own, so the owner can accept a decision and send back a change to a check that came with it.
+
+| Guard | Label | Protects |
+| --- | --- | --- |
+| `checker-guard` | `checker-change` | What the checks consist of or depend on, the instructions for agents, and everything below that fits no other guard |
+| `decision-guard` | `decision-change` | `docs/decisions/*.toml` |
+| `vocabulary-guard` | `vocabulary-change` | `docs/vocabulary.toml` |
+| `unit-guard` | `unit-change` | An existing `units.py`. A new one belongs to `checker-guard`, because `specs` exempts files of that name |
+| `acceptance-guard` | `acceptance-change` | Approved tests and proofs that are changed or removed |
+
+A change to the checks counts also if it looks stricter. Until 2026-12-26 additions passed. That was wrong: a new file in `tools/codecheck/` could end every checker with a success code, and one line added to a test file could remove the tests above it (tested).
 
 - **What it reports:** any change in `tools/`, `.factory/`, `.github/`, `.githooks/`, `.claude/`, the instructions for agents, `units.py`, the vocabulary and the decisions; tool settings, tool versions and build steps in any `pyproject.toml` or `uv.lock`; a package that does not come from PyPI; and an approved test that was changed or removed.
 - **What the checks would not see:** Python outside `src/pact/`, `tests/` and `tools/`, compiled files, stubs, notebooks, links, files that ruff skips, names that only Windows reads as a tool's settings, code to ship in a directory named `tests`, and new exceptions such as `noqa`.
 - **What passes:** code, tests, documents, libraries from PyPI, and new files in `tests/acceptance/`. A finished feature brings those, and the owner approved them with its brief.
-- **A check cannot be half added.** Tests require each checker to be in `tools/check.py` and the contract, to have tests of its own, and every CI job to count. CI runs whatever `tools/check.py` lists, so a new checker needs no edit of a workflow. The label does not switch these off.
-- **To accept a change,** the owner adds the label `weaker-checks-approved` and approves, in either order. The label accepts everything in the pull request, so a change to the checks belongs in one of its own. It counts for one commit: after a push it has to be removed and added again.
+- **A check cannot be half added.** Tests require each checker to be in `tools/check.py` and the contract, to have tests of its own, and every CI job to count. CI runs whatever `tools/check.py` lists, so a new checker needs no edit of a workflow. No label switches these off.
+- **To accept a change,** the owner adds the label of its guard, and approves the pull request. The status `guard` sums up the others and is the only one that `main` requires, so a new guard needs just a label.
+- **An acceptance covers exactly what the owner saw.** It holds a fingerprint of the files on `main` and in the pull request. It survives a push that leaves them alone, also a rebase. If one of them changes, or `main` changed it too, the guard fails again and takes its label off.
+- **Agents cannot accept anything.** `Quoraxial` can add labels and write statuses, but a label counts only when an approver added it, and a status only when GitHub Actions wrote it. Anyone can take a label off, which withdraws the acceptance.
+- **Two milder labels can loosen a check:** a name that is no longer retired is allowed again, and `specs` relies on the types in `units.py`. The guard says so when it lists the change.
 - **It judges itself safely.** CI runs the version on `main`, and only reads the pull request.
-- **It depends on three GitHub settings.** The label exists, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
+- **It depends on three GitHub settings.** The five labels exist, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
 - **Its limits:** a new library from PyPI can run its own code during the checks, and `guard` does not look inside it. A workflow could report `guard` as passed itself, so agents cannot push workflows (below).
 

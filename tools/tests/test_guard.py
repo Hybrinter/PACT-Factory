@@ -57,12 +57,16 @@ FILES = {path: (ROOT / path).read_text(encoding="utf-8") for path in READ} | {
 }
 
 
+def problems(old: guard.Files, new: guard.Files) -> list[str]:
+    return [str(change) for change in guard.changes(old, new)]
+
+
 def edit(path: str, old: str, new: str) -> list[str]:
     """Report what the guard says after one replacement in one file. LAST stands for its end."""
     before = FILES[path]
     after = before + new if old == "LAST" else before.replace(old, new, 1)
     assert after != before
-    return guard.problems(FILES, FILES | {path: after})
+    return problems(FILES, FILES | {path: after})
 
 
 @pytest.mark.parametrize(
@@ -182,7 +186,7 @@ def test_no_setting_can_disappear_unnoticed(path: str) -> None:
 @pytest.mark.parametrize("path", [CONTRACT, CI, RULES, TESTS, APPROVED, "CODEOWNERS"])
 def test_a_removed_file_is_reported(path: str) -> None:
     left = {name: content for name, content in FILES.items() if name != path}
-    assert f"{path}: was removed" in guard.problems(FILES, left)
+    assert f"{path}: was removed" in problems(FILES, left)
 
 
 @pytest.mark.parametrize(
@@ -228,7 +232,7 @@ def test_a_removed_file_is_reported(path: str) -> None:
 def test_a_new_file_that_could_affect_the_checks_is_reported(
     path: str, content: str, said: str
 ) -> None:
-    found = guard.problems(FILES, FILES | {path: content})
+    found = problems(FILES, FILES | {path: content})
     assert any(line.startswith(path) and said in line for line in found)
 
 
@@ -242,7 +246,7 @@ def test_a_new_file_that_could_affect_the_checks_is_reported(
     ],
 )
 def test_an_ordinary_new_file_is_not_reported(path: str, content: str) -> None:
-    assert guard.problems(FILES, FILES | {path: content}) == []
+    assert problems(FILES, FILES | {path: content}) == []
 
 
 def run(folder: Path, *arguments: str) -> None:
@@ -269,21 +273,93 @@ def test_a_commit_is_read_with_its_links(tmp_path: Path, monkeypatch: pytest.Mon
     }
 
 
-@pytest.mark.parametrize(("login", "code"), [("", 1), ("someone", 1), ("Hybrinter", 0)])
-def test_only_an_approver_can_accept_a_change(
-    login: str, code: int, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+MIXED = "docs/decisions/data.toml"
+UNIT = "packages/common/src/pact/common/contracts/units.py"
+
+
+@pytest.mark.parametrize(
+    ("path", "old", "new", "guards"),
+    [
+        (RULES, "a", "b", ["checker-guard"]),
+        ("AGENTS.md", "a", "b", ["checker-guard"]),
+        (MIXED, "a", "b", ["decision-guard"]),
+        (MIXED, None, "b", ["decision-guard"]),
+        (MIXED, "a", None, ["decision-guard"]),
+        ("docs/decisions/notes.md", None, "b", ["checker-guard"]),
+        ("docs/decisions/conftest.py", None, "", ["checker-guard"] * 3),
+        ("docs/decisions/a.toml", None, guard.LINK + "x", ["decision-guard", "checker-guard"]),
+        (guard.WORDS, "a", "b", ["vocabulary-guard"]),
+        (UNIT, "a", "b", ["unit-guard"]),
+        (UNIT, "", "import os  # noqa: F401", ["unit-guard", "checker-guard"]),
+        ("packages/new/src/pact/new/units.py", None, "", ["checker-guard"]),
+        (APPROVED, "a", "b", ["acceptance-guard"]),
+        (APPROVED, "a", None, ["acceptance-guard"]),
+        (APPROVED, "", "import os  # noqa: F401", ["acceptance-guard", "checker-guard"]),
+        (CODE, "a", "b", []),
+    ],
+)
+def test_every_change_has_the_right_guard(
+    path: str, old: str | None, new: str | None, guards: list[str]
 ) -> None:
-    contract = FILES[CONTRACT]
-    weaker = contract.replace("max_changed_lines: 600", "max_changed_lines: 900")
-    # The pull request also tries to make its author an approver.
-    weaker = weaker.replace("approvers: [", "approvers: [someone, ")
-    versions = {"old": FILES, "new": FILES | {CONTRACT: weaker}}
-    monkeypatch.setattr(guard, "git", Mock(return_value=b"old\n"))
-    monkeypatch.setattr(guard, "at_commit", versions.__getitem__)
-    assert guard.main(["main", "new", "--labeled-by", login]) == code
+    banned = {"#.*noqa"}
+    assert [c.guard.name for c in guard.file_changes(path, old, new, banned)] == guards
+
+
+@pytest.mark.parametrize(
+    ("path", "old", "new", "names"),
+    [
+        (MIXED, "[DAT-001]\na = 1\n[DAT-002]\n", "[DAT-001]\na = 2\n[DAT-003]\n", "123"),
+        (MIXED, "[DAT-001]", "[DAT-001", ["DAT-001"]),
+        (MIXED, "[DAT-001]", "# x\n[DAT-001]", ["data.toml"]),
+        (
+            guard.WORDS,
+            "[stow]\nretired = ['park', 'rest']",
+            "[stow]\nretired = ['park']",
+            ["stow", "rest (no longer retired)"],
+        ),
+        (UNIT, "class A: ...", "if x:\n    class B: ...\nclass A: ...", ["B"]),
+        (UNIT, "type Unitless = float", "type Unitless = int", ["Unitless"]),
+        (RULES, "a = 1", "a = 2", ["rules.py"]),
+    ],
+)
+def test_changes_are_named_as_the_owner_knows_them(
+    path: str, old: str, new: str, names: list[str] | str
+) -> None:
+    before, after = {path: old}, {path: new}
+    found = list(guard.file_changes(path, old, new, set()))
+    expected = [f"DAT-00{number}" for number in names] if isinstance(names, str) else names
+    assert guard.summary(found[0].guard, found, before, after) == expected
+
+
+def test_a_file_that_was_skipped_before_is_not_reported_again() -> None:
+    old = FILES | {"packages/flight/src/pact/flight/build/old.py": ""}
+    assert problems(old, old | {"docs/new.md": ""}) == []
+
+
+def test_the_changes_are_listed_by_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(tmp_path, "init", "--quiet", "--initial-branch", "main")
+    (tmp_path / "docs/decisions").mkdir(parents=True)
+    (tmp_path / "tools").mkdir()
+    (tmp_path / MIXED).write_text("[DAT-001]\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    run(tmp_path, "add", "-A")
+    run(tmp_path, "commit", "--quiet", "--message", "x")
+    monkeypatch.chdir(tmp_path)
+    assert guard.main(["main"]) == 0
+    (tmp_path / MIXED).write_text("[DAT-002]\n", encoding="utf-8")
+    (tmp_path / "tools/new.py").write_text("", encoding="utf-8")
+    run(tmp_path, "add", "-A")
+    capsys.readouterr()
+    assert guard.main(["main"]) == 1
     printed = capsys.readouterr().out
-    assert "max_changed_lines" in printed
-    assert ("accepted by Hybrinter" in printed) == (code == 0)
+    assert "label `checker-change`" in printed
+    assert "label `decision-change`" in printed
+    assert "unit-guard" not in printed
+    for command in [line.split("to undo: ")[1] for line in printed.splitlines() if "git" in line]:
+        subprocess.run(command.split(), cwd=tmp_path, check=True)
+    assert guard.main(["main"]) == 0
 
 
 def test_a_version_that_cannot_be_read_never_passes(monkeypatch: pytest.MonkeyPatch) -> None:

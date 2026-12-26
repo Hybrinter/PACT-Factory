@@ -1,8 +1,11 @@
-"""Find every change to the checks since `main`, so that only the owner can accept one.
+"""Find every protected change since `main`, so that only the owner can accept one.
 
     python tools/codecheck/guard.py                 The working tree against origin/main.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
-        --labeled-by LOGIN                          Accept the changes if LOGIN is an approver.
+
+Each change belongs to one of five guards, and each guard has a label of its own. The owner can so
+accept a decision and send back a change to a check that came with it. A change that fits no other
+guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
 It reads both versions as text and never runs them, so CI can run the version on `main`
 against a pull request that changes the guard itself. It does not judge whether a change makes a
@@ -11,8 +14,8 @@ reports every change to the checks, to the tools and settings they use, and to t
 agents, and every file that the checks would not read. Ordinary code, tests, documents and
 libraries are not reported.
 
-The exit code is 0 when the checks did not change or the changes were accepted, 1 when they did, and
-2 when the two versions could not be compared.
+The exit code is 0 when nothing protected changed, 1 when something did, and 2 when the two
+versions could not be compared.
 """
 
 from __future__ import annotations
@@ -21,11 +24,13 @@ import argparse
 import ast
 import io
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
 import tokenize
 import tomllib
+from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, cast
@@ -40,15 +45,12 @@ from codecheck.scope import is_any
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
-LABEL = "weaker-checks-approved"
-ADVICE = f"""
-Undo these changes, unless the owner asked for them. In that case say so in the pull request, and
-keep them apart from other work: the label accepts everything in the pull request.
-The owner accepts them by adding the label `{LABEL}` and approving."""
-
 CONTRACT = ".factory/repo.yaml"
 LOCK = "uv.lock"
 WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
+DECISIONS = ("docs/decisions/*.toml",)
+WORDS = "docs/vocabulary.toml"
+UNITS = ("packages/*/src/**/units.py",)
 WATCHED = (  # any change is reported, new files included
     "tools/**",
     ".factory/**",
@@ -60,8 +62,8 @@ WATCHED = (  # any change is reported, new files included
     "**/CLAUDE.md",
     ".python-version",
     "**/.gitattributes",
-    "packages/*/src/**/units.py",
-    "docs/vocabulary.toml",
+    *UNITS,
+    WORDS,
     "docs/decisions/**",
 )
 # What is there must stay. New ones are fine: a finished feature brings the tests that the owner
@@ -96,6 +98,48 @@ STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE}
 
 type Key = tuple[str, ...]
 type Files = Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class Guard:
+    """One kind of protected change, with the label that accepts it."""
+
+    name: str
+    label: str
+    subject: str
+    note: str = ""
+
+
+CHECKER = Guard("checker-guard", "checker-change", "Checks")
+DECISION = Guard("decision-guard", "decision-change", "Decisions")
+VOCABULARY = Guard(
+    "vocabulary-guard",
+    "vocabulary-change",
+    "Vocabulary",
+    "The check `vocabulary` allows a name again once it is no longer retired.",
+)
+UNIT = Guard(
+    "unit-guard",
+    "unit-change",
+    "Units",
+    "The check `specs` relies on these types, and does not check this file for bare numbers.",
+)
+ACCEPTANCE = Guard("acceptance-guard", "acceptance-change", "Approved tests")
+GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE)
+
+
+@dataclass(frozen=True)
+class Change:
+    """One protected change. `whole` tells whether any edit of the file counts."""
+
+    guard: Guard
+    path: str
+    said: str
+    whole: bool = False
+
+    def __str__(self) -> str:
+        """Say what changed where."""
+        return f"{self.path}: {self.said}" if self.path else self.said
 
 
 # The settings in a pyproject.toml that decide which tools run and how. A script or entry point can
@@ -294,17 +338,17 @@ def lock_changes(old: Files, new: Files) -> Iterator[str]:
         after, header = locked(new.get(LOCK, "")), lock_header(new.get(LOCK, ""))
         came_from = {name: origins(packages) for name, packages in after.items()}
     except (tomllib.TOMLDecodeError, AttributeError, KeyError, TypeError, ValueError) as error:
-        yield f"{LOCK}: cannot be read: {error!r}"
+        yield f"cannot be read: {error!r}"
         return
-    yield from (f"{LOCK}: {said}" for said in compare(lock_header(old.get(LOCK, "")), header))
+    yield from compare(lock_header(old.get(LOCK, "")), header)
     tools = tool_names(old.get("pyproject.toml", ""))
     for name in sorted(before.keys() | after.keys()):
         if before.get(name) == after.get(name):
             continue
         if name in tools:
-            yield f"{LOCK}: `{name}`, which the checks use, changed"
+            yield f"`{name}`, which the checks use, changed"
         elif gained := came_from.get(name, set()) - origins(before.get(name, [])):
-            yield f"{LOCK}: `{name}` now comes from {show(gained)}"
+            yield f"`{name}` now comes from {show(gained)}"
 
 
 def statements(source: str) -> dict[str, ast.stmt]:
@@ -388,12 +432,29 @@ def hidden(path: str, new: str) -> Iterator[str]:
         yield "is code to ship that the checks would take for a test"
 
 
-def file_problems(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[str]:
-    """Report what one changed file means for the checks."""
-    name = PurePosixPath(path).name
+def keeper(path: str, old: str | None, new: str | None) -> Guard:
+    """Choose the guard of a file of which every change counts."""
+    if is_any(path, DECISIONS):
+        return DECISION
+    if path == WORDS:
+        return VOCABULARY
+    if is_any(path, UNITS) and old is not None and new is not None:
+        return UNIT  # a new file of this name would be exempt from a rule, so that is for CHECKER
+    return ACCEPTANCE if is_any(path, APPROVED) else CHECKER
+
+
+def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[Change]:
+    """Report every protected change in one file."""
     if is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
-        yield from watched(path, old, new)
-    elif name == "pyproject.toml":
+        guard = keeper(path, old, new)
+        yield from (Change(guard, path, said, whole=True) for said in watched(path, old, new))
+    yield from (Change(CHECKER, path, said) for said in side_effects(path, old, new, banned))
+
+
+def side_effects(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[str]:
+    """Report what a file does to the checks, wherever it is."""
+    name = PurePosixPath(path).name
+    if name == "pyproject.toml":
         yield from settings(path, old or "", new or "")
     if new is None:
         return
@@ -406,7 +467,7 @@ def file_problems(path: str, old: str | None, new: str | None, banned: set[str])
     yield from suppressions(path, old, new, banned)
 
 
-def unseen(files: Files) -> list[str]:
+def unseen(files: Files) -> set[str]:
     """Find Python files that ruff skips, for example because .gitignore names them."""
     sources = {path for path in files if path.endswith(".py")}
     with tempfile.TemporaryDirectory(prefix="guard-") as folder:
@@ -430,25 +491,103 @@ def unseen(files: Files) -> list[str]:
         checked = {
             Path(line).resolve().relative_to(root).as_posix() for line in done.stdout.splitlines()
         }
-    return sorted(sources - checked)
+    return sources - checked
 
 
-def problems(old: Files, new: Files) -> list[str]:
-    """Compare two versions of the repository and report every change to the checks."""
+def changes(old: Files, new: Files) -> list[Change]:
+    """Compare two versions of the repository and report every protected change."""
     contract = yaml_settings(old.get(CONTRACT, ""))
     banned = entries(contract.get(("forbid_added",)))
     found = [
-        f"{path}: {problem}"
+        change
         for path in sorted(old.keys() | new.keys())
         if old.get(path) != new.get(path)
-        for problem in file_problems(path, old.get(path), new.get(path), banned)
+        for change in file_changes(path, old.get(path), new.get(path), banned)
     ]
-    found += lock_changes(old, new)
+    found += [Change(CHECKER, LOCK, said) for said in lock_changes(old, new)]
     try:
-        found += [f"{path}: ruff does not check this file" for path in unseen(new)]
+        skipped = sorted(unseen(new) - unseen(old))
+        found += [Change(CHECKER, path, "ruff does not check this file") for path in skipped]
     except subprocess.CalledProcessError as error:
-        found.append(f"ruff cannot read its settings: {str(error.stderr).strip()}")
+        said = f"ruff cannot read its settings: {str(error.stderr).strip()}"
+        found.append(Change(CHECKER, "", said))
     return found
+
+
+def top_level(text: str) -> dict[str, object]:
+    """Read the entries of a TOML file, or nothing if it cannot be read."""
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return {}
+
+
+def differing(old: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
+    """List the names whose meaning is not the same in both."""
+    return sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
+
+
+def retired(words: Mapping[str, object]) -> set[str]:
+    """List every retired name of a vocabulary."""
+    found = [entry.get("retired") for entry in words.values() if isinstance(entry, dict)]
+    return {str(name) for names in found if isinstance(names, list) for name in names}
+
+
+def types(source: str) -> dict[str, object]:
+    """Read the types that a Python file defines, also those inside an `if`."""
+    found: dict[str, object] = {}
+    try:
+        nodes = list(ast.walk(ast.parse(source)))
+    except SyntaxError:
+        return found
+    for node in nodes:
+        if isinstance(node, ast.ClassDef):
+            found[node.name] = ast.dump(node)
+        elif isinstance(node, ast.TypeAlias):
+            found[node.name.id] = ast.dump(node)
+    return found
+
+
+def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
+    """Name what changed in a file, in the words that the owner knows it by."""
+    found: list[str] = []
+    if guard is DECISION:
+        found = differing(top_level(old), top_level(new))
+    elif guard is VOCABULARY:
+        before, after = top_level(old), top_level(new)
+        freed = sorted(retired(before) - retired(after))
+        found = differing(before, after) + [f"{name} (no longer retired)" for name in freed]
+    elif guard is UNIT:
+        found = differing(types(old), types(new))
+    return found or [PurePosixPath(path).name or "settings of ruff"]
+
+
+def summary(guard: Guard, found: Iterable[Change], old: Files, new: Files) -> list[str]:
+    """Name everything that changed under one guard, once each."""
+    paths = dict.fromkeys(change.path for change in found if change.guard is guard)
+    names = [
+        name
+        for path in paths
+        for name in subjects(guard, path, old.get(path, ""), new.get(path, ""))
+    ]
+    return list(dict.fromkeys(names))
+
+
+def explain(guard: Guard, found: Iterable[Change], base: str) -> str:
+    """List the changes under one guard, and how to undo them."""
+    mine = [change for change in found if change.guard is guard]
+    lines = [
+        f"{guard.name}: {len(mine)} change{'s' if len(mine) > 1 else ''}",
+        *(f"  {change}" for change in mine),
+    ]
+    if whole := sorted({shlex.quote(change.path) for change in mine if change.whole}):
+        command = f"git restore --source={base[:12]} --staged --worktree --"
+        lines.append(f"  to undo: {command} {' '.join(whole)}")
+    if not all(change.whole for change in mine):
+        lines.append("  to undo the others: change back only what is listed")
+    if guard.note:
+        lines.append(f"  note: {guard.note}")
+    return "\n".join(lines)
 
 
 def git(*arguments: str, given: bytes = b"") -> bytes:
@@ -477,6 +616,12 @@ def at_commit(commit: str) -> dict[str, str]:
     return found | {path: LINK + sha for mode, _, sha, path in items if mode in LINKS}
 
 
+def identities(commit: str) -> dict[str, str]:
+    """Read the mode and the exact content of every file of a commit, as git identifies them."""
+    listed = git("ls-tree", "-r", "-z", commit).decode().split("\0")[:-1]
+    return {path: about for about, _, path in (line.partition("\t") for line in listed)}
+
+
 def on_disk() -> dict[str, str]:
     """Read every file of the working tree that git tracks or would add."""
     listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").decode()
@@ -486,32 +631,36 @@ def on_disk() -> dict[str, str]:
     return links | {path.as_posix(): text(path.read_bytes()) for path in files}
 
 
+def shared_base(base: str, head: str) -> str:
+    """Find the commit at which a branch left another."""
+    return git("merge-base", base, head).decode().strip()
+
+
 def main(arguments: list[str]) -> int:
-    """Print every change to the checks and return the exit code."""
+    """Print every protected change by guard, and return the exit code."""
     parser = argparse.ArgumentParser()
     parser.add_argument("base", nargs="?")
     parser.add_argument("head", nargs="?")
-    parser.add_argument("--labeled-by", default="")
     given = parser.parse_args(arguments)
     if given.base is None and not Path(".git").exists():
         print("nothing to compare with: this is not a git repository")
         return 0
     try:
-        shared = git("merge-base", given.base or "origin/main", given.head or "HEAD")
-        old = at_commit(shared.decode().strip())
-        found = problems(old, at_commit(given.head) if given.head else on_disk())
+        base = shared_base(given.base or "origin/main", given.head or "HEAD")
+        found = changes(at_commit(base), at_commit(given.head) if given.head else on_disk())
     except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
         print(f"could not compare: {error}")
         return 2
-    print("\n".join([*found, f"changes to the checks: {len(found)}"]))
-    if not found:
-        return 0
-    approvers = entries(yaml_settings(old.get(CONTRACT, "")).get(("approvers",)))
-    if given.labeled_by in approvers:
-        print(f"accepted by {given.labeled_by}")
-        return 0
-    print(ADVICE)
-    return 1
+    print(f"protected changes: {len(found)}")
+    for guard in GUARDS:
+        if any(change.guard is guard for change in found):
+            print(f"\n{explain(guard, found, base)}")
+            print(f"  to accept: the owner adds the label `{guard.label}` to the pull request")
+    if found:
+        print(
+            "\nUndo what the owner did not ask for. Say in the pull request why the rest changed."
+        )
+    return 1 if found else 0
 
 
 if __name__ == "__main__":

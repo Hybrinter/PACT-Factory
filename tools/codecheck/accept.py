@@ -1,0 +1,254 @@
+"""Decide for each guard whether the owner accepted its changes, and tell GitHub.
+
+    python tools/codecheck/accept.py        Only in .github/workflows/guard.yml, on `main`.
+
+It compares a pull request with `main` and posts a commit status for each guard that it touches,
+such as `decision-guard`. The status `guard` sums them up, and is the one that `main` requires. So
+a new guard needs only a label, and no edit of the workflow or of the rules for `main`.
+
+ACCEPT    An approver adds the label of a guard. The status then holds a fingerprint of the changes:
+          each file as it is on `main` and in the pull request.
+KEEP      After a push, the acceptance holds if the label is still there and the fingerprint is the
+          same as on the commit before. If not, the label is taken off.
+WITHDRAW  Anyone removes the label.
+
+Quoraxial can write statuses and labels too. So only statuses by GitHub Actions count, and only
+labels that an approver added. The exit code is 0 when the statuses were posted, whatever they say,
+and 2 when the versions could not be compared, which blocks the pull request.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
+
+# `python -P` leaves out this file's own directory, so that nothing there can hide a library.
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+import yaml
+
+from codecheck import guard
+from codecheck.guard import GUARDS, Change, Guard
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+MAIN = "origin/main"
+AUTHOR = "github-actions[bot]"
+MARK = "#accepted-"  # stands in front of the fingerprint, at the end of the link of a status
+LONGEST = 140  # characters that GitHub allows in the text of a status
+
+
+@dataclass(frozen=True)
+class Event:
+    """What happened to the pull request."""
+
+    action: str
+    number: int
+    head: str
+    before: str  # the head until this push, or the same head if this was no push
+    label: str
+    sender: str
+    first_run: bool  # a run that someone repeats must not accept anything again
+
+
+@dataclass(frozen=True)
+class Past:
+    """What was known before this event."""
+
+    labels: frozenset[str]
+    accepted: Mapping[str, str]  # for each guard, the fingerprint that was accepted
+    posted: frozenset[str]  # the guards that already have a status on this commit
+
+
+@dataclass(frozen=True)
+class Found:
+    """What one guard found. `mark` is the fingerprint of the changes, or empty without any."""
+
+    guard: Guard
+    mark: str
+    names: list[str]
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """What to say about one guard."""
+
+    guard: Guard
+    passed: bool
+    text: str
+    fingerprint: str = ""
+    drop_label: bool = False
+
+
+def read_event(event: dict[str, Any], attempt: str) -> Event:
+    """Pick out what matters from what GitHub says about an event."""
+    head = str(event["pull_request"]["head"]["sha"])
+    return Event(
+        action=str(event["action"]),
+        number=int(event["number"]),
+        head=head,
+        before=str(event["before"]) if event["action"] == "synchronize" else head,
+        label=str(event.get("label", {}).get("name", "")),
+        sender=str(event["sender"]["login"]),
+        first_run=attempt == "1",
+    )
+
+
+def fit(start: str, names: Iterable[str], end: str) -> str:
+    """Write a text of allowed length that lists as many names as fit."""
+    names = list(names)
+    for shown in range(len(names), -1, -1):
+        rest = len(names) - shown
+        listed = ", ".join(names[:shown])
+        more = f"{' and ' if shown else ''}{rest} more" if rest else ""
+        if len(text := f"{start}{listed}{more}{end}") <= LONGEST:
+            return text
+    return f"{start}{len(names)}{end}"[:LONGEST]
+
+
+def fingerprint(guarded: Iterable[Change], old: guard.Files, new: guard.Files) -> str:
+    """Identify changes by what they say, and by the files on both sides."""
+    parts = sorted(
+        [change.path, change.said, old.get(change.path, ""), new.get(change.path, "")]
+        for change in guarded
+    )
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def judge(found: Found, event: Event, past: Past, approvers: set[str]) -> Verdict:
+    """Decide about one guard."""
+    kind, mark, names = found.guard, found.mark, found.names
+    about_this = event.label == kind.label
+    added = about_this and event.action == "labeled"
+    removed = about_this and event.action == "unlabeled"
+    before = past.accepted.get(kind.name)
+    # A label without an earlier status may have an event of its own that still waits. Leave it.
+    stale = kind.label in past.labels and (added or before is not None)
+    if not mark:
+        return Verdict(kind, passed=True, text=f"{kind.subject}: no change", drop_label=stale)
+    fresh = added and event.first_run and event.sender in approvers
+    kept = kind.label in past.labels and before == mark and not removed
+    if fresh or kept:
+        return Verdict(kind, passed=True, text=fit("Accepted: ", names, ""), fingerprint=mark)
+    if before not in {None, mark}:
+        start, end = "Changed since it was accepted: ", f". The owner adds {kind.label} again"
+    elif kind.label in past.labels and not stale:
+        start = f"{kind.subject} changed: "
+        end = f". The owner removes {kind.label} and adds it again"
+    else:
+        start = f"{kind.subject} changed: "
+        end = f". Undo, or the owner adds {kind.label}"
+    return Verdict(kind, passed=False, text=fit(start, names, end), drop_label=stale)
+
+
+def total(verdicts: Iterable[Verdict]) -> tuple[bool, str]:
+    """Sum up what the guards say."""
+    verdicts = list(verdicts)
+    if waiting := [verdict.guard.label for verdict in verdicts if not verdict.passed]:
+        return False, fit("Waiting for: ", waiting, "")
+    accepted = [verdict.guard.name for verdict in verdicts if verdict.fingerprint]
+    return True, fit("Accepted: ", accepted, "") if accepted else "Nothing protected changed"
+
+
+def api(path: str, method: str = "GET", **fields: str) -> str:
+    """Ask GitHub, and return its answer."""
+    given = [part for key, value in fields.items() for part in ("-f", f"{key}={value}")]
+    where = f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
+    command = ["gh", "api", "--method", method, where, *given]
+    return subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
+
+
+def statuses(commit: str) -> dict[str, dict[str, Any]]:
+    """Read the newest status of each name that GitHub Actions gave a commit."""
+    listed = json.loads(api(f"commits/{commit}/statuses?per_page=100"))
+    ours = [status for status in listed if (status["creator"] or {}).get("login") == AUTHOR]
+    return {status["context"]: status for status in reversed(ours)}  # GitHub lists the newest first
+
+
+def recall(event: Event) -> Past:
+    """Read the labels, and what was accepted on the commit before."""
+    accepted = {
+        name: str(status["target_url"]).partition(MARK)[2]
+        for name, status in statuses(event.before).items()
+        if status["state"] == "success" and MARK in str(status["target_url"])
+    }
+    labels = json.loads(api(f"issues/{event.number}/labels?per_page=100"))
+    return Past(
+        labels=frozenset(str(label["name"]) for label in labels),
+        accepted=accepted,
+        posted=frozenset(statuses(event.head)),
+    )
+
+
+def post(commit: str, name: str, state: str, text: str, mark: str = "") -> None:
+    """Give a commit a status that links to this run."""
+    server, repository = os.environ["GITHUB_SERVER_URL"], os.environ["GITHUB_REPOSITORY"]
+    link = f"{server}/{repository}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    link += f"{MARK}{mark}" if mark else ""
+    fields = {"context": name, "state": state, "description": text, "target_url": link}
+    api(f"statuses/{commit}", "POST", **fields)
+
+
+def drop(number: int, label: str) -> None:
+    """Take a label off. If that fails the statuses still hold, so only say so."""
+    try:
+        api(f"issues/{number}/labels/{quote(label)}", "DELETE")
+    except subprocess.CalledProcessError as error:
+        print(f"could not remove the label `{label}`: {error.stderr}")
+
+
+def compare(event: Event) -> list[Verdict]:
+    """Compare the pull request with `main`, print what changed, and decide about each guard."""
+    base = guard.shared_base(MAIN, event.head)
+    old, new = guard.at_commit(base), guard.at_commit(event.head)
+    contract = guard.yaml_settings(guard.git("show", f"{MAIN}:{guard.CONTRACT}").decode())
+    approvers = guard.entries(contract.get(("approvers",)))
+    found = guard.changes(old, new)
+    old_files, new_files = guard.identities(base), guard.identities(event.head)
+    past = recall(event)
+    verdicts: list[Verdict] = []
+    for kind in GUARDS:
+        mine = [change for change in found if change.guard is kind]
+        mark = fingerprint(mine, old_files, new_files) if mine else ""
+        names = guard.summary(kind, mine, old, new)
+        verdict = judge(Found(kind, mark, names), event, past, approvers)
+        if mine or kind.name in past.posted or verdict.drop_label:
+            verdicts.append(verdict)
+        if mine:
+            print(f"## {'Accepted, leave as it is' if verdict.passed else 'Not accepted'}")
+            print(f"```\n{guard.explain(kind, mine, base)}\n```\n")
+    return verdicts
+
+
+def main() -> int:
+    """Judge the event that started this run, and post a status for each guard and for all."""
+    content = Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")
+    event = read_event(json.loads(content), os.environ["GITHUB_RUN_ATTEMPT"])
+    try:
+        verdicts = compare(event)
+    except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
+        print(f"could not compare: {error} {getattr(error, 'stderr', '')}")
+        post(event.head, "guard", "error", "The changes could not be compared. See the details")
+        return 2
+    for verdict in verdicts:
+        state = "success" if verdict.passed else "failure"
+        post(event.head, verdict.guard.name, state, verdict.text, verdict.fingerprint)
+    passed, text = total(verdicts)
+    post(event.head, "guard", "success" if passed else "failure", text)
+    print(text)
+    for verdict in verdicts:
+        if verdict.drop_label:
+            drop(event.number, verdict.guard.label)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
