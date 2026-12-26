@@ -120,7 +120,7 @@ def rename(root: Path, old: str, new: str) -> list[str]:
         target = vocabulary.spelling(old).sub(lambda f: spell(f[0], new, code=True), path)
         if written == text and target == path:
             continue
-        (root / path).write_text(written, encoding="utf-8")
+        (root / path).write_bytes(written.encode())  # keeps the line endings as they were
         if target != path:
             (root / target).parent.mkdir(parents=True, exist_ok=True)
             (root / path).rename(root / target)
@@ -135,7 +135,7 @@ def rename(root: Path, old: str, new: str) -> list[str]:
             if key in other:
                 other[key] = replace("", str(other[key]), old, new)
     entries[new] = {**entry, "retired": sorted(words)}
-    file.write_text(dump(header, entries), encoding="utf-8")
+    file.write_text(dump(header, entries), encoding="utf-8", newline="\n")
     return changed
 
 

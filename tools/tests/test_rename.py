@@ -122,3 +122,9 @@ def test_unfinished_work_is_not_mixed_in(root: Path) -> None:
     (root / "a.md").write_text("text", encoding="utf-8")
     assert rename.main(["parcel", "mail_bag"], root) == 1
     assert rename.main(["parcel"], root) == 2
+
+
+def test_line_endings_stay_as_they_are(root: Path) -> None:
+    (root / "a.py").write_bytes(b"parcel = 1\r\nother = 2\r\n")
+    rename.rename(root, "parcel", "mail_bag")
+    assert (root / "a.py").read_bytes() == b"mail_bag = 1\r\nother = 2\r\n"
