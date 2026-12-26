@@ -11,7 +11,7 @@
 means = "The flight process that owns the link to the ground: commands, uploads and downlink."
 
 [deadman_timer]
-means = "Stows the payload when no valid ground message has arrived for a set time."
+means = "Puts the payload in safe mode when no valid ground message has arrived for a set time."
 not = "The watchdog, which restarts a process that hangs."
 retired = ["contact_timer", "dead_man_switch"]
 
@@ -41,7 +41,7 @@ means = "Moving the gimbal from the end of an encounter back to where it looks f
 retired = ["slew_back"]
 
 [safe_mode]
-means = "The mode after every start: no motion and no imaging until the ground commands it."
+means = "No motion and no imaging until the ground commands it: after every start, and when the deadman timer runs out."
 retired = ["safe_state", "safing_mode"]
 
 [station_pass]

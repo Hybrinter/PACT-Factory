@@ -10,18 +10,6 @@ After every start the payload neither moves nor takes images until the ground co
 why = """
 Power may have been cut for an EVA. The cost is that every outage needs the ground."""
 
-[SAF-002]
-title = "Stow after three weeks without contact"
-status = "settled"
-date = 2026-12-26
-decision = """
-If no valid ground message arrives for three weeks, stop imaging, stow and wait for a command.
-Any valid message resets the timer, including the weekly orbit upload. A restart does not."""
-why = """
-The payload must not keep moving when nobody can reach it. Two weeks would leave no slack after
-one missed weekly upload."""
-revisit = "Aegis requires a shorter limit."
-
 [SAF-003]
 title = "Stow is 90 degrees off nadir, facing ram"
 status = "settled"
@@ -59,3 +47,16 @@ date = 2026-12-26
 question = """
 Ask Xeryon whether the unpowered stage holds its angle, and what its controller does when only
 the computer loses power, since the two have separate supplies."""
+
+[SAF-007]
+title = "Enter safe mode after three weeks without contact"
+status = "settled"
+date = 2026-12-26
+decision = """
+If no valid ground message arrives for three weeks, enter safe mode: imaging and all motion stop,
+and the payload does not stow. Any valid message resets the timer, including the weekly orbit
+upload."""
+why = """
+Moving while nobody can reach the payload could break something critical. Two weeks would leave
+no slack after one missed weekly upload."""
+revisit = "Aegis requires a shorter limit."

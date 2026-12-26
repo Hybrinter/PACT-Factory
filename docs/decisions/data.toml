@@ -55,3 +55,12 @@ date = 2026-12-26
 question = """
 The design review assumes a third of the size and does not say whether that is without loss.
 Measure it on frames from the real cameras."""
+
+[DAT-007]
+title = "What share of downlinked images should show no plume?"
+status = "open"
+date = 2026-12-26
+question = """
+Find the mix, of quality and of images without plumes, with which a retrained model generalizes
+best to scenes it has not seen. Half without plumes may be too many."""
+why = "During the mission, only downlinked images can improve the model."
