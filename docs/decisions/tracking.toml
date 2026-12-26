@@ -1,0 +1,37 @@
+# Settled: only the owner changes it. Provisional: the best guess so far. Open: a question.
+# Never reuse a number. Delete a decision that no longer holds; git keeps it.
+
+[TRK-001]
+title = "The proposal defines success"
+status = "settled"
+date = 2026-12-26
+decision = """
+Where the proposal and the design review differ on success criteria, the proposal counts: ten
+independent encounters, with the plume tracked for 80% of the time it could be seen in 80% of
+them."""
+why = "The owner confirmed it. The design review sets other criteria."
+
+[TRK-002]
+title = "How large may the model be?"
+status = "open"
+date = 2026-12-26
+question = """
+There is no limit yet. Compare models by accuracy, speed on the Jetson, and days to upload, then
+choose from the best trade-offs."""
+why = "At 5 MB a weekday, a model of 100 MB takes 20 weekdays to upload."
+
+[TRK-003]
+title = "How old may the orbit data be?"
+status = "open"
+date = 2026-12-26
+question = """
+The ground uploads orbit data weekly; the design review asks for every three days. Find in the
+simulator how much pointing suffers after 7, 14 and 21 days, and what to do then."""
+
+[TRK-004]
+title = "Where do time and the station's attitude come from?"
+status = "open"
+date = 2026-12-26
+question = """
+Neither document names a source. A clock that is one second wrong moves the target by about 7 km
+on the ground. Ask Aegis what the carrier provides."""

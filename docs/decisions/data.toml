@@ -1,0 +1,57 @@
+# Settled: only the owner changes it. Provisional: the best guess so far. Open: a question.
+# Never reuse a number. Delete a decision that no longer holds; git keeps it.
+
+[DAT-001]
+title = "The ground can send 5 MB per weekday"
+status = "settled"
+date = 2026-12-26
+decision = """
+Commands, orbit data and models share 5 MB per weekday. An upload of any size is split, checked
+and resumed after an interruption."""
+why = "The proposal gives this limit. The 100 MB in the design review is wrong."
+
+[DAT-002]
+title = "An image is downlinked or stored, never both"
+status = "settled"
+date = 2026-12-26
+decision = """
+Downlinked images are compressed without visible loss, stored ones without any loss. Once the
+ground confirms that a downlinked image arrived intact, the original is deleted."""
+why = "It saves space. Deleting only after the confirmation means a failed transfer loses nothing."
+
+[DAT-003]
+title = "Reserve space for work in progress"
+status = "settled"
+date = 2026-12-26
+decision = """
+Part of the imagery drive is kept free of stored images. It holds originals until the ground
+confirms their copies, and other work in progress."""
+why = "A full drive must not stop downlink, uploads or logs."
+
+[DAT-004]
+title = "Downlink a mix of quality, weighted towards the better images"
+status = "settled"
+date = 2026-12-26
+decision = "Choose images of every quality for downlink, but more of the better ones."
+why = "Models should cope with outliers without learning mostly from them."
+
+[DAT-005]
+title = "A full drive keeps as many images without plumes as with them"
+status = "settled"
+date = 2026-12-26
+decision = """
+The drive may fill before the mission ends. Then delete images without plumes first, but only
+until they are half of what is stored. After that, delete from both kinds alike, the plume images
+of lowest quality first."""
+why = """
+The model learns the difference only from both kinds. Four terabytes last about 120 days if images
+shrink to a third, and 80 if only to half."""
+revisit = "Training shows that a share other than half works better."
+
+[DAT-006]
+title = "How small do real images get without loss?"
+status = "open"
+date = 2026-12-26
+question = """
+The design review assumes a third of the size and does not say whether that is without loss.
+Measure it on frames from the real cameras."""
