@@ -139,6 +139,8 @@ exclude = ["specs/**"]
 
 [tool.codespell]
 skip = "uv.lock,.git,.venv"
+# INDX is a command of the gimbal's controller.
+ignore-words-list = "indx"
 
 # --- Types ------------------------------------------------------------------------------------
 
