@@ -1,16 +1,18 @@
-"""Find changes that make a check weaker than it is on `main`.
+"""Find every change to the checks since `main`, so that only the owner can accept one.
 
     python tools/codecheck/guard.py                 The working tree against origin/main.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
         --labeled-by LOGIN                          Accept the changes if LOGIN is an approver.
 
 It reads both versions as text and never runs them, so CI can run the version on `main`
-against a pull request that changes the guard itself. Settings are compared one by one: some
-may only grow, some only shrink. Any other change to a setting, and any change to the
-checkers, is reported, because nothing here can tell whether it is weaker.
+against a pull request that changes the guard itself. It does not judge whether a change makes a
+check weaker or stricter: a new checker can switch off the others as easily as an edited one. So it
+reports every change to the checks, to the tools and settings they use, and to the instructions for
+agents, and every file that the checks would not read. Ordinary code, tests, documents and
+libraries are not reported.
 
-The exit code is 0 when no check is weaker or the changes were accepted, 1 when one is, and 2
-when the two versions could not be compared.
+The exit code is 0 when the checks did not change or the changes were accepted, 1 when they did, and
+2 when the two versions could not be compared.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ import sys
 import tempfile
 import tokenize
 import tomllib
-from enum import Enum, auto
+from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, cast
 
@@ -40,19 +42,37 @@ if TYPE_CHECKING:
 
 LABEL = "weaker-checks-approved"
 ADVICE = f"""
-Undo these changes, unless the owner asked for them. In that case say so in the pull request.
+Undo these changes, unless the owner asked for them. In that case say so in the pull request, and
+keep them apart from other work: the label accepts everything in the pull request.
 The owner accepts them by adding the label `{LABEL}`, before approving."""
 
 CONTRACT = ".factory/repo.yaml"
+LOCK = "uv.lock"
 WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
-FROZEN = (  # any change is reported, new files included
-    ".factory/Containerfile",
-    "CODEOWNERS",
-    ".github/CODEOWNERS",
-    "docs/CODEOWNERS",
+WATCHED = (  # any change is reported, new files included
+    "tools/**",
+    ".factory/**",
+    ".github/**",
+    ".githooks/**",
+    ".claude/**",
+    "**/CODEOWNERS",
+    "**/AGENTS.md",
+    "**/CLAUDE.md",
+    ".python-version",
+    "**/.gitattributes",
+    "packages/*/src/**/units.py",
+    "docs/vocabulary.toml",
+    "docs/decisions/**",
 )
-CHECKERS = ("tools/codecheck/**",)  # new files are fine
-EXAMPLES = ("tools/tests/**", "tests/acceptance/**")  # what is there must stay
+# What is there must stay. New ones are fine: a finished feature brings the tests that the owner
+# approved with its brief, and lands without a second approval.
+APPROVED = ("tests/acceptance/**",)
+# The checks read Python here and nowhere else.
+CODE = ("packages/*/src/pact/**", "packages/*/tests/**", "tests/**", "tools/**")
+# Code to ship, in a directory whose name makes ruff, `rules` and coverage take it for a test.
+POSING = ("packages/*/src/**/tests/**",)
+# Python can run these, or prefer them to a .py file, but no check reads them.
+UNREADABLE = {".ipynb", ".pth", ".pyc", ".pyd", ".pyi", ".pyo", ".pyw", ".pyx", ".so"}
 # Files that override pyproject.toml, or change which tests run.
 OVERRIDES = {
     "conftest.py",
@@ -65,20 +85,12 @@ OVERRIDES = {
     "ruff.toml",
     ".ruff.toml",
     "pyrefly.toml",
+    ".pyrefly.toml",
     ".importlinter",
     ".coveragerc",
     ".coveragerc.toml",
     ".codespellrc",
-}
-TOOLS = {
-    "codecheck",
-    "codespell",
-    "coverage",
-    "deptry",
-    "importlinter",
-    "pyrefly",
-    "pytest",
-    "ruff",
+    "uv.toml",
 }
 STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE}
 
@@ -86,93 +98,44 @@ type Key = tuple[str, ...]
 type Files = Mapping[str, str]
 
 
-class Rule(Enum):
-    """Which changes to a setting are harmless."""
-
-    ANY = auto()
-    GROW = auto()  # a list that may only gain entries
-    SHRINK = auto()  # a list that may only lose entries
-    RAISE = auto()  # a number that may only go up
-    LOWER = auto()  # a number that may only go down
-    ERROR = auto()  # may only become "error"
-    NONE = auto()
-
-
-# The first pattern that matches a setting decides. `*` stands for one part, and a pattern
-# also matches everything below it. A setting that no pattern matches may not change.
-RULES: dict[str, dict[str, Rule]] = {
-    "pyproject.toml": {
-        "codecheck powerful": Rule.GROW,
-        "ruff src": Rule.GROW,
-        "ruff line-length": Rule.LOWER,
-        "ruff exclude": Rule.SHRINK,
-        "ruff extend-exclude": Rule.SHRINK,
-        "ruff lint select": Rule.GROW,
-        "ruff lint extend-select": Rule.GROW,
-        "ruff lint ignore": Rule.SHRINK,
-        "ruff lint extend-ignore": Rule.SHRINK,
-        "ruff lint exclude": Rule.SHRINK,
-        "ruff lint per-file-ignores": Rule.SHRINK,
-        "ruff lint extend-per-file-ignores": Rule.SHRINK,
-        "ruff lint mccabe max-complexity": Rule.LOWER,
-        "ruff lint pylint": Rule.LOWER,
-        "pyrefly project-includes": Rule.GROW,
-        "pyrefly project-excludes": Rule.SHRINK,
-        "pyrefly search-path": Rule.ANY,
-        "pyrefly errors": Rule.ERROR,
-        "pytest testpaths": Rule.GROW,
-        "pytest pythonpath": Rule.ANY,
-        "pytest markers": Rule.ANY,
-        "pytest minversion": Rule.ANY,
-        "pytest timeout": Rule.LOWER,
-        "coverage run source_dirs": Rule.GROW,
-        "coverage run omit": Rule.SHRINK,
-        "coverage report omit": Rule.SHRINK,
-        "coverage report exclude_lines": Rule.SHRINK,
-        "coverage report exclude_also": Rule.SHRINK,
-        "coverage report fail_under": Rule.RAISE,
-        "coverage report show_missing": Rule.ANY,
-        "coverage report skip_covered": Rule.ANY,
-        "importlinter root_packages": Rule.GROW,
-        "importlinter contracts * name": Rule.ANY,
-        "importlinter contracts * source_modules": Rule.GROW,
-        "importlinter contracts * forbidden_modules": Rule.GROW,
-        "importlinter contracts * ignore_imports": Rule.SHRINK,
-        "codespell skip": Rule.SHRINK,
-        "codespell ignore-words-list": Rule.SHRINK,
-        "deptry known_first_party": Rule.ANY,
-        "deptry": Rule.SHRINK,
-    },
-    "contract": {
-        "version": Rule.ANY,
-        "format": Rule.ANY,
-        "report": Rule.ANY,
-        "environment resources": Rule.ANY,
-        "environment data": Rule.ANY,
-        "environment seed_env": Rule.ANY,
-        "environment changed_env": Rule.ANY,
-        "checks * timeout": Rule.ANY,
-        "protected": Rule.GROW,
-        "forbid_added": Rule.GROW,
-        "components max_changed_lines": Rule.LOWER,
-    },
-    "workflow": {
-        "name": Rule.ANY,
-        "env UV_VERSION": Rule.ANY,
-        "jobs * timeout-minutes": Rule.ANY,
-        "jobs * needs": Rule.GROW,
-        "jobs * strategy matrix os": Rule.GROW,
-    },
-}
-# Lists whose entries have names. A new entry is fine: it adds a check.
-ENTRIES = ("importlinter contracts *", "checks *", "jobs *", "jobs * steps *")
+# The settings in a pyproject.toml that decide which tools run and how. A script or entry point can
+# take the place of a tool, or load itself into one.
+SETTINGS = (
+    "tool",
+    "dependency-groups",
+    "build-system",
+    "project scripts",
+    "project gui-scripts",
+    "project entry-points",
+)
+# What ordinary work changes in them. `*` stands for any text within one part of a name.
+ORDINARY = (
+    "tool uv build-backend module-name",
+    "project scripts pact-*",
+    "project gui-scripts pact-*",
+    "revision",  # of the format of uv.lock, which a newer uv raises
+    "options exclude-newer",  # when uv.lock was last updated
+    "resolution-markers",  # the platforms on which the locked libraries differ
+)
+# Libraries that no code uses yet. Each comes off the list with its first use.
+UNUSED = "tool deptry per_rule_ignores"
+# Lists whose entries have names, and are reported as a whole when they come or go.
+ENTRIES = ("tool importlinter contracts *", "checks *", "jobs *", "jobs * steps *")
+USUAL = (  # where a locked package may come from
+    "registry https://pypi.org/simple",
+    "https://files.pythonhosted.org",
+    "editable packages/*",
+    "virtual .",
+)
+LINKS = {"120000", "160000"}  # the modes that git gives to links and to other repositories
+LINK = "\0link to "  # stands in front of the target of a link, in place of the file's content
 
 
 def matches(key: Key, pattern: str) -> bool:
     """Tell whether a setting is the one a pattern names, or lies below it."""
     parts = pattern.split()
     return len(key) >= len(parts) and all(
-        part in ("*", name) for part, name in zip(parts, key, strict=False)
+        fnmatchcase(name, part) for part, name in zip(parts, key, strict=False)
     )
 
 
@@ -185,12 +148,8 @@ def named(value: object) -> object:
         if not isinstance(entry, dict):
             return value
         fields = cast("dict[str, object]", entry)
-        # The version of an action is left out, so that updating one is not reported.
-        name = fields.get("id") or fields.get("name")
-        if uses := fields.get("uses"):
-            action = str(uses).partition("@")[0]
-            fields = {**fields, "uses": action}
-            name = name or action
+        action = str(fields.get("uses") or "").partition("@")[0]
+        name = fields.get("id") or fields.get("name") or action or None
         if name is None or str(name) in found:
             return value
         found[str(name)] = fields
@@ -198,9 +157,12 @@ def named(value: object) -> object:
 
 
 def flatten(value: object, key: Key = ()) -> dict[Key, object]:
-    """List every setting in nested data under its full name."""
+    """List every setting in nested data under its full name.
+
+    An empty table is listed too: an empty `[tool.ruff]` replaces every setting further up.
+    """
     value = named(value)
-    if not isinstance(value, dict):
+    if not isinstance(value, dict) or (key and not value):
         return {key: "" if value is None else value}
     found: dict[Key, object] = {}
     for name, inner in cast("dict[object, object]", value).items():
@@ -211,7 +173,7 @@ def flatten(value: object, key: Key = ()) -> dict[Key, object]:
 
 def entries(value: object) -> set[str]:
     """Read a list, or a string of words between commas, as a set."""
-    if value is None:
+    if value is None or value == {}:
         return set()
     if isinstance(value, str):
         return {word.strip() for word in value.split(",") if word.strip()}
@@ -220,44 +182,22 @@ def entries(value: object) -> set[str]:
     return {str(value)}
 
 
-def number(value: object) -> float | None:
-    """Read a number, also when it is written as text."""
-    try:
-        return float(str(value))
-    except ValueError:
-        return None
-
-
 def show(values: Iterable[str]) -> str:
     """Quote a few names for a message."""
     return ", ".join(f"`{value}`" for value in sorted(values))
 
 
-def harm(rule: Rule, old: object, new: object) -> str | None:
-    """Say how a changed setting is weaker, or return nothing if it is not."""
-    before, after = number(old), number(new)
-    match rule:
-        case Rule.GROW:
-            lost = entries(old) - entries(new)
-            if lost:
-                return f"lost {show(lost)}"
-            return "was removed" if new is None else None
-        case Rule.SHRINK:
-            gained = entries(new) - entries(old)
-            return f"gained {show(gained)}" if gained else None
-        case Rule.RAISE:
-            fine = after is not None and (old is None or (before is not None and after >= before))
-        case Rule.LOWER:
-            fine = after is not None and (old is None or (before is not None and after <= before))
-        case Rule.ERROR:
-            fine = new == "error"
-        case Rule.ANY | Rule.NONE:
-            fine = rule is Rule.ANY
-    if fine:
-        return None
+def change(old: object, new: object) -> str:
+    """Say in a few words how a setting changed."""
     if old is None:
         return f"was added as `{new}`"
-    return "was removed" if new is None else f"changed from `{old}` to `{new}`"
+    if new is None:
+        return "was removed"
+    if not isinstance(old, list) or not isinstance(new, list):
+        return f"changed from `{old}` to `{new}`"
+    gained, lost = entries(new) - entries(old), entries(old) - entries(new)
+    said = [f"gained {show(gained)}"] * bool(gained) + [f"lost {show(lost)}"] * bool(lost)
+    return " and ".join(said) or "changed its order"
 
 
 def prefixes(settings: Iterable[Key]) -> set[Key]:
@@ -265,30 +205,29 @@ def prefixes(settings: Iterable[Key]) -> set[Key]:
     return {key[:size] for key in settings for size in range(1, len(key) + 1)}
 
 
-def compare(kind: str, old: dict[Key, object], new: dict[Key, object]) -> Iterator[str]:
-    """Report every setting that is weaker, or that nothing here can judge."""
+def compare(old: dict[Key, object], new: dict[Key, object]) -> Iterator[str]:
+    """Report every setting that differs, except what ordinary work changes."""
     before, after = prefixes(old), prefixes(new)
-    removed: set[Key] = set()
+    told: set[Key] = set()
     for key in sorted(old.keys() | new.keys()):
-        if repr(old.get(key)) == repr(new.get(key)):
+        was, now = old.get(key), new.get(key)
+        if repr(was) == repr(now) or any(matches(key, pattern) for pattern in ORDINARY):
+            continue
+        if matches(key, UNUSED) and entries(now) <= entries(was):
             continue
         sizes = sorted(len(p.split()) for p in ENTRIES if matches(key, p))
-        changed = next((key[:n] for n in sizes if (key[:n] in before) != (key[:n] in after)), None)
-        if changed is not None:
-            if changed in before and changed not in removed:
-                removed.add(changed)
-                yield f"`{' '.join(changed)}` was removed"
-            continue
-        rule = next((r for p, r in RULES[kind].items() if matches(key, p)), Rule.NONE)
-        found = harm(rule, old.get(key), new.get(key))
-        if found:
-            yield f"`{' '.join(key)}` {found}"
+        entry = next((key[:n] for n in sizes if (key[:n] in before) != (key[:n] in after)), None)
+        if entry is None:
+            yield f"`{' '.join(key)}` {change(was, now)}"
+        elif entry not in told:
+            told.add(entry)
+            yield f"`{' '.join(entry)}` was {'removed' if entry in before else 'added'}"
 
 
 def tool_settings(text: str) -> dict[Key, object]:
-    """Read the settings of the checking tools from a pyproject.toml."""
-    tools = cast("dict[str, object]", tomllib.loads(text).get("tool", {}))
-    return flatten({name: value for name, value in tools.items() if name in TOOLS})
+    """Read the settings of a pyproject.toml that the checks depend on."""
+    found = flatten(tomllib.loads(text))
+    return {key: value for key, value in found.items() if any(matches(key, s) for s in SETTINGS)}
 
 
 def yaml_settings(text: str) -> dict[Key, object]:
@@ -296,57 +235,117 @@ def yaml_settings(text: str) -> dict[Key, object]:
     return flatten(cast("object", yaml.safe_load(text)) or {})
 
 
-def settings(path: str, old: str | None, new: str | None) -> Iterator[str]:
+def settings(path: str, old: str, new: str) -> Iterator[str]:
     """Compare a settings file, unless the path is not one."""
     if PurePosixPath(path).name == "pyproject.toml":
-        kind, read = "pyproject.toml", tool_settings
-    elif path == CONTRACT:
-        kind, read = "contract", yaml_settings
-    elif is_any(path, WORKFLOWS):
-        kind, read = "workflow", yaml_settings
-        if old is None:
-            yield "a new workflow could report a check as passed in its place"
-            return
+        read = tool_settings
+    elif path == CONTRACT or is_any(path, WORKFLOWS):
+        read = yaml_settings
     else:
         return
-    if new is None:
-        if read(old or ""):
-            yield "was removed"
-        return
-    before = read(old or "")
+    before = read(old)
     try:
         after = read(new)
     except (tomllib.TOMLDecodeError, yaml.YAMLError) as error:
         yield f"cannot be read: {error}"
         return
-    yield from compare(kind, before, after)
+    yield from compare(before, after)
+
+
+def locked(text: str) -> dict[str, list[object]]:
+    """List what a lock file says about each package."""
+    found: dict[str, list[object]] = {}
+    for package in cast("list[dict[str, object]]", tomllib.loads(text).get("package", [])):
+        found.setdefault(str(package["name"]), []).append(package)
+    return found
+
+
+def lock_header(text: str) -> dict[Key, object]:
+    """Read the settings of a lock file, without the packages."""
+    return flatten({k: v for k, v in tomllib.loads(text).items() if k != "package"})
+
+
+def tool_names(text: str) -> set[str]:
+    """List the packages that a pyproject.toml installs only for the checks."""
+    groups = cast("dict[str, list[object]]", tomllib.loads(text).get("dependency-groups", {}))
+    needs = [need for group in groups.values() for need in group if isinstance(need, str)]
+    names = {re.split(r"[^\w.-]", need, maxsplit=1)[0].lower() for need in needs}
+    # `pact` is the entry of the whole workspace, which lists the tools to install.
+    tools = {re.sub(r"[-_.]+", "-", name) for name in names if not name.startswith("pact-")}
+    return tools | {"pact"}
+
+
+def origins(packages: list[object]) -> set[str]:
+    """List where locked packages come from, other than PyPI and this repository."""
+    found: set[str] = set()
+    for package in cast("list[dict[str, object]]", packages):
+        source = cast("dict[str, str]", package.get("source", {}))
+        found.add(" ".join(f"{kind} {place}" for kind, place in source.items()))
+        files = [package.get("sdist"), *cast("list[object]", package.get("wheels", []))]
+        urls = [str(cast("dict[str, object]", file).get("url")) for file in files if file]
+        found |= {"/".join(url.split("/")[:3]) for url in urls}
+    return {origin for origin in found if not is_any(origin, USUAL)}
+
+
+def lock_changes(old: Files, new: Files) -> Iterator[str]:
+    """Report another version of a checking tool, and packages that are not from PyPI."""
+    before = locked(old.get(LOCK, ""))
+    try:
+        after, header = locked(new.get(LOCK, "")), lock_header(new.get(LOCK, ""))
+        came_from = {name: origins(packages) for name, packages in after.items()}
+    except (tomllib.TOMLDecodeError, AttributeError, KeyError, TypeError, ValueError) as error:
+        yield f"{LOCK}: cannot be read: {error!r}"
+        return
+    yield from (f"{LOCK}: {said}" for said in compare(lock_header(old.get(LOCK, "")), header))
+    tools = tool_names(old.get("pyproject.toml", ""))
+    for name in sorted(before.keys() | after.keys()):
+        if before.get(name) == after.get(name):
+            continue
+        if name in tools:
+            yield f"{LOCK}: `{name}`, which the checks use, changed"
+        elif gained := came_from.get(name, set()) - origins(before.get(name, [])):
+            yield f"{LOCK}: `{name}` now comes from {show(gained)}"
 
 
 def statements(source: str) -> dict[str, ast.stmt]:
     """Find the top-level statements of a file, keyed by what they say, without layout."""
-    body = ast.parse(source).body
-    return {ast.dump(node): node for node in body if not isinstance(node, ast.Expr)}
+    return {ast.dump(node): node for node in ast.parse(source).body}
 
 
-def examples(path: str, old: str | None, new: str | None) -> Iterator[str]:
-    """Require that existing tests and examples stay as they are; new ones are fine."""
-    if old is None or not is_any(path, EXAMPLES):
-        return
+def label(node: ast.stmt) -> str:
+    """Name a statement for a message."""
+    targets = [*getattr(node, "targets", []), getattr(node, "target", None)]
+    names = [getattr(node, "name", None), *targets]
+    found = next((getattr(name, "id", name) for name in names if name), None)
+    return f"`{found}`" if isinstance(found, str) else f"line {node.lineno}"
+
+
+def outline(old: str, new: str) -> str:
+    """Name the parts of a Python file that differ, or return nothing if none do."""
+    try:
+        before, after = statements(old), statements(new)
+    except SyntaxError as error:
+        return f"cannot be read: {error}"
+    lost = dict.fromkeys(label(node) for text, node in before.items() if text not in after)
+    gained = dict.fromkeys(label(node) for text, node in after.items() if text not in before)
+    parts = {
+        "changed": [name for name in gained if name in lost],
+        "added": [name for name in gained if name not in lost],
+        "removed": [name for name in lost if name not in gained],
+    }
+    return "; ".join(f"{', '.join(names)} {verb}" for verb, names in parts.items() if names)
+
+
+def watched(path: str, old: str | None, new: str | None) -> Iterator[str]:
+    """Report any change to a file that the checks consist of or depend on."""
     if new is None:
         yield "was removed"
-    elif not path.endswith(".py"):
-        yield "changed"
+    elif old is None:
+        yield "was added"
     else:
-        try:
-            kept = statements(new)
-        except SyntaxError as error:
-            yield f"cannot be read: {error}"
-            return
-        for text, node in statements(old).items():
-            if text not in kept:
-                name = getattr(node, "name", None)
-                what = f"`{name}`" if name else f"the statement on line {node.lineno}"
-                yield f"{what} changed or was removed"
+        found = list(settings(path, old, new))
+        detail = outline(old, new) if path.endswith(".py") else ""
+        yield from found or [detail or "changed"]
 
 
 def without_strings(source: str) -> str:
@@ -365,9 +364,9 @@ def without_strings(source: str) -> str:
     return "".join(parts)
 
 
-def suppressions(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[str]:
+def suppressions(path: str, old: str | None, new: str, banned: set[str]) -> Iterator[str]:
     """Report lines that newly switch a check off, such as `noqa` or a skipped test."""
-    if new is None or not path.endswith(".py"):
+    if not path.endswith(".py"):
         return
     before, after = without_strings(old or ""), without_strings(new)
     for pattern in sorted(banned):
@@ -375,14 +374,35 @@ def suppressions(path: str, old: str | None, new: str | None, banned: set[str]) 
             yield f"gained something that switches a check off, matching `{pattern}`"
 
 
+def hidden(path: str, new: str) -> Iterator[str]:
+    """Report a file that Python can load but the checks do not read."""
+    written = PurePosixPath(path).suffix
+    suffix = written.lower()
+    if new.startswith(LINK):
+        yield "is a link, and the checks cannot tell what is behind it"
+    elif suffix in UNREADABLE:
+        yield f"is a `{suffix}` file, which no check reads"
+    elif suffix == ".py" and (written != suffix or not is_any(path, CODE)):
+        yield "is Python in a place or under a name that the checks do not read"
+    elif suffix == ".py" and is_any(path, POSING):
+        yield "is code to ship that the checks would take for a test"
+
+
 def file_problems(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[str]:
-    """Report how one changed file makes a check weaker."""
-    if is_any(path, FROZEN) or (old is not None and is_any(path, CHECKERS)):
-        yield "was removed" if new is None else "changed, and nothing here can tell how"
-    if PurePosixPath(path).name in OVERRIDES and new is not None:
+    """Report what one changed file means for the checks."""
+    name = PurePosixPath(path).name
+    if is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
+        yield from watched(path, old, new)
+    elif name == "pyproject.toml":
+        yield from settings(path, old or "", new or "")
+    if new is None:
+        return
+    special = OVERRIDES | {"pyproject.toml", ".gitignore", ".ignore"}
+    if name not in special and name.lower() in special:
+        yield f"is `{name.lower()}` to Windows, but not to the checks elsewhere"
+    if name in OVERRIDES:
         yield "can override a tool's settings or change which tests run"
-    yield from settings(path, old, new)
-    yield from examples(path, old, new)
+    yield from hidden(path, new)
     yield from suppressions(path, old, new, banned)
 
 
@@ -414,7 +434,7 @@ def unseen(files: Files) -> list[str]:
 
 
 def problems(old: Files, new: Files) -> list[str]:
-    """Compare two versions of the repository and report every check that is weaker."""
+    """Compare two versions of the repository and report every change to the checks."""
     contract = yaml_settings(old.get(CONTRACT, ""))
     banned = entries(contract.get(("forbid_added",)))
     found = [
@@ -423,6 +443,7 @@ def problems(old: Files, new: Files) -> list[str]:
         if old.get(path) != new.get(path)
         for problem in file_problems(path, old.get(path), new.get(path), banned)
     ]
+    found += lock_changes(old, new)
     try:
         found += [f"{path}: ruff does not check this file" for path in unseen(new)]
     except subprocess.CalledProcessError as error:
@@ -441,31 +462,32 @@ def text(content: bytes) -> str:
 
 
 def at_commit(commit: str) -> dict[str, str]:
-    """Read every file of a commit."""
+    """Read every file of a commit. A link, or another repository inside it, is only named."""
     listed = git("ls-tree", "-r", "-z", commit).decode().split("\0")[:-1]
     found: dict[str, str] = {}
-    blobs = [line.partition("\t") for line in listed if line.split()[1] == "blob"]
-    answer = git(
-        "cat-file", "--batch", given="".join(f"{b[0].split()[2]}\n" for b in blobs).encode()
-    )
+    items = [(*line.partition("\t")[0].split(), line.partition("\t")[2]) for line in listed]
+    blobs = [(sha, path) for mode, _, sha, path in items if mode not in LINKS]
+    answer = git("cat-file", "--batch", given="".join(f"{sha}\n" for sha, _ in blobs).encode())
     start = 0
-    for _, _, path in blobs:
+    for _, path in blobs:
         header = answer.index(b"\n", start)
         end = header + 1 + int(answer[start:header].split()[2])
         found[path] = text(answer[header + 1 : end])
         start = end + 1
-    return found
+    return found | {path: LINK + sha for mode, _, sha, path in items if mode in LINKS}
 
 
 def on_disk() -> dict[str, str]:
     """Read every file of the working tree that git tracks or would add."""
     listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").decode()
-    paths = [path for path in listed.split("\0")[:-1] if Path(path).is_file()]
-    return {path: text(Path(path).read_bytes()) for path in paths}
+    paths = [Path(path) for path in listed.split("\0")[:-1]]
+    links = {path.as_posix(): LINK + str(path.readlink()) for path in paths if path.is_symlink()}
+    files = [path for path in paths if path.is_file() and not path.is_symlink()]
+    return links | {path.as_posix(): text(path.read_bytes()) for path in files}
 
 
 def main(arguments: list[str]) -> int:
-    """Print every weaker check and return the exit code."""
+    """Print every change to the checks and return the exit code."""
     parser = argparse.ArgumentParser()
     parser.add_argument("base", nargs="?")
     parser.add_argument("head", nargs="?")
@@ -478,10 +500,10 @@ def main(arguments: list[str]) -> int:
         shared = git("merge-base", given.base or "origin/main", given.head or "HEAD")
         old = at_commit(shared.decode().strip())
         found = problems(old, at_commit(given.head) if given.head else on_disk())
-    except (subprocess.CalledProcessError, yaml.YAMLError, tomllib.TOMLDecodeError) as error:
+    except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
         print(f"could not compare: {error}")
         return 2
-    print("\n".join([*found, f"weaker checks: {len(found)}"]))
+    print("\n".join([*found, f"changes to the checks: {len(found)}"]))
     if not found:
         return 0
     approvers = entries(yaml_settings(old.get(CONTRACT, "")).get(("approvers",)))

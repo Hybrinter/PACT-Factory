@@ -20,7 +20,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
 | `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
 | `proof` | Every component | Critical logic meets approved proofs, and code that uses a powerful call has one (section 5) |
-| `guard` | Every pull request, in CI | No check became weaker (below) |
+| `guard` | Every pull request, in CI | The checks did not change, unless the owner accepts it (below) |
 
 **A finished feature,** before it is offered for `main`, runs every required check above on everything it changed, and `tests-all`: every test in the repository, with 1,000 random inputs for each property test instead of 100.
 
@@ -30,14 +30,18 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 - **`strength-nightly` uses the usual inputs.** With more, the tests would notice more faults, so it would be more lenient than the check on each component. With new ones, a function close to the limit would pass one night and fail the next.
 - A test that sets its own `max_examples` keeps it in all of these runs.
 
-**`guard`: checks may not weaken over time.** It compares a pull request with `main` and fails if a check, rule, protected path or CI step is gone, a limit is looser, or an exception was added. It also fails for a change it cannot judge: any edit to an existing checker, an existing test in `tools/tests/` or `tests/acceptance/`, the container recipe, a new CI workflow, or a setting it does not know. Making a check stricter, adding one, and updating versions pass.
+**`guard`: only the owner changes the checks.** It compares a pull request with `main` and fails if anything that the checks consist of or depend on is different, also if it looks stricter. Until 2026-12-26 it let additions pass. That was wrong: a new file in `tools/codecheck/` could end every checker with a success code, and one line added to a test file could remove the tests above it (tested).
 
-- **To accept a weaker check,** the owner adds the label `weaker-checks-approved`, waits for `guard` to pass, and only then approves. The label counts for one commit: after a push it has to be removed and added again. The factory tries to merge once per approval, so an approval given while `guard` is failing has to be given again.
+- **What it reports:** any change in `tools/`, `.factory/`, `.github/`, `.githooks/`, `.claude/`, the instructions for agents, `units.py`, the vocabulary and the decisions; tool settings, tool versions and build steps in any `pyproject.toml` or `uv.lock`; a package that does not come from PyPI; and an approved test that was changed or removed.
+- **What the checks would not see:** Python outside `src/pact/`, `tests/` and `tools/`, compiled files, stubs, notebooks, links, files that ruff skips, names that only Windows reads as a tool's settings, code to ship in a directory named `tests`, and new exceptions such as `noqa`.
+- **What passes:** code, tests, documents, libraries from PyPI, and new files in `tests/acceptance/`. A finished feature brings those, and the owner approved them with its brief.
+- **A check cannot be half added.** Tests require each checker to be in `tools/check.py`, the contract and `ci.yml`, to have tests of its own, and every CI job to count. The label does not switch these off.
+- **To accept a change,** the owner adds the label `weaker-checks-approved`, waits for `guard` to pass, and only then approves. The label accepts everything in the pull request, so a change to the checks belongs in one of its own. It counts for one commit: after a push it has to be removed and added again. The factory tries to merge once per approval, so an approval given while `guard` is failing has to be given again.
 - **It judges itself safely.** CI runs the version on `main`, and only reads the pull request.
 - **It depends on three GitHub settings.** The label exists, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: the owner, the factory's bot and the agents' account. A pull request from any other account gets no `guard` status and cannot merge, so a new account has to be added there.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
 - **Agents have their own GitHub account,** `hybrinter-agents`, which can push branches and open pull requests. It is not an approver, so `guard` refuses the label from it. The owner approves its pull requests directly; `factory propose` is only needed for the owner's own changes. In a linked worktree every agent and tool uses this account, because the clone's git settings say so (below). In the main checkout only Claude Code does, through its untracked `.claude/settings.local.json`; any other agent there acts as the owner.
-- **Its limit:** an agent that gets hold of the owner's GitHub login can still add the label and approve, so that login must not be saved where agents can use it. A pull request that adds a workflow could also report `guard` as passed itself; `guard` reports every new workflow, and the owner sees it in the review.
+- **Its limits:** a new library from PyPI can run its own code during the checks, and `guard` does not look inside it. An agent that gets hold of the owner's GitHub login can still add the label and approve, so that login must not be saved where agents can use it. A pull request that adds a workflow could also report `guard` as passed itself; `guard` reports every new workflow, and the owner sees it in the review.
 
 Set this up once in each clone, in files that git does not track. What the owner commits by hand in a linked worktree is then also in the agents' name.
 
@@ -125,7 +129,7 @@ What it showed (tested):
 Mode changes, command limits, interlocks, and deletion of science data. The Kalman filter does not belong here; property tests suit it better. There is no special folder: the code stays where the design puts it. A function is critical in either of two cases:
 
 - **An approved proof names it.** If the function is renamed or removed, the proof fails.
-- **It uses something on a short, protected list of powerful calls,** such as moving the gimbal, changing mode or deleting data. It must then have a proof (`POWER`), so an agent cannot leave critical code unproven by not mentioning it. The list is `powerful` in `pyproject.toml`. It is empty until the first such function exists, and `guard` lets it grow but not shrink.
+- **It uses something on a short, protected list of powerful calls,** such as moving the gimbal, changing mode or deleting data. It must then have a proof (`POWER`), so an agent cannot leave critical code unproven by not mentioning it. The list is `powerful` in `pyproject.toml`. It is empty until the first such function exists, and `guard` reports any change to it.
 
 A proof is a function named `prove_...` that takes the inputs as parameters and raises an error if a claim is broken. The start of `tools/codecheck/proof.py` has an example.
 
