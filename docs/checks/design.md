@@ -36,27 +36,19 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 - **What the checks would not see:** Python outside `src/pact/`, `tests/` and `tools/`, compiled files, stubs, notebooks, links, files that ruff skips, names that only Windows reads as a tool's settings, code to ship in a directory named `tests`, and new exceptions such as `noqa`.
 - **What passes:** code, tests, documents, libraries from PyPI, and new files in `tests/acceptance/`. A finished feature brings those, and the owner approved them with its brief.
 - **A check cannot be half added.** Tests require each checker to be in `tools/check.py`, the contract and `ci.yml`, to have tests of its own, and every CI job to count. The label does not switch these off.
-- **To accept a change,** the owner adds the label `weaker-checks-approved`, waits for `guard` to pass, and only then approves. The label accepts everything in the pull request, so a change to the checks belongs in one of its own. It counts for one commit: after a push it has to be removed and added again. The factory tries to merge once per approval, so an approval given while `guard` is failing has to be given again.
+- **To accept a change,** the owner adds the label `weaker-checks-approved` and approves, in either order. The label accepts everything in the pull request, so a change to the checks belongs in one of its own. It counts for one commit: after a push it has to be removed and added again.
 - **It judges itself safely.** CI runs the version on `main`, and only reads the pull request.
-- **It depends on three GitHub settings.** The label exists, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: the owner, the factory's bot and the agents' account. A pull request from any other account gets no `guard` status and cannot merge, so a new account has to be added there.
+- **It depends on three GitHub settings.** The label exists, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
-- **Agents have their own GitHub account,** `hybrinter-agents`, which can push branches and open pull requests. It is not an approver, so `guard` refuses the label from it. The owner approves its pull requests directly; `factory propose` is only needed for the owner's own changes. In a linked worktree every agent and tool uses this account, because the clone's git settings say so (below). In the main checkout only Claude Code does, through its untracked `.claude/settings.local.json`; any other agent there acts as the owner.
-- **Its limits:** a new library from PyPI can run its own code during the checks, and `guard` does not look inside it. An agent that gets hold of the owner's GitHub login can still add the label and approve, so that login must not be saved where agents can use it. A pull request that adds a workflow could also report `guard` as passed itself; `guard` reports every new workflow, and the owner sees it in the review.
+- **Its limits:** a new library from PyPI can run its own code during the checks, and `guard` does not look inside it. A workflow could report `guard` as passed itself, so agents cannot push workflows (below).
 
-Set this up once in each clone, in files that git does not track. What the owner commits by hand in a linked worktree is then also in the agents' name.
+**Nothing reaches `main` without the owner.** GitHub enforces this, not a file in this repository. The rulesets on `main` require an approval by `Hybrinter`, as the code owner of every file, and the statuses `CI passed` and `guard`. Nobody can bypass them, and a push that changes the pull request withdraws the approval.
 
-```ini
-# At the end of .git/config
-[includeIf "gitdir/i:.git/worktrees/"]
-    path = agents.gitconfig
-
-# .git/agents.gitconfig
-[user]
-    name = hybrinter-agents
-    email = 373235321+hybrinter-agents@users.noreply.github.com
-[core]
-    sshCommand = ssh -i ~/.ssh/hybrinter-agents_ed25519 -o IdentitiesOnly=yes
-```
+- **Two accounts.** `Hybrinter` approves. Every agent uses `Quoraxial`, which can push branches and open pull requests, but is not an administrator or an approver.
+- **To submit a change,** push a branch, open a pull request and turn on auto-merge (`gh pr merge --auto --merge`). GitHub merges it once the owner has approved and the required checks pass.
+- **Workflows are the owner's.** The login of `Quoraxial` has no `workflow` permission, so GitHub refuses its pushes that change `.github/workflows/`. The owner makes such an edit in the browser, on the branch of the pull request, and then approves.
+- **`feature/` branches are the factory's.** Only its bot can create one, because the factory takes a plan it finds there as approved. Its gate still decides what merges into them. `factory/gate` is not required on `main`; on an ordinary pull request it only says that it is waiting for the owner.
+- **Agents run as a Linux user of their own,** which cannot read the factory, its keys or the owner's browser.
 
 **Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings. Files in `specs/` are left out: ruff also formats Python samples in Markdown, and no builder may edit a brief.
 
@@ -196,7 +188,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. `strength` then gained `RAISES` and plain numbers as stubs for functions that return a unit.
 6. **Built.** The finished-feature and nightly runs.
 7. **Built.** `acceptance`. One test in `tests/acceptance/` stays on `main`, so that the check always has something to run. One real feature was built with the owner still reviewing: the measurement update of a Kalman filter, a trial that was kept out of `main`. It passed every check.
-8. **Built.** Source and tests no longer wait for the owner. Components merge once every required check passes, and so do finished features (`landing: checks` in the contract); the owner approves briefs.
+8. **Built.** Components merge into a feature once every required check passes. The owner approves the brief and the finished feature (`landing: approve` in the contract, since 2026-12-26).
 9. **Built,** before steps 7 and 8 were finished: `proof` and the list of powerful calls. It passes while nothing needs a proof. It is in place before the first mode table or command limit, because a brief can only ask for a proof if the contract has the check. That feature then adds the first entry to the list.
 
 **Still partly open:** a test file that ends the test run early with a success code makes `tests` pass although a test fails (tested). `strength` refuses such a file if it imports a module that is being judged, but not if it imports none of our code (tested). `acceptance` and `strength` still run their own tests then, so a component could only hide failures elsewhere. It cannot reach `main`: `tests-all` and CI split the tests over several processes, where ending early is an error (tested).

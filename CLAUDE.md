@@ -20,3 +20,6 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 - Do not change `tools/`, `.factory/` or any tool's settings unless the task is about them. Then
   `guard` fails, even if a check becomes stricter, until the owner accepts the change. Keep it in a
   pull request of its own.
+- Unless the factory runs you, submit a change by pushing a branch, opening a pull request and
+  running `gh pr merge --auto --merge`. The owner approves it. You cannot push changes to
+  `.github/workflows/`: give the owner the exact edit.
