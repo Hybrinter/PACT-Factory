@@ -60,3 +60,14 @@ why = """
 Moving while nobody can reach the payload could break something critical. Two weeks would leave
 no slack after one missed weekly upload."""
 revisit = "Aegis requires a shorter limit."
+
+[SAF-008]
+title = "Only the ground ends safe mode"
+status = "settled"
+date = 2026-12-26
+decision = """
+In safe mode nothing moves, and the payload never leaves it by itself. A command from the ground
+leads either to observing or straight to a stow."""
+why = """
+After a power cut the cameras may have to be stowed, for example for an EVA. Observing first
+would allow motion and imaging that nobody wants then."""

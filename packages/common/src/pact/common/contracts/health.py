@@ -10,7 +10,7 @@ class Mode(StrEnum):
     """What the payload may do. Only `motion` changes it; the others follow its reports.
 
     `SAFE` is safe mode, `STOWED` keeps the cameras facing ram without imaging, and `OBSERVING`
-    looks for plumes and follows them.
+    looks for plumes and follows them. Only a command from the ground ends `SAFE` (SAF-008).
     """
 
     SAFE = "safe"

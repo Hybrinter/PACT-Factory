@@ -44,8 +44,8 @@ orbit.
   the others alone.
 - `flight.courier` and `flight.motion` do not import `common.vision`, so that a crash in the GPU
   library can neither cut off the ground nor block a stow (SAF-005).
-- Only `flight.motion` changes the mode. It holds the deadman timer and refuses movement in safe
-  mode, so it must know the mode even while the model hangs. The others follow its reports, and
+- Only `flight.motion` changes the mode. It holds the deadman timer and allows no movement in
+  safe mode, so it must know the mode even while the model hangs. The others follow its reports, and
   the observer stops imaging when these stop. No tool enforces this rule yet.
 - `common`, `bench.world` and `flight`, except `flight.drivers`, do not read clocks or draw random
   numbers. Both are passed in, so that a simulated run can be repeated exactly. This also rules out
