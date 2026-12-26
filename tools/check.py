@@ -27,6 +27,7 @@ CHECKS: dict[str, list[list[str]]] = {
         for package in sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob("packages/*"))
     ],
     "spelling": [["codespell"]],
+    "cui": [[sys.executable, "-P", "tools/codecheck/cui.py"]],
     "acceptance": [["pytest", "-q", "tests/acceptance"]],
     "proof": [[sys.executable, "-P", "tools/codecheck/proof.py"]],
     "tests": [["pytest", "-q", "--cov", "-n", "auto"]],

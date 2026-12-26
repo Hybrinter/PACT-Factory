@@ -29,6 +29,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Import rules | `uv run lint-imports` |
 | Declared dependencies | `uv run deptry packages/flight/src --config packages/flight/pyproject.toml` |
 | Spelling | `uv run codespell` |
+| No controlled documents (CUI) | `uv run python -P tools/codecheck/cui.py` |
 | Tests and coverage | `uv run pytest --cov` (add `-n auto` to run in parallel) |
 | Tests the owner approved, by themselves | `uv run pytest tests/acceptance` |
 | Critical functions meet their approved proofs for every input | `uv run python -P tools/codecheck/proof.py` |

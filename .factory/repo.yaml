@@ -25,6 +25,7 @@ checks:
       exit "$failed"
     timeout: 5m
   - {id: spelling, kind: static, run: "codespell", timeout: 5m}
+  - {id: cui, kind: static, run: "python -P tools/codecheck/cui.py", timeout: 5m}
   # The tests that the owner approves with each brief, alone in a container of their own, so that
   # no other test can influence them. An acceptance row should name this check. CI has no step for
   # it, because the tests there include these.
