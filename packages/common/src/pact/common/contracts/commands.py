@@ -9,14 +9,15 @@ from pact.common.contracts.orbit import OrbitData
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Observe:
-    """Leave safe mode or stow, and look for plumes. Nothing else ends either of them."""
+    """Leave safe mode or stow, and look for plumes. Nothing on board does this by itself."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Stow:
     """Stop imaging, turn the cameras to face ram and keep them there (SAF-003).
 
-    It overrules tracking (SAF-005). In safe mode nothing moves, so there it is refused.
+    It overrules tracking (SAF-005) and leads straight from safe mode to stow, without observing
+    in between (SAF-008).
     """
 
 

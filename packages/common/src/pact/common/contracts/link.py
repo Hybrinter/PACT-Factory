@@ -1,6 +1,7 @@
 """The envelopes that travel between the payload and the ground, and their form as bytes.
 
 This is our own format. How the carrier transports it is confidential and kept elsewhere.
+The checksum finds damage, not forgery: keeping strangers out is not the task of this format.
 """
 
 from dataclasses import dataclass
