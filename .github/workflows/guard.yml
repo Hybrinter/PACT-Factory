@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
   statuses: write
-  issues: write # takes a label off when the changes that it accepted are no longer the same
+  pull-requests: write # takes a label off when the changes that it accepted are no longer the same
 
 # Every event counts, so none may push another out of the queue.
 concurrency:
