@@ -37,10 +37,10 @@ def factory_checks() -> dict[str, str]:
     return {c["id"]: c["run"] for c in checks if c.get("stage", "component") == "component"}
 
 
-def ci_commands() -> str:
-    """Join every command that CI runs."""
+def ci_commands() -> list[str]:
+    """List every command that CI runs."""
     jobs = read(".github/workflows/ci.yml")["jobs"].values()
-    return "\n".join(step.get("run", "") for job in jobs for step in job["steps"])
+    return [step.get("run", "") for job in jobs for step in job["steps"]]
 
 
 def program(name: str) -> str:
@@ -75,9 +75,41 @@ def test_every_component_check_of_the_factory_is_run() -> None:
 
 
 @pytest.mark.parametrize("name", sorted(set(check.CHECKS) - ELSEWHERE))
-def test_the_factory_and_ci_run_every_check(name: str) -> None:
+def test_the_factory_runs_the_command_of_every_check(name: str) -> None:
     assert program(name) in factory_checks()[name]
-    assert program(name) in ci_commands()
+
+
+def test_ci_runs_every_check_without_a_job_of_its_own() -> None:
+    job = read(".github/workflows/ci.yml")["jobs"]["static"]
+    assert set(job) == {"name", "runs-on", "timeout-minutes", "steps"}
+    step = next(
+        s for s in job["steps"] if s.get("run") == "uv run python -P tools/check.py --static"
+    )
+    assert set(step) == {"name", "env", "run"}
+
+
+@pytest.mark.parametrize("name", sorted(check.APART - ELSEWHERE))
+def test_ci_runs_every_check_that_has_a_job_of_its_own(name: str) -> None:
+    assert [command for command in ci_commands() if program(name) in command]
+
+
+@pytest.mark.parametrize("failing", sorted(set(check.CHECKS) - check.APART))
+def test_static_runs_every_other_check_and_reports_each(
+    failing: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ran: set[str] = set()
+
+    def run(name: str) -> tuple[bool, str]:
+        ran.add(name)
+        return name != failing, f"what {name} said"
+
+    monkeypatch.setattr(check, "run", run)
+    assert check.main(["--static"]) == 1
+    assert ran == set(check.CHECKS) - {"guard", "acceptance", "tests", "strength"}
+    printed = capsys.readouterr().out
+    assert f"what {failing} said\n\nFAILED  {failing}\n" in printed
+    assert printed.count("what ") == printed.count("FAILED") == 1
+    assert printed.count("passed  ") == len(ran) - 1
 
 
 def test_each_check_has_a_command_of_its_own_to_look_for() -> None:
@@ -150,6 +182,46 @@ def test_no_command_runs_hardware_tests_by_default() -> None:
     settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     options = settings["tool"]["pytest"]["addopts"]
     assert options[options.index("-m") + 1] == "not hardware"
+
+
+def test_proofs_start_after_the_other_checks_have_finished(monkeypatch: pytest.MonkeyPatch) -> None:
+    finished: list[str] = []
+
+    def run(name: str) -> tuple[bool, str]:
+        before = set(finished)
+        finished.append(name)
+        return name != "proof" or before == set(check.CHECKS) - check.APART - {"proof"}, ""
+
+    monkeypatch.setattr(check, "run", run)
+    assert check.main(["--static"]) == 0
+
+
+def test_static_never_falls_back_to_every_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(check, "APART", {"example"})
+    monkeypatch.setattr(check, "CHECKS", {"example": [["no-such-tool"]]})
+    assert check.main(["--static"]) == 0
+
+
+@pytest.mark.parametrize("bad", [[sys.executable, "-c", "raise SystemExit(3)"], ["no-such-tool"]])
+def test_a_check_fails_if_any_of_its_commands_does(
+    bad: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    good = [sys.executable, "-c", "print('fine')"]
+    monkeypatch.setitem(check.CHECKS, "lint", [good, bad, good])
+    passed, printed = check.run("lint")
+    assert not passed
+    assert printed.count("fine") == 2
+
+
+def test_the_command_itself_fails_when_a_check_does(tmp_path: Path) -> None:
+    (tmp_path / "tools").mkdir()
+    script = tmp_path / "tools/check.py"
+    script.write_bytes((ROOT / "tools/check.py").read_bytes())
+    command = [sys.executable, "-P", str(script), "rules"]
+    assert subprocess.run(command, check=False, capture_output=True).returncode == 1
+    (tmp_path / "tools/codecheck").mkdir()
+    (tmp_path / "tools/codecheck/rules.py").write_text("", encoding="utf-8")
+    assert subprocess.run(command, check=False, capture_output=True).returncode == 0
 
 
 def test_an_unknown_check_is_refused() -> None:

@@ -2,14 +2,16 @@
 
     uv run tools/check.py            Run all of them.
     uv run tools/check.py rules      Run only the ones named.
+    uv run tools/check.py --static   Run all except those with a CI job of their own.
 
 The factory (.factory/repo.yaml) and CI (.github/workflows/) run the same checks. Only `guard` does
-not run in the factory, which has no older version to compare with.
+not run in the factory, which has no older version to compare with. CI uses `--static`, so a check
+that is added here runs there without an edit of the workflow.
 """
 
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,32 +26,43 @@ CHECKS: dict[str, list[list[str]]] = {
     "imports": [["lint-imports"]],
     "dependencies": [
         ["deptry", f"{package}/src", "--config", f"{package}/pyproject.toml"]
-        for package in sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob("packages/*"))
+        for package in sorted(
+            p.relative_to(ROOT).as_posix() for p in ROOT.glob("packages/*") if p.is_dir()
+        )
     ],
     "spelling": [["codespell"]],
     "acceptance": [["pytest", "-q", "tests/acceptance"]],
-    "proof": [[sys.executable, "-P", "tools/codecheck/proof.py"]],
+    "proof": [[sys.executable, "-P", "tools/codecheck/proof.py", "--jobs", "4"]],
     "tests": [["pytest", "-q", "--cov", "-n", "auto"]],
     "strength": [
         [sys.executable, "-P", "tools/codecheck/strength.py", "--since", "origin/main"],
     ],
 }
 
+# CI runs these in jobs of their own: on several machines, against `main`, or for much longer.
+APART = {"guard", "acceptance", "tests", "strength"}
+# This runs the code it checks, so it waits until the others have read the files.
+AFTERWARDS = {"proof"}
+
 
 def run(name: str) -> tuple[bool, str]:
     """Run one check; return whether it passed and what it printed."""
     passed, printed = True, ""
     for command in CHECKS[name]:
-        done = subprocess.run(
-            command,
-            cwd=ROOT,
-            check=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
+        try:
+            done = subprocess.run(
+                command,
+                cwd=ROOT,
+                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except OSError as error:
+            passed, printed = False, f"{printed}{command[0]} did not start: {error}\n"
+            continue
         passed = passed and done.returncode == 0
         printed += done.stdout
     return passed, printed
@@ -57,18 +70,24 @@ def run(name: str) -> tuple[bool, str]:
 
 def main(names: list[str]) -> int:
     """Run the named checks, or all of them, and return the exit code."""
-    unknown = [name for name in names if name not in CHECKS]
+    static = [name for name in CHECKS if name not in APART]
+    chosen = static if names == ["--static"] else names or list(CHECKS)
+    unknown = [name for name in chosen if name not in CHECKS]
     if unknown:
         print(f"unknown: {', '.join(unknown)}. Choose from: {', '.join(CHECKS)}")
         return 2
-    chosen = names or list(CHECKS)
-    with ThreadPoolExecutor() as pool:
-        results = dict(zip(chosen, pool.map(run, chosen), strict=True))
-    failed = [name for name, (passed, _) in results.items() if not passed]
-    for name in failed:
-        print(f"--- {name} ---\n{results[name][1].strip()}\n")
-    for name in chosen:
-        print(f"{'FAILED' if name in failed else 'passed'}  {name}")
+    failed: list[str] = []
+    for late in (False, True):
+        with ThreadPoolExecutor() as pool:
+            running = {pool.submit(run, n): n for n in chosen if (n in AFTERWARDS) == late}
+            for done in as_completed(running):
+                name, (passed, printed) = running[done], done.result()
+                if not passed:
+                    failed.append(name)
+                    print(f"--- {name} ---\n{printed.strip()}\n")
+                print(f"{'passed' if passed else 'FAILED'}  {name}", flush=True)
+    if failed:
+        print(f"\nfailed: {', '.join(sorted(failed))}")
     return 1 if failed else 0
 
 
