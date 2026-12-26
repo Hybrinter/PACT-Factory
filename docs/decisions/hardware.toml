@@ -1,0 +1,26 @@
+# Settled: only the owner changes it. Provisional: the best guess so far. Open: a question.
+# Never reuse a number. Delete a decision that no longer holds; git keeps it.
+
+[HAR-001]
+title = "The hardware is that of the design review"
+status = "settled"
+date = 2026-12-26
+decision = """
+JAI GOX-8901C-USB visible and Attollo Phoenix HD5 SWIR cameras, Xeryon XRT-U-60-109-HV stage with
+XD-C controller, and Jetson Orin Nano 8 GB, as in the critical design review of 2026-12-02."""
+why = "Only minor changes are still expected, so interfaces can be built for these devices."
+
+[HAR-002]
+title = "The imagery drive holds 4 TB"
+status = "settled"
+date = 2026-12-26
+decision = "Images go to one drive of 4 TB. The operating system has a drive of its own, of 2 TB."
+why = "The 8 TB drive in the budget of the design review is an older selection."
+
+[HAR-003]
+title = "How long can the cameras run before they overheat?"
+status = "open"
+date = 2026-12-26
+question = """
+The design review allows imaging 40% of the time for heat but plans storage for 50%. Measure it,
+and decide what the software reads and does when a camera gets hot."""
