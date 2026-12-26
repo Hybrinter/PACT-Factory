@@ -13,6 +13,7 @@ checks:
   - {id: lint, kind: static, run: "ruff check --no-cache .", timeout: 5m}
   - {id: format, kind: static, run: "ruff format --no-cache --check .", timeout: 5m}
   - {id: types, kind: static, run: "pyrefly check", timeout: 10m}
+  - {id: vocabulary, kind: static, run: "python -P tools/codecheck/vocabulary.py", timeout: 5m}
   - {id: rules, kind: static, run: "python -P tools/codecheck/rules.py", timeout: 5m}
   - {id: specs, kind: static, run: "python -P tools/codecheck/specs.py", timeout: 5m}
   - {id: imports, kind: static, run: "lint-imports --no-cache", timeout: 5m}
