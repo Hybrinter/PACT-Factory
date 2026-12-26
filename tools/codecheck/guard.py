@@ -59,7 +59,7 @@ WATCHED = (  # any change is reported, new files included
     "**/AGENTS.md",
     "**/CLAUDE.md",
     ".python-version",
-    ".gitattributes",
+    "**/.gitattributes",
     "packages/*/src/**/units.py",
     "docs/vocabulary.toml",
     "docs/decisions/**",
@@ -69,6 +69,8 @@ WATCHED = (  # any change is reported, new files included
 APPROVED = ("tests/acceptance/**",)
 # The checks read Python here and nowhere else.
 CODE = ("packages/*/src/pact/**", "packages/*/tests/**", "tests/**", "tools/**")
+# Code to ship, in a directory whose name makes ruff, `rules` and coverage take it for a test.
+POSING = ("packages/*/src/**/tests/**",)
 # Python can run these, or prefer them to a .py file, but no check reads them.
 UNREADABLE = {".ipynb", ".pth", ".pyc", ".pyd", ".pyi", ".pyo", ".pyw", ".pyx", ".so"}
 # Files that override pyproject.toml, or change which tests run.
@@ -83,6 +85,7 @@ OVERRIDES = {
     "ruff.toml",
     ".ruff.toml",
     "pyrefly.toml",
+    ".pyrefly.toml",
     ".importlinter",
     ".coveragerc",
     ".coveragerc.toml",
@@ -108,9 +111,11 @@ SETTINGS = (
 # What ordinary work changes in them. `*` stands for any text within one part of a name.
 ORDINARY = (
     "tool uv build-backend module-name",
-    "tool uv sources pact-* workspace",
     "project scripts pact-*",
     "project gui-scripts pact-*",
+    "revision",  # of the format of uv.lock, which a newer uv raises
+    "options exclude-newer",  # when uv.lock was last updated
+    "resolution-markers",  # the platforms on which the locked libraries differ
 )
 # Libraries that no code uses yet. Each comes off the list with its first use.
 UNUSED = "tool deptry per_rule_ignores"
@@ -255,12 +260,19 @@ def locked(text: str) -> dict[str, list[object]]:
     return found
 
 
+def lock_header(text: str) -> dict[Key, object]:
+    """Read the settings of a lock file, without the packages."""
+    return flatten({k: v for k, v in tomllib.loads(text).items() if k != "package"})
+
+
 def tool_names(text: str) -> set[str]:
     """List the packages that a pyproject.toml installs only for the checks."""
     groups = cast("dict[str, list[object]]", tomllib.loads(text).get("dependency-groups", {}))
     needs = [need for group in groups.values() for need in group if isinstance(need, str)]
     names = {re.split(r"[^\w.-]", need, maxsplit=1)[0].lower() for need in needs}
-    return {re.sub(r"[-_.]+", "-", name) for name in names if not name.startswith("pact-")}
+    # `pact` is the entry of the whole workspace, which lists the tools to install.
+    tools = {re.sub(r"[-_.]+", "-", name) for name in names if not name.startswith("pact-")}
+    return tools | {"pact"}
 
 
 def origins(packages: list[object]) -> set[str]:
@@ -279,17 +291,19 @@ def lock_changes(old: Files, new: Files) -> Iterator[str]:
     """Report another version of a checking tool, and packages that are not from PyPI."""
     before = locked(old.get(LOCK, ""))
     try:
-        after = locked(new.get(LOCK, ""))
-    except tomllib.TOMLDecodeError as error:
-        yield f"{LOCK}: cannot be read: {error}"
+        after, header = locked(new.get(LOCK, "")), lock_header(new.get(LOCK, ""))
+        came_from = {name: origins(packages) for name, packages in after.items()}
+    except (tomllib.TOMLDecodeError, AttributeError, KeyError, TypeError, ValueError) as error:
+        yield f"{LOCK}: cannot be read: {error!r}"
         return
+    yield from (f"{LOCK}: {said}" for said in compare(lock_header(old.get(LOCK, "")), header))
     tools = tool_names(old.get("pyproject.toml", ""))
     for name in sorted(before.keys() | after.keys()):
         if before.get(name) == after.get(name):
             continue
         if name in tools:
             yield f"{LOCK}: `{name}`, which the checks use, changed"
-        elif gained := origins(after.get(name, [])) - origins(before.get(name, [])):
+        elif gained := came_from.get(name, set()) - origins(before.get(name, [])):
             yield f"{LOCK}: `{name}` now comes from {show(gained)}"
 
 
@@ -362,24 +376,31 @@ def suppressions(path: str, old: str | None, new: str, banned: set[str]) -> Iter
 
 def hidden(path: str, new: str) -> Iterator[str]:
     """Report a file that Python can load but the checks do not read."""
-    suffix = PurePosixPath(path).suffix.lower()
+    written = PurePosixPath(path).suffix
+    suffix = written.lower()
     if new.startswith(LINK):
         yield "is a link, and the checks cannot tell what is behind it"
     elif suffix in UNREADABLE:
         yield f"is a `{suffix}` file, which no check reads"
-    elif suffix == ".py" and not is_any(path, CODE):
-        yield "is Python in a place that the checks do not read"
+    elif suffix == ".py" and (written != suffix or not is_any(path, CODE)):
+        yield "is Python in a place or under a name that the checks do not read"
+    elif suffix == ".py" and is_any(path, POSING):
+        yield "is code to ship that the checks would take for a test"
 
 
 def file_problems(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[str]:
     """Report what one changed file means for the checks."""
+    name = PurePosixPath(path).name
     if is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
         yield from watched(path, old, new)
-    elif PurePosixPath(path).name == "pyproject.toml":
+    elif name == "pyproject.toml":
         yield from settings(path, old or "", new or "")
     if new is None:
         return
-    if PurePosixPath(path).name in OVERRIDES:
+    special = OVERRIDES | {"pyproject.toml", ".gitignore", ".ignore"}
+    if name not in special and name.lower() in special:
+        yield f"is `{name.lower()}` to Windows, but not to the checks elsewhere"
+    if name in OVERRIDES:
         yield "can override a tool's settings or change which tests run"
     yield from hidden(path, new)
     yield from suppressions(path, old, new, banned)
@@ -479,7 +500,7 @@ def main(arguments: list[str]) -> int:
         shared = git("merge-base", given.base or "origin/main", given.head or "HEAD")
         old = at_commit(shared.decode().strip())
         found = problems(old, at_commit(given.head) if given.head else on_disk())
-    except (subprocess.CalledProcessError, yaml.YAMLError, tomllib.TOMLDecodeError) as error:
+    except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
         print(f"could not compare: {error}")
         return 2
     print("\n".join([*found, f"changes to the checks: {len(found)}"]))

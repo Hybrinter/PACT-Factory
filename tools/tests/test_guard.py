@@ -22,7 +22,18 @@ PACKAGE = "packages/flight/pyproject.toml"
 UNUSED = "DEP002" + (ROOT / PACKAGE).read_text(encoding="utf-8").partition("DEP002")[2]
 APPROVED = "tests/acceptance/test_units_at_run_time.py"
 LOCK = "uv.lock"
+SIBLING = "pact-flight = { workspace = true }"
 LOCKED = """
+revision = 3
+
+[options]
+exclude-newer = "2026-12-18"
+exclude-newer-span = "P7D"
+
+[[package]]
+name = "pact"
+source = { virtual = "." }
+dev-dependencies = { dev = [{ name = "pytest-timeout" }, { name = "ruff" }] }
 [[package]]
 name = "ruff"
 version = "0.16"
@@ -119,6 +130,11 @@ def edit(path: str, old: str, new: str) -> list[str]:
         ),
         (LOCK, "https://files.pythonhosted.org/numpy", "https://example.org/numpy", "example.org"),
         (LOCK, "[[package]]", "[[package", "cannot be read"),
+        (LOCK, 'name = "ruff"\n', "", "cannot be read"),
+        (LOCK, '{ registry = "https://pypi.org/simple" }', '"x"', "cannot be read"),
+        (LOCK, '{ name = "pytest-timeout" }, ', "", "`pact`, which the checks use, changed"),
+        (LOCK, "P7D", "P0D", "exclude-newer-span` changed"),
+        (SETTINGS, SIBLING, SIBLING.replace("true", "false"), "from `True` to `False`"),
     ],
 )
 def test_a_change_to_the_checks_is_reported(path: str, old: str, new: str, said: str) -> None:
@@ -136,6 +152,8 @@ def test_a_change_to_the_checks_is_reported(path: str, old: str, new: str, said:
         (CODE, '"""\n', '"""\nTEXT = "write # noqa to hide it"\n'),
         (".gitignore", "build/", "build/\n*.log"),
         (LOCK, 'name = "numpy"\nversion = "2.1"', 'name = "numpy"\nversion = "2.2"'),
+        (LOCK, "2026-12-18", "2027-01-18"),
+        (LOCK, "revision = 3", "revision = 5"),
         (LOCK, 'name = "torch"\nversion = "2.1"', 'name = "torch"\nversion = "2.2"'),
     ],
 )
@@ -153,7 +171,7 @@ def test_no_setting_can_disappear_unnoticed(path: str) -> None:
         if not list(guard.compare(settings, {k: v for k, v in settings.items() if k != key}))
     ]
     assert settings
-    assert [name for name in silent if not name.startswith("tool uv sources pact-")] == []
+    assert silent == []
 
 
 @pytest.mark.parametrize("path", [CONTRACT, CI, RULES, TESTS, APPROVED, "CODEOWNERS"])
@@ -168,6 +186,13 @@ def test_a_removed_file_is_reported(path: str) -> None:
         ("packages/flight/ruff.toml", 'exclude = ["src"]', "can override"),
         ("packages/flight/tests/conftest.py", "", "can override"),
         ("uv.toml", "", "can override"),
+        (".pyrefly.toml", "", "can override"),
+        ("Pytest.ini", "", "to Windows"),
+        ("packages/flight/tests/Conftest.py", "", "to Windows"),
+        ("packages/flight/PyProject.toml", "[tool.ruff]", "to Windows"),
+        ("packages/flight/.gitattributes", "", "was added"),
+        ("packages/flight/src/pact/flight/secret.PY", "", "the checks do not read"),
+        ("packages/flight/src/pact/flight/tests/logic.py", "", "would take for a test"),
         ("packages/new/pyproject.toml", "[tool.ruff.lint]\nselect = []", "select` was added"),
         ("packages/new/pyproject.toml", "[tool.ruff]", "`tool ruff` was added"),
         ("packages/new/pyproject.toml", '[project.scripts]\nruff = "x:y"', "scripts ruff` was"),
@@ -254,3 +279,10 @@ def test_only_an_approver_can_accept_a_change(
     printed = capsys.readouterr().out
     assert "max_changed_lines" in printed
     assert ("accepted by Hybrinter" in printed) == (code == 0)
+
+
+def test_a_version_that_cannot_be_read_never_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    names = b"100644 blob 0123\tbad_\xff.txt\0"
+    monkeypatch.setattr(guard, "git", Mock(return_value=names))
+    monkeypatch.setattr(Path, "exists", Mock(return_value=True))
+    assert guard.main([]) == 2

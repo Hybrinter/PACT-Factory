@@ -118,6 +118,8 @@ protected:
   - "**/.coveragerc.toml"
   - ".codespellrc"
   - "**/.codespellrc"
+  - ".pyrefly.toml"
+  - "**/.pyrefly.toml"
   - "uv.toml"
   - "**/uv.toml"
 forbid_added:

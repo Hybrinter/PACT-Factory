@@ -33,7 +33,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 **`guard`: only the owner changes the checks.** It compares a pull request with `main` and fails if anything that the checks consist of or depend on is different, also if it looks stricter. Until 2026-12-26 it let additions pass. That was wrong: a new file in `tools/codecheck/` could end every checker with a success code, and one line added to a test file could remove the tests above it (tested).
 
 - **What it reports:** any change in `tools/`, `.factory/`, `.github/`, `.githooks/`, `.claude/`, the instructions for agents, `units.py`, the vocabulary and the decisions; tool settings, tool versions and build steps in any `pyproject.toml` or `uv.lock`; a package that does not come from PyPI; and an approved test that was changed or removed.
-- **What the checks would not see:** Python outside `src/pact/`, `tests/` and `tools/`, compiled files, stubs, notebooks, links, files that ruff skips, and new exceptions such as `noqa`.
+- **What the checks would not see:** Python outside `src/pact/`, `tests/` and `tools/`, compiled files, stubs, notebooks, links, files that ruff skips, names that only Windows reads as a tool's settings, code to ship in a directory named `tests`, and new exceptions such as `noqa`.
 - **What passes:** code, tests, documents, libraries from PyPI, and new files in `tests/acceptance/`. A finished feature brings those, and the owner approved them with its brief.
 - **A check cannot be half added.** Tests require each checker to be in `tools/check.py`, the contract and `ci.yml`, to have tests of its own, and every CI job to count. The label does not switch these off.
 - **To accept a change,** the owner adds the label `weaker-checks-approved`, waits for `guard` to pass, and only then approves. The label accepts everything in the pull request, so a change to the checks belongs in one of its own. It counts for one commit: after a push it has to be removed and added again. The factory tries to merge once per approval, so an approval given while `guard` is failing has to be given again.
@@ -129,7 +129,7 @@ What it showed (tested):
 Mode changes, command limits, interlocks, and deletion of science data. The Kalman filter does not belong here; property tests suit it better. There is no special folder: the code stays where the design puts it. A function is critical in either of two cases:
 
 - **An approved proof names it.** If the function is renamed or removed, the proof fails.
-- **It uses something on a short, protected list of powerful calls,** such as moving the gimbal, changing mode or deleting data. It must then have a proof (`POWER`), so an agent cannot leave critical code unproven by not mentioning it. The list is `powerful` in `pyproject.toml`. It is empty until the first such function exists, and `guard` lets it grow but not shrink.
+- **It uses something on a short, protected list of powerful calls,** such as moving the gimbal, changing mode or deleting data. It must then have a proof (`POWER`), so an agent cannot leave critical code unproven by not mentioning it. The list is `powerful` in `pyproject.toml`. It is empty until the first such function exists, and `guard` reports any change to it.
 
 A proof is a function named `prove_...` that takes the inputs as parameters and raises an error if a claim is broken. The start of `tools/codecheck/proof.py` has an example.
 

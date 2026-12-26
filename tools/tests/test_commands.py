@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import io
 import json
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[2]
 ELSEWHERE = {"guard"}  # runs in its own workflow, because only that one reads the version on `main`
+INCLUDED = {"acceptance": "tests"}  # CI runs the first as a part of the second
 LATER = {"tools/codecheck/deep.py"}  # runs on finished features and at night, not on each change
 
 
@@ -78,6 +80,12 @@ def test_the_factory_and_ci_run_every_check(name: str) -> None:
     assert program(name) in ci_commands()
 
 
+def test_each_check_has_a_command_of_its_own_to_look_for() -> None:
+    names = [name for name in check.CHECKS if name not in INCLUDED]
+    assert len({program(name) for name in names}) == len(names)
+    assert all(program(part) == program(whole) for part, whole in INCLUDED.items())
+
+
 def test_the_guard_runs_in_its_own_workflow() -> None:
     workflow = (ROOT / ".github/workflows/guard.yml").read_text(encoding="utf-8")
     assert {program(name) for name in ELSEWHERE} == {"tools/codecheck/guard.py"}
@@ -92,9 +100,13 @@ def test_ci_waits_for_every_job() -> None:
 def test_every_checker_is_run_or_used_by_one_that_is() -> None:
     found = scripts()
     run = {path for path, tree in found.items() if runnable(tree)}
-    used = {f"tools/codecheck/{name}.py" for tree in found.values() for name in imports(tree)}
+    reached, waiting = set(run), list(run)
+    while waiting:
+        names = {f"tools/codecheck/{name}.py" for name in imports(found[waiting.pop()])}
+        waiting += sorted((names & set(found)) - reached)
+        reached |= names
     assert run - LATER == {program(name) for name in check.CHECKS} & set(found)
-    assert set(found) - run - used == set()
+    assert set(found) - reached == set()
 
 
 def test_every_checker_has_its_own_tests() -> None:
@@ -125,6 +137,13 @@ def test_both_instruction_files_say_the_same() -> None:
 def test_builders_cannot_add_a_file_that_overrides_the_settings() -> None:
     protected = set(read(".factory/repo.yaml")["protected"])
     assert {f"**/{name}" for name in guard.OVERRIDES} - protected == set()
+
+
+def test_git_runs_the_hook() -> None:
+    listed = subprocess.check_output(
+        ["git", "ls-files", "--stage", ".githooks/pre-commit"], cwd=ROOT, text=True
+    )
+    assert listed.startswith("100755 ")
 
 
 def test_no_command_runs_hardware_tests_by_default() -> None:
