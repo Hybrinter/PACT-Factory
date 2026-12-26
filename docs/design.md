@@ -13,6 +13,7 @@ what they share.
 | `common` | `contracts` | Units, records, messages, configuration and device interfaces |
 | | `imaging` | Calibrating, aligning, checking and compressing images |
 | | `vision` | Running the model, and finding plumes in its output |
+| | `folder.py` | Named files in a folder, for the payload's drives and the ground |
 | `flight` | `tracking` | Following a plume and working out where to point |
 | | `observer` | The process that owns the cameras and the model, and obeys the mode |
 | | `motion` | The process that alone commands the gimbal, decides the mode and carries out a stow |
@@ -23,7 +24,8 @@ what they share.
 | `bench` | `world` | The simulated truth |
 | | | The runner for SIL, PIL and HIL tests |
 
-**To export a part,** take its package and `common`. `bench` also needs `flight`, because it runs it.
+**To export a part,** take its package and `common`. `bench` also needs `flight` and
+`ground`, because it runs both.
 For example, `uv build --package pact-flight` and `uv build --package pact-common` build everything
 of ours that flies.
 

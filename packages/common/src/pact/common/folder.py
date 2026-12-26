@@ -1,4 +1,4 @@
-"""Folders on the payload's two drives (HAR-002)."""
+"""Named files in an ordinary folder, on the payload's drives and on the ground alike."""
 
 from pathlib import Path
 from typing import override
