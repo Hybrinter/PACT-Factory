@@ -12,6 +12,7 @@ license-files = ["LICENSE"]
 dependencies = [
     "pact-common",
     "pact-flight",
+    "pact-ground",
     "numpy>=2.4",
     "pandas>=3.0",
     "pyarrow>=24.0",
@@ -33,6 +34,7 @@ known_first_party = ["pact"]
 DEP002 = [
     "pact-common",
     "pact-flight",
+    "pact-ground",
     "numpy",
     "pandas",
     "pyarrow",
