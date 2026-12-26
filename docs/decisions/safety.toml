@@ -1,0 +1,61 @@
+# Settled: only the owner changes it. Provisional: the best guess so far. Open: a question.
+# Never reuse a number. Delete a decision that no longer holds; git keeps it.
+
+[SAF-001]
+title = "After power returns, wait in safe mode"
+status = "settled"
+date = 2026-12-26
+decision = """
+After every start the payload neither moves nor takes images until the ground commands it."""
+why = """
+Power may have been cut for an EVA. The cost is that every outage needs the ground."""
+
+[SAF-002]
+title = "Stow after three weeks without contact"
+status = "settled"
+date = 2026-12-26
+decision = """
+If no valid ground message arrives for three weeks, stop imaging, stow and wait for a command.
+Any valid message resets the timer, including the weekly orbit upload. A restart does not."""
+why = """
+The payload must not keep moving when nobody can reach it. Two weeks would leave no slack after
+one missed weekly upload."""
+revisit = "Aegis requires a shorter limit."
+
+[SAF-003]
+title = "Stow is 90 degrees off nadir, facing ram"
+status = "settled"
+date = 2026-12-26
+decision = "Stow turns the cameras to 90 degrees off nadir, the direction of flight."
+why = """
+The lenses rest there in the launch lock. It is also the end of the allowed range, so the motion
+has to stop there without hitting the hard stop."""
+
+[SAF-004]
+title = "Every angle must be safe without power"
+status = "settled"
+date = 2026-12-26
+decision = """
+Nothing may rely on the gimbal moving after power is lost. The hardware has to be safe at
+whatever angle it stopped."""
+why = "Without power nothing can drive the motor, so losing power cannot stow the cameras."
+
+[SAF-005]
+title = "A hung model must not block a stow"
+status = "provisional"
+date = 2026-12-26
+decision = """
+A small process of its own is the only one that commands the gimbal. A stow from the ground goes
+straight to it and overrules tracking."""
+why = """
+Otherwise the process that runs the model would also have to carry out the stow, and a hung model
+would leave the cameras where they were."""
+revisit = "Tests on the Jetson show that a hung model can always be stopped in time."
+
+[SAF-006]
+title = "Does the motor hold its position without power?"
+status = "open"
+date = 2026-12-26
+question = """
+Ask Xeryon whether the unpowered stage holds its angle, and what its controller does when only
+the computer loses power, since the two have separate supplies."""

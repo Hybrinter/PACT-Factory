@@ -26,6 +26,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Code rules: no comments, `while` loops, recursion or copied functions | `uv run python -P tools/codecheck/rules.py` |
 | Docstrings are complete and numbers have a unit type | `uv run python -P tools/codecheck/specs.py` |
 | No check is weaker than on `main` | `uv run python -P tools/codecheck/guard.py` |
+| Decisions are short and complete | `uv run python -P tools/codecheck/decisions.py` |
 | Import rules | `uv run lint-imports` |
 | Declared dependencies | `uv run deptry packages/flight/src --config packages/flight/pyproject.toml` |
 | Spelling | `uv run codespell` |
@@ -73,6 +74,24 @@ To add one:
 3. Run `uv sync`, then add code and tests.
 
 `guard` reports the changed layers, so the pull request needs the label `weaker-checks-approved`.
+
+## Decisions
+
+[docs/decisions/](docs/decisions) says what was decided and why, in one file for each area. A decision
+is `settled`, `provisional` or `open`. It belongs there if it is costly or unsafe to reverse, or if
+the code cannot show the reason for it. Tuning values and file layout do not.
+
+Each text has a limit, so that a decision takes a few seconds to read:
+
+| Field | Characters | Holds |
+| --- | --- | --- |
+| `title` | 72 | The decision in one line |
+| `decision` | 320 | What holds from now on |
+| `question` | 240 | What has to be found out, if the status is `open` |
+| `why` | 240 | The reason that mattered most |
+| `revisit` | 140 | What would change it |
+
+`code` and `tests` list what carries the decision out. The check fails if one of them is gone.
 
 ## License
 

@@ -21,6 +21,7 @@ CHECKS: dict[str, list[list[str]]] = {
     "rules": [[sys.executable, "-P", "tools/codecheck/rules.py"]],
     "specs": [[sys.executable, "-P", "tools/codecheck/specs.py"]],
     "guard": [[sys.executable, "-P", "tools/codecheck/guard.py"]],
+    "decisions": [[sys.executable, "-P", "tools/codecheck/decisions.py"]],
     "imports": [["lint-imports"]],
     "dependencies": [
         ["deptry", f"{package}/src", "--config", f"{package}/pyproject.toml"]

@@ -1,0 +1,22 @@
+# Settled: only the owner changes it. Provisional: the best guess so far. Open: a question.
+# Never reuse a number. Delete a decision that no longer holds; git keeps it.
+
+[SIM-001]
+title = "The simulator is checked against sources of its own"
+status = "provisional"
+date = 2026-12-26
+decision = """
+Orbits are compared with published data, geometry with calculations by hand, and devices with
+measurements of the real ones. Each hardware test is predicted before it is run."""
+why = "If flight code and simulator share a mistake, every simulated test passes."
+revisit = "The first hardware measurements arrive."
+
+[SIM-002]
+title = "The first simulated mission passes, stops and restarts"
+status = "provisional"
+date = 2026-12-26
+decision = """
+It tracks one plume and decodes its images on the ground; it stows while the observer is frozen;
+and after a power cut nothing moves until the ground allows it."""
+why = "One small mission shows whether the parts fit before many of them are built."
+revisit = "The first mission has run."
