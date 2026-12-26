@@ -10,6 +10,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `specs` | Docstrings state inputs, outputs and errors; numbers have a unit type |
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
 | `guard` | The checks are the same as on `main` |
+| `cui` | No controlled document, and no file that cannot be checked for markings |
 | `acceptance` | Tests that the owner approved, which nobody may change afterwards |
 | `proof` | Critical functions meet their approved proofs for every input |
 | `tests` | Behavior, with at least 90% of branches covered |
@@ -23,3 +24,5 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 - Unless the factory runs you, submit a change by pushing a branch, opening a pull request and
   running `gh pr merge --auto --merge`. The owner approves it. You cannot push changes to
   `.github/workflows/`: give the owner the exact edit.
+- This repository is public. Never put controlled information (CUI) in it, its issues or its pull
+  requests: neither a document, nor details taken from one. If you are not sure, ask.

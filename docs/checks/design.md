@@ -21,6 +21,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
 | `proof` | Every component | Critical logic meets approved proofs, and code that uses a powerful call has one (section 5) |
 | `guard` | Every pull request, in CI | The checks did not change, unless the owner accepts it (below) |
+| `cui` | Every component, and every commit | No file carries a marking for controlled information (CUI), and every file is plain text, so that this can be checked. It cannot recognize unmarked information |
 
 **A finished feature,** before it is offered for `main`, runs every required check above on everything it changed, and `tests-all`: every test in the repository, with 1,000 random inputs for each property test instead of 100.
 

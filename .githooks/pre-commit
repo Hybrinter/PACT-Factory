@@ -1,2 +1,3 @@
 #!/bin/sh
+uv run --frozen python -P tools/codecheck/cui.py || exit 1
 exec uv run --frozen tools/fix.py --commit

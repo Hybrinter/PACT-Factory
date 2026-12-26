@@ -31,6 +31,7 @@ CHECKS: dict[str, list[list[str]]] = {
         )
     ],
     "spelling": [["codespell"]],
+    "cui": [[sys.executable, "-P", "tools/codecheck/cui.py"]],
     "acceptance": [["pytest", "-q", "tests/acceptance"]],
     "proof": [[sys.executable, "-P", "tools/codecheck/proof.py", "--jobs", "4"]],
     "tests": [["pytest", "-q", "--cov", "-n", "auto"]],
