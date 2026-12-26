@@ -15,6 +15,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | Check | Runs | What it requires |
 | --- | --- | --- |
 | Ruff, pyrefly, import, dependency and spelling checks | Every component | Style, types, layering, and that every `match` handles every case |
+| `vocabulary` | Every component | No file uses a name that `docs/vocabulary.toml` retired. It cannot see that two new names stand for one idea |
 | `rules`, `specs` | Every component | The static rules in section 3: `specs` has `SPEC` and `UNIT`, `rules` has the others |
 | `tests` | Every component | Tests pass and cover 90% of branches. The tests of the checkers run only in `tests-all` and CI. Once the repository is large: only tests of changed modules and of the modules that import them directly |
 | `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
