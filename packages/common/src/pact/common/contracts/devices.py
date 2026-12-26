@@ -91,10 +91,11 @@ class Gimbal(Protocol):
         """Start turning until the encoder passes its reference mark, without waiting for it.
 
         This moves the cameras. Once the mark has passed, `angle` gives a value and the gimbal
-        stops. Until then nothing knows where the range ends, so the caller must limit the time.
+        stops. Until then nothing knows where the range ends: the gimbal may push against a hard
+        stop, and then turns the other way. The caller must limit the time.
 
         Args:
-            rate: How fast to turn, and which way; positive turns towards ram.
+            rate: How fast to turn, and which way first; positive turns towards ram.
 
         Raises:
             DeviceError: If the controller does not answer.

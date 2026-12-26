@@ -6,8 +6,9 @@ title = "The hardware is that of the design review"
 status = "settled"
 date = 2026-12-26
 decision = """
-JAI GOX-8901C-USB visible and Attollo Phoenix HD5 SWIR cameras, Xeryon XRT-U-60-109-HV stage with
-XD-C controller, and Jetson Orin Nano 8 GB, as in the critical design review of 2026-12-02."""
+JAI GOX-8901C-USB visible and Attollo Phoenix HD5 SWIR cameras, Xeryon XRT-U-60-49-HV stage with
+XD-C controller, and Jetson Orin Nano 8 GB, as in the critical design review of 2026-12-02. The
+stage and its controller have been delivered."""
 why = "Only minor changes are still expected, so interfaces can be built for these devices."
 
 [HAR-002]
@@ -24,3 +25,33 @@ date = 2026-12-26
 question = """
 The design review allows imaging 40% of the time for heat but plans storage for 50%. Measure it,
 and decide what the software reads and does when a camera gets hot."""
+
+[HAR-004]
+title = "We write our own driver for the gimbal's controller"
+status = "provisional"
+date = 2026-12-26
+decision = """
+A small module written from the published manual talks to the XD-C. Xeryon's Python library is used
+only on the bench, outside this repository."""
+why = """
+Their library has no license, so it may not be published here. It also resets the controller at
+every start, can lose a stop command, and cuts speeds to whole degrees per second."""
+revisit = "Xeryon grants a license and fixes these faults."
+code = ["pact.flight.drivers.xdc"]
+
+[HAR-005]
+title = "Can the gimbal reach its reference mark between the two hard stops?"
+status = "open"
+date = 2026-12-26
+question = """
+The stage has one mark per turn, but our stops allow only a quarter turn. Measure where it is before
+the payload is mounted. Best is a few degrees short of the stop at ram; out of reach, it is never
+found."""
+
+[HAR-006]
+title = "May the motor run for a whole encounter?"
+status = "open"
+date = 2026-12-26
+question = """
+The vacuum version allows 120 s at once and half of the time overall. Does slow tracking count in
+full? If so, what limits an encounter, and how long does the motor rest after it?"""

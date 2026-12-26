@@ -1,9 +1,8 @@
-"""The Xeryon stage and its controller (HAR-001).
+"""The Xeryon stage (HAR-001), through its controller in `drivers.xdc` (HAR-004).
 
-According to Xeryon's manual (XD-C, version 3.1), after power returns the encoder only counts from
-where it is, until it passes the one mark on each turn. The controller's own index search turns
-around by running into something, so it is not used here. No timeout for a silent computer is
-documented, only `TOU2`, which limits how long the motor may stay on.
+The encoder has one mark on each turn, fixed in the hardware. After the controller gets power, it
+only counts from where it is until that mark passes. The controller's own search is used to find
+it: that one turns around at a hard stop, and ends by itself if this computer fails (SAF-009).
 """
 
 from typing import override
@@ -18,7 +17,7 @@ class XeryonGimbal(Gimbal):
     def __init__(self, port: str, nadir_offset: Radians) -> None:
         """Open the connection without causing any movement, and set the motor's time limit.
 
-        Never reset the controller here, as Xeryon's own library does: that may lose the reference,
+        Never reset the controller here, as Xeryon's own library does: that loses the reference,
         which could otherwise outlast a restart of this process.
 
         Args:

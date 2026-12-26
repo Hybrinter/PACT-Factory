@@ -71,3 +71,24 @@ leads either to observing or straight to a stow."""
 why = """
 After a power cut the cameras may have to be stowed, for example for an EVA. Observing first
 would allow motion and imaging that nobody wants then."""
+
+[SAF-009]
+title = "The search for the reference mark may touch a hard stop"
+status = "provisional"
+date = 2026-12-26
+decision = """
+The controller's own search finds the mark. It turns slowly towards ram first. If it reaches a hard
+stop, it pushes briefly and turns back. It ends at the mark, or when the motor's time limit runs
+out."""
+why = """
+After a power cut nobody knows the angle, so with a stop at both ends no fixed direction is always
+right. This search needs no help if the computer fails halfway."""
+revisit = "A bench test shows how hard it pushes, or no contact at all is allowed."
+
+[SAF-010]
+title = "Who switches the motor on again after a fault?"
+status = "open"
+date = 2026-12-26
+question = """
+The controller switches its motor off after an overload, a blocked movement or its time limit. May
+the payload switch it on again by itself, or only the ground?"""
