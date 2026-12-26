@@ -1,22 +1,25 @@
 name: Guard
 
-# Fails when a pull request makes a check weaker. See tools/codecheck/guard.py.
+# Asks the owner to accept each kind of protected change by its own label. See
+# tools/codecheck/guard.py for what is protected, and accept.py for how a label counts.
 #
-# `pull_request_target` runs this file and the guard as they are on `main`, so a pull request
+# `pull_request_target` runs this file and the guards as they are on `main`, so a pull request
 # cannot change what judges it. The pull request is only read, never run: do not add a step that
 # installs or runs anything from it.
 on:
   pull_request_target:
     branches: [main]
-    # Each run answers for one commit. A push needs the label again, because its run has none.
-    types: [opened, reopened, synchronize, labeled]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
 
 permissions:
   contents: read
   statuses: write
+  issues: write # takes a label off when the changes that it accepted are no longer the same
 
+# Every event counts, so none may push another out of the queue.
 concurrency:
   group: guard-${{ github.event.pull_request.number }}
+  queue: max
 
 defaults:
   run:
@@ -24,15 +27,19 @@ defaults:
 
 jobs:
   guard:
-    name: Compare the checks with main
+    name: Compare protected files with main
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       HEAD: ${{ github.event.pull_request.head.sha }}
-      NUMBER: ${{ github.event.pull_request.number }}
-      LABELED_BY: ${{ github.event.action == 'labeled' && github.event.label.name == 'weaker-checks-approved' && github.event.sender.login || '' }}
     steps:
+      # The status `guard`, not this job, is what `main` requires. Without a success nothing can
+      # merge, so an earlier success must not stay while this runs, or if it breaks.
+      - name: Block until compared
+        run: |
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f context=guard \
+            -f state=pending -f description="Comparing protected files with main"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
@@ -44,20 +51,7 @@ jobs:
           enable-cache: false
       - name: Install
         run: uv sync --locked --only-group lint
-      # The status, not this job, is what branch protection requires: the newest one counts, so
-      # the owner's label replaces an earlier failure. Without a status nothing can merge.
       - name: Compare
         run: |
-          git fetch --quiet origin "refs/pull/$NUMBER/head"
-          code=0
-          uv run --no-sync python -P tools/codecheck/guard.py origin/main "$HEAD" \
-            --labeled-by "$LABELED_BY" | tee "$GITHUB_STEP_SUMMARY" || code=$?
-          case "$code" in
-            0) state=success; text="No check is weaker, or the owner accepted it" ;;
-            1) state=failure; text="A check is weaker. Undo it, or the owner adds the label" ;;
-            *) state=error; text="The checks could not be compared" ;;
-          esac
-          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f context=guard \
-            -f state="$state" -f description="$text" \
-            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          exit "$code"
+          git fetch --quiet origin "$HEAD"
+          uv run --no-sync python -P tools/codecheck/accept.py | tee "$GITHUB_STEP_SUMMARY"

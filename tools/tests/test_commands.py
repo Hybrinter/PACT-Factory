@@ -24,10 +24,13 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parents[2]
 ELSEWHERE = {"guard"}  # runs in its own workflow, because only that one reads the version on `main`
 INCLUDED = {"acceptance": "tests"}  # CI runs the first as a part of the second
-LATER = {"tools/codecheck/deep.py"}  # runs on finished features and at night, not on each change
+LATER = {
+    "tools/codecheck/accept.py",  # runs `guard` in CI, where the labels are
+    "tools/codecheck/deep.py",  # runs on finished features and at night, not on each change
+}
 
 
-def read(path: str) -> dict[str, Any]:
+def read(path: str) -> dict[Any, Any]:
     return yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
 
 
@@ -119,9 +122,21 @@ def test_each_check_has_a_command_of_its_own_to_look_for() -> None:
 
 
 def test_the_guard_runs_in_its_own_workflow() -> None:
-    workflow = (ROOT / ".github/workflows/guard.yml").read_text(encoding="utf-8")
     assert {program(name) for name in ELSEWHERE} == {"tools/codecheck/guard.py"}
-    assert "tools/codecheck/guard.py" in workflow
+    assert "guard" in imports(scripts()["tools/codecheck/accept.py"])
+    workflow = read(".github/workflows/guard.yml")
+    events = workflow[True]["pull_request_target"]["types"]  # YAML takes the key `on` for true
+    assert set(events) == {"opened", "reopened", "synchronize", "labeled", "unlabeled"}
+    assert workflow["concurrency"]["queue"] == "max"
+    commands = [step.get("run", "") for step in workflow["jobs"]["guard"]["steps"]]
+    assert "-f context=guard" in commands[0]
+    assert "-f state=pending" in commands[0]
+    assert "python -P tools/codecheck/accept.py" in commands[-1]
+
+
+def test_the_documents_name_every_guard_and_its_label() -> None:
+    told = (ROOT / "docs/checks/design.md").read_text(encoding="utf-8")
+    assert [g.name for g in guard.GUARDS if f"| `{g.name}` | `{g.label}` |" not in told] == []
 
 
 def test_ci_waits_for_every_job() -> None:

@@ -26,7 +26,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | No retired names | `uv run python -P tools/codecheck/vocabulary.py` |
 | Code rules: no comments, `while` loops, recursion or copied functions | `uv run python -P tools/codecheck/rules.py` |
 | Docstrings are complete and numbers have a unit type | `uv run python -P tools/codecheck/specs.py` |
-| The checks are the same as on `main` | `uv run python -P tools/codecheck/guard.py` |
+| Nothing protected changed since `main` | `uv run python -P tools/codecheck/guard.py` |
 | Decisions are short and complete | `uv run python -P tools/codecheck/decisions.py` |
 | Import rules | `uv run lint-imports` |
 | Declared dependencies | `uv run deptry packages/flight/src --config packages/flight/pyproject.toml` |
@@ -40,9 +40,10 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 
 [CI](.github/workflows/ci.yml) runs all of these on every pull request and daily, with the tests on
 Linux x86, Linux ARM and Windows. It also installs each built package by itself. The comparison with
-`main` has [its own workflow](.github/workflows/guard.yml). It fails on every change to the checks,
-also one that makes them stricter. If you want the change, add the label `weaker-checks-approved`
-as well as approving the pull request.
+`main` has [its own workflow](.github/workflows/guard.yml). It fails if a pull request changes
+something protected, until you add the label for it: `checker-change`, `decision-change`,
+`vocabulary-change`, `unit-change` or `acceptance-change`. The status `guard` says which ones are
+missing. A label holds until that part changes again. You still have to approve the pull request.
 
 To submit a change, push a branch, open a pull request and run `gh pr merge --auto --merge`. It merges
 once Hybrinter has approved it and the checks pass. Agents do this as `Quoraxial`, which cannot
@@ -87,7 +88,7 @@ To add one:
    starts at the top: it may import every other package, and none may import it.
 3. Run `uv sync`, then add code and tests.
 
-`guard` reports the new settings, so the pull request needs the label `weaker-checks-approved`.
+`guard` reports the new settings, so the pull request needs the label `checker-change`.
 
 ## Decisions
 

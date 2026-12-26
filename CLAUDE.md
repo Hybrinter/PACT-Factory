@@ -11,7 +11,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `specs` | Docstrings state inputs, outputs and errors; numbers have a unit type |
 | `decisions` | Decisions are short, complete and name code that exists |
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
-| `guard` | The checks are the same as on `main` |
+| `guard` | Nothing protected changed since `main`, such as the checks or the decisions |
 | `cui` | No controlled document, and no file that cannot be checked for markings |
 | `acceptance` | Tests that the owner approved, which nobody may change afterwards |
 | `proof` | Critical functions meet their approved proofs for every input |
@@ -22,9 +22,11 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 - Use the names in `docs/vocabulary.toml`. Rename only with `uv run tools/rename.py OLD NEW`.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
 - Read the decisions for your area in `docs/decisions/` first. Only the owner changes a settled one.
-- Do not change `tools/`, `.factory/` or any tool's settings unless the task is about them. Then
-  `guard` fails, even if a check becomes stricter, until the owner accepts the change. Keep it in a
-  pull request of its own.
+- Do not change `tools/`, `.factory/`, any tool's settings, a decision, the vocabulary, a unit or an
+  approved test unless the task is about it. Then `guard` fails, even if a check becomes stricter,
+  until the owner accepts the change. Keep a change to the checks in a pull request of its own.
+- Each kind of protected change has a guard and a label of its own. If the owner accepts one and not
+  another, undo only what the failing guard lists. Never add or remove these labels yourself.
 - Unless the factory runs you, submit a change by pushing a branch, opening a pull request and
   running `gh pr merge --auto --merge`. The owner approves it. You cannot push changes to
   `.github/workflows/`: give the owner the exact edit.
