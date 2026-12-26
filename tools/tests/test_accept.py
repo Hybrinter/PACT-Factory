@@ -188,14 +188,16 @@ def test_removing_the_label_withdraws_the_acceptance(accepted: PullRequest) -> N
     assert accepted.labels == set()
 
 
-def test_a_label_that_an_agent_puts_back_at_once_does_not_undo_the_removal(
-    accepted: PullRequest,
+@pytest.mark.parametrize(("sender", "state"), [(OWNER, "success"), (AGENT, "failure")])
+def test_a_label_that_is_put_back_at_once_is_judged_by_who_did_it(
+    accepted: PullRequest, sender: str, state: str
 ) -> None:
     accepted.happen("unlabeled", OWNER, label={"name": DECISION.label})
-    assert accepted.labels == set()
     assert accepted.says()["decision-guard"].startswith("failure")
-    accepted.label(DECISION.label, AGENT)
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.labels == {DECISION.label}
+    accepted.label(DECISION.label, sender)
+    assert accepted.says()["decision-guard"].startswith(state)
+    assert accepted.labels == ({DECISION.label} if sender == OWNER else set())
 
 
 def test_a_removal_whose_run_was_lost_counts_at_the_next_push(accepted: PullRequest) -> None:
