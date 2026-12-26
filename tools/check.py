@@ -1,4 +1,4 @@
-"""Run the checks that every change must pass, side by side, and show what failed (trial).
+"""Run the checks that every change must pass, side by side, and show what failed.
 
     uv run tools/check.py            Run all of them.
     uv run tools/check.py rules      Run only the ones named.
