@@ -23,6 +23,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Lint | `uv run ruff check` |
 | Format | `uv run ruff format --check` |
 | Types | `uv run pyrefly check` |
+| No retired names | `uv run python -P tools/codecheck/vocabulary.py` |
 | Code rules: no comments, `while` loops, recursion or copied functions | `uv run python -P tools/codecheck/rules.py` |
 | Docstrings are complete and numbers have a unit type | `uv run python -P tools/codecheck/specs.py` |
 | The checks are the same as on `main` | `uv run python -P tools/codecheck/guard.py` |
@@ -55,6 +56,13 @@ To repeat such a run, use the options it prints last:
 
 Build a package with `uv build --package pact-flight`. Write its software bill of materials with
 `uv export --package pact-flight --no-dev --format cyclonedx1.5`.
+
+## Names
+
+[docs/vocabulary.toml](docs/vocabulary.toml) gives each idea one name and lists the names it must no
+longer be called. `uv run tools/rename.py OLD NEW` renames an idea in every file at once and retires
+the old name. Do it while the factory is building nothing, because its approved tests still use the
+old name.
 
 ## Layout
 

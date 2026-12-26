@@ -1,0 +1,56 @@
+# One name for each idea, in alphabetical order. Code, tests, documents and decisions use these
+# names. The check `vocabulary` refuses a retired name everywhere, except in specs/, which holds
+# old briefs. Rename with `uv run tools/rename.py OLD NEW`, never by hand.
+#
+# means    what it is, in one or two sentences
+# not      what it is easily confused with (optional)
+# unit     the type of its value, from units.py (optional)
+# retired  names it must no longer be called
+
+[courier]
+means = "The flight process that owns the link to the ground: commands, uploads and downlink."
+
+[deadman_timer]
+means = "Stows the payload when no valid ground message has arrived for a set time."
+not = "The watchdog, which restarts a process that hangs."
+retired = ["contact_timer", "dead_man_switch"]
+
+[encounter]
+means = "One continuous attempt to follow one plume, from its first detection to the rewind."
+not = "A station pass, which happens with or without a plume."
+retired = ["plume_visit", "tracking_session"]
+
+[observer]
+means = "The flight process that takes images, runs the model and decides where to look."
+
+[off_nadir_angle]
+means = "The angle from straight down (0) towards the direction of flight (90 degrees)."
+unit = "Radians"
+retired = ["gimbal_elevation", "gimbal_pitch", "look_angle"]
+
+[plume_mask]
+means = "Which pixels of an image the model believes show a plume."
+retired = ["plume_segmentation", "segmentation_mask"]
+
+[ram]
+means = "The direction in which the station flies: 90 degrees off nadir."
+retired = ["velocity_direction"]
+
+[rewind]
+means = "Moving the gimbal from the end of an encounter back to where it looks for plumes."
+retired = ["slew_back"]
+
+[safe_mode]
+means = "The mode after every start: no motion and no imaging until the ground commands it."
+retired = ["safe_state", "safing_mode"]
+
+[station_pass]
+means = "The station crossing one region of the ground, with or without a plume in view."
+retired = ["flyover", "overflight"]
+
+[stow]
+means = "Turning the cameras to face ram and keeping them there."
+not = "Safe mode, which does not move anything."
+
+[tile]
+means = "A square part of an image, which the model judges by itself."
