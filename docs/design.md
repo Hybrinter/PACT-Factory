@@ -54,6 +54,11 @@ orbit.
 
 ## Where things go
 
+- **Each flight process** is a class with a method `step`, in its `loop.py`. It gets its devices and
+  messages from outside, so the bench runs the same class as the payload. `flight.drivers.program`
+  repeats the step.
+- **Decisions** are functions without devices or memory, such as `motion.loop.decide`, so that they
+  can be proven for every input.
 - **Device interfaces** go in `common.contracts`, real devices in `flight.drivers`, and simulated ones
   in `bench`.
 - **The link to the carrier** is confidential and has its own private repository. Only an invented

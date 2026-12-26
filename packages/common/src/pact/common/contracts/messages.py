@@ -2,6 +2,12 @@
 
 from dataclasses import dataclass
 
+from pact.common.contracts.commands import (
+    UseCalibration,
+    UseConfiguration,
+    UseModel,
+    UseOrbitData,
+)
 from pact.common.contracts.health import Mode, Problem
 from pact.common.contracts.images import ImageRecord
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
@@ -36,6 +42,21 @@ class ModeRequest:
 
     mode: Mode
     number: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ObserverCommand:
+    """The courier passes on a ground command that concerns the observer.
+
+    The observer answers with a `CommandReply` once the change is made or has failed.
+
+    Attributes:
+        number: That of the ground message, for the reply.
+        command: What to use from now on.
+    """
+
+    number: int
+    command: UseOrbitData | UseConfiguration | UseModel | UseCalibration
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

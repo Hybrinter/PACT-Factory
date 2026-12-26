@@ -87,10 +87,14 @@ class Gimbal(Protocol):
             DeviceError: If the controller does not answer.
         """
 
-    def find_reference(self) -> None:
-        """Start turning slowly towards the encoder's reference mark, without waiting for it.
+    def find_reference(self, rate: RadiansPerSecond) -> None:
+        """Start turning until the encoder passes its reference mark, without waiting for it.
 
-        This moves the cameras. Once the mark has passed, `angle` gives a value.
+        This moves the cameras. Once the mark has passed, `angle` gives a value and the gimbal
+        stops. Until then nothing knows where the range ends, so the caller must limit the time.
+
+        Args:
+            rate: How fast to turn, and which way; positive turns towards ram.
 
         Raises:
             DeviceError: If the controller does not answer.
