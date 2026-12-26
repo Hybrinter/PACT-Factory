@@ -63,4 +63,4 @@ date = 2026-12-26
 question = """
 Find the mix, of quality and of images without plumes, with which a retrained model generalizes
 best to scenes it has not seen. Half without plumes may be too many."""
-why = "During the mission, only downlinked images can improve the model. (Changed after acceptance.)"
+why = "During the mission, only downlinked images can improve the model. (Changed once more.)"
