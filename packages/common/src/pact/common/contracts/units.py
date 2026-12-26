@@ -94,6 +94,9 @@ if TYPE_CHECKING:
         @overload
         def __rmul__(self, other: Seconds, /) -> Meters: ...
 
+    class Celsius(_Quantity):
+        """How warm something is, or the difference between two temperatures."""
+
 else:
     Seconds = NewType("Seconds", float)
     Pixels = NewType("Pixels", float)
@@ -102,3 +105,4 @@ else:
     RadiansPerSecond = NewType("RadiansPerSecond", float)
     Meters = NewType("Meters", float)
     MetersPerSecond = NewType("MetersPerSecond", float)
+    Celsius = NewType("Celsius", float)

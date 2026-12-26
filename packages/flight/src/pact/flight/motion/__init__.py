@@ -1,1 +1,1 @@
-"""The process that alone commands the gimbal, within its limits. It never runs the model."""
+"""The process that alone commands the gimbal, and decides the mode. It never runs the model."""

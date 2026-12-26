@@ -20,6 +20,13 @@ means = "One continuous attempt to follow one plume, from its first detection to
 not = "A station pass, which happens with or without a plume."
 retired = ["plume_visit", "tracking_session"]
 
+[matched_pair]
+means = "One visible and one SWIR frame of the same scene, exposed at the same moment."
+
+[motion]
+means = "The flight process that alone commands the gimbal, decides the mode and carries out a stow."
+not = "Movement in general, as in the entry for safe mode."
+
 [observer]
 means = "The flight process that takes images, runs the model and decides where to look."
 

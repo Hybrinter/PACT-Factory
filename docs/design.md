@@ -14,8 +14,8 @@ what they share.
 | | `imaging` | Calibrating, aligning, checking and compressing images |
 | | `vision` | Running the model, and finding plumes in its output |
 | `flight` | `tracking` | Following a plume and working out where to point |
-| | `observer` | The process that owns the cameras, the model and the modes |
-| | `motion` | The process that alone commands the gimbal, and carries out a stow |
+| | `observer` | The process that owns the cameras and the model, and obeys the mode |
+| | `motion` | The process that alone commands the gimbal, decides the mode and carries out a stow |
 | | `courier` | The process that owns the link, commands and transfers |
 | | `drivers` | Real cameras, gimbal and Jetson services, and the program that flies |
 | `ground` | | Commands, and the data that comes down |
@@ -44,6 +44,9 @@ orbit.
   the others alone.
 - `flight.courier` and `flight.motion` do not import `common.vision`, so that a crash in the GPU
   library can neither cut off the ground nor block a stow (SAF-005).
+- Only `flight.motion` changes the mode. It holds the deadman timer and refuses movement in safe
+  mode, so it must know the mode even while the model hangs. The others follow its reports, and
+  the observer stops imaging when these stop. No tool enforces this rule yet.
 - `common`, `bench.world` and `flight`, except `flight.drivers`, do not read clocks or draw random
   numbers. Both are passed in, so that a simulated run can be repeated exactly. This also rules out
   `datetime`, so times are plain numbers there.

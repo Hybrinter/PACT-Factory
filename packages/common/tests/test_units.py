@@ -21,6 +21,7 @@ def test_a_unit_is_a_plain_float_when_run(number: float) -> None:
         units.RadiansPerSecond(number),
         units.Meters(number),
         units.MetersPerSecond(number),
+        units.Celsius(number),
     ]
     assert json.dumps(quantities) == json.dumps([number] * len(quantities))
 
