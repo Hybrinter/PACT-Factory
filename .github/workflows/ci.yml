@@ -36,43 +36,14 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
       - name: Install
-        id: install
         run: uv sync
-      # Each check runs even if an earlier one failed, so one run reports every problem.
-      - name: Lint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run ruff check --output-format github
-      - name: Format
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run ruff format --check
-      - name: Types
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run pyrefly check
-      - name: Code rules
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run python -P tools/codecheck/rules.py
-      - name: Docstrings and units
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run python -P tools/codecheck/specs.py
-      - name: Import rules
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run lint-imports
-      - name: Declared dependencies
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          failed=0
-          for package in packages/*/; do
-            echo "== $package"
-            uv run deptry "${package}src" --config "${package}pyproject.toml" || failed=1
-          done
-          exit "$failed"
-      - name: Spelling
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run codespell
-      - name: Proofs
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv run python -P tools/codecheck/proof.py --jobs 4
-
+      # Every check in tools/check.py that has no job of its own, so a new one needs no edit here.
+      # It runs all of them even if one fails, so one run reports every problem.
+      - name: Every static check
+        env:
+          RUFF_OUTPUT_FORMAT: github # shows problems next to the lines of the pull request
+        run: uv run python -P tools/check.py --static
+        
   test:
     name: Tests (${{ matrix.os }})
     strategy:

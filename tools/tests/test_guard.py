@@ -95,14 +95,19 @@ def edit(path: str, old: str, new: str) -> list[str]:
         (CONTRACT, "  - '#\\s*type:\\s*ignore'\n", "", "forbid_added` lost"),
         (CONTRACT, "approvers: [", "approvers: [someone, ", "`approvers` gained `someone`"),
         (CONTRACT, "# The factory runs", "# It runs", "repo.yaml: changed"),
-        (CI, "      - name: Types\n", "      - name: Typing\n", "Types` was removed"),
         (
             CI,
-            "      - name: Types\n",
-            "      - name: New\n        run: new\n      - name: Types\n",
+            "      - name: Every static check\n",
+            "      - name: Typing\n",
+            "Every static check` was removed",
+        ),
+        (
+            CI,
+            "      - name: Every static check\n",
+            "      - name: New\n        run: new\n      - name: Every static check\n",
             "New` was added",
         ),
-        (CI, "run: uv run codespell", "run: uv run codespell || true", "Spelling run` changed"),
+        (CI, "check.py --static", "check.py --static || true", "Every static check run` changed"),
         (CI, "package, audit, strength]", "package, strength]", "lost `audit`"),
         (
             CI,

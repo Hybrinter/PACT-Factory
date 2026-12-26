@@ -7,7 +7,8 @@ environment:
 # The factory runs this on what a builder wrote, just before it commits. It is not a check.
 format: "python tools/fix.py"
 # The same checks as .github/workflows/ci.yml, except those that need the network (package builds
-# and the vulnerability audit) or another machine (Windows and ARM). Keep the two in step.
+# and the vulnerability audit) or another machine (Windows and ARM). CI takes
+# most of them from tools/check.py. A test requires all of those here too, except `guard`.
 checks:
   - {id: lint, kind: static, run: "ruff check --no-cache .", timeout: 5m}
   - {id: format, kind: static, run: "ruff format --no-cache --check .", timeout: 5m}
