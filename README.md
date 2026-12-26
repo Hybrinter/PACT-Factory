@@ -74,7 +74,7 @@ so `packages/flight` is imported as `pact.flight`. [docs/design.md](docs/design.
 | Package | For | Contains |
 | --- | --- | --- |
 | `common` | What at least two of the others use | `contracts`, `imaging`, `vision` |
-| `flight` | The payload | `tracking`, `observer`, `courier`, `drivers` |
+| `flight` | The payload | `tracking`, `observer`, `motion`, `courier`, `drivers` |
 | `ground` | Commands, and the data that comes down | |
 | `training` | Datasets, training and export of models | |
 | `bench` | Simulated payload, and SIL, PIL and HIL tests | `world` |

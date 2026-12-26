@@ -137,6 +137,12 @@ def is_empty(function: Function) -> bool:
     )
 
 
+def is_unfinished(function: Function) -> bool:
+    """Tell whether a function has nothing but a docstring and `raise NotImplementedError`."""
+    body = function.body[1:] if ast.get_docstring(function) is not None else function.body
+    return [ast.unparse(statement) for statement in body] == ["raise NotImplementedError"]
+
+
 def functions(tree: ast.Module) -> Iterator[tuple[str, Function]]:
     """List every function and method of a module, but not functions inside functions."""
     pending: list[tuple[str, ast.AST]] = [("", tree)]

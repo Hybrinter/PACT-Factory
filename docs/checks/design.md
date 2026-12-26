@@ -16,7 +16,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | --- | --- | --- |
 | Ruff, pyrefly, import, dependency and spelling checks | Every component | Style, types, layering, and that every `match` handles every case |
 | `vocabulary` | Every component | No file uses a name that `docs/vocabulary.toml` retired. It cannot see that two new names stand for one idea |
-| `rules`, `specs` | Every component | The static rules in section 3: `specs` has `SPEC` and `UNIT`, `rules` has the others |
+| `rules`, `specs` | Every component | The static rules in section 3: `specs` has `SPEC`, `STUB` and `UNIT`, `rules` has the others |
 | `tests` | Every component | Tests pass and cover 90% of branches. The tests of the checkers run only in `tests-all` and CI. Once the repository is large: only tests of changed modules and of the modules that import them directly |
 | `decisions` | Every component | Every decision in `docs/decisions/` has the fields that its status needs, stays within the length limits and names code and tests that exist. It cannot tell whether the code follows it |
 | `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
@@ -83,6 +83,7 @@ Each message says how to fix the problem. The rules cover `packages/` and `tests
 | `LOOP` | No `while`, endless iterators or absurdly large literal bounds | A huge bound held in a variable |
 | `RECUR` | No direct or mutual recursion | Calls through a lookup table; `strength` catches these if a test triggers them |
 | `COPY` | No function that copies another with names changed | A small edit to the copy |
+| `STUB` | `raise NotImplementedError` is the whole body of a function that is not written yet, apart from its docstring. The coverage floor and `strength` leave such functions out, and nothing else may use this error | Leaving a function unfinished. List them with `git grep NotImplementedError packages` |
 | `UNIT` | No type mentions a bare `float`: not in inputs, outputs, fields or variables, of private functions too, nor behind a new name | Labelling a real unit `Unitless`, or counting it in whole numbers as an `int` |
 
 **Docstrings as specs.** Tests need none.

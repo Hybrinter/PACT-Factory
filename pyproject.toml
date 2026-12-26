@@ -201,12 +201,16 @@ name = "Image processing and the model share only contracts"
 type = "layers"
 layers = ["pact.common.imaging | pact.common.vision", "pact.common.contracts"]
 
-# The observer and the courier are separate processes. Neither may need real hardware.
+# The courier, `motion` and the observer are separate processes. None may need real hardware.
 [[tool.importlinter.contracts]]
 id = "flight-layers"
-name = "Flight logic imports neither the drivers nor the other process"
+name = "Flight logic imports neither the drivers nor another process"
 type = "layers"
-layers = ["pact.flight.drivers", "pact.flight.courier | pact.flight.observer", "pact.flight.tracking"]
+layers = [
+    "pact.flight.drivers",
+    "pact.flight.courier | pact.flight.motion | pact.flight.observer",
+    "pact.flight.tracking",
+]
 
 [[tool.importlinter.contracts]]
 id = "flight-without-ml-frameworks"
@@ -236,12 +240,12 @@ forbidden_modules = [
     "pact.training",
 ]
 
-# A crash in the GPU runtime must not take the link down.
+# A crash in the GPU runtime must not take the link down or keep the gimbal from a stow (SAF-005).
 [[tool.importlinter.contracts]]
 id = "link-without-model"
-name = "The link process does not load the model"
+name = "The processes for the link and the gimbal do not load the model"
 type = "forbidden"
-source_modules = ["pact.flight.courier"]
+source_modules = ["pact.flight.courier", "pact.flight.motion"]
 forbidden_modules = ["pact.common.vision"]
 
 # Importing any part of a package runs its `__init__.py` first.
@@ -254,6 +258,7 @@ forbidden_modules = [
     "pact.common.vision",
     "pact.flight.courier",
     "pact.flight.drivers",
+    "pact.flight.motion",
     "pact.flight.observer",
 ]
 as_packages = false
@@ -301,4 +306,5 @@ exclude_also = [
     "if TYPE_CHECKING:",
     "@(typing\\.)?overload",
     "assert_never\\(",
+    "^\\s*raise NotImplementedError$", # `specs` allows this only in functions not written yet
 ]

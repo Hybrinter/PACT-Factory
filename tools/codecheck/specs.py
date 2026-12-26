@@ -5,6 +5,8 @@
 SPEC  Docstrings are specifications. A public function describes every input, its result and
       every error it raises; a public dataclass describes every field. Any function that goes on
       with a stand-in, when something is missing or fails, says so under `Defaults:`.
+STUB  A function that is not written yet has nothing but its docstring and
+      `raise NotImplementedError`. The checks leave such functions out, so nothing else may use it.
 UNIT  Numbers carry their unit in their type, so a bare `float` is not allowed as a type.
 
 Each message says how to fix the problem. The exit code is 0 when nothing was found, 1 when
@@ -23,7 +25,7 @@ from typing import TYPE_CHECKING
 # `python -P` leaves out this file's own directory, so that nothing there can hide a library.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from codecheck.faults import FUNCTION, Function, last_name
+from codecheck.faults import FUNCTION, Function, is_unfinished, last_name
 from codecheck.rules import Finding, Module, load, own_nodes
 from codecheck.scope import SOURCES
 
@@ -242,6 +244,8 @@ def function_spec(item: Item, node: Function) -> Iterator[str]:
                 f"`{section}:` of `{item.name}` adds nothing to the name; "
                 "say what range, special case or guarantee to expect"
             )
+    if is_unfinished(node):
+        return
     documented = {name.rpartition(".")[2] for name in doc.entries("Raises")}
     for name in sorted(raised(node) - documented):
         yield f"`{item.name}` raises `{name}`; add `{name}: If ...` under `Raises:`"
@@ -280,6 +284,25 @@ def specs(module: Module) -> Iterator[Finding]:
                 "`Defaults:` to say what is used, when, and how a caller can tell"
             )
             yield Finding(module.path, found, "SPEC", message)
+
+
+# --- STUB -------------------------------------------------------------------------------------
+
+
+def unfinished(tree: ast.Module) -> list[Function]:
+    """List the functions that are not written yet."""
+    return [n for n in ast.walk(tree) if isinstance(n, FUNCTION) and is_unfinished(n)]
+
+
+def stubs(module: Module) -> Iterator[Finding]:
+    """Report `NotImplementedError` anywhere else than as the whole body of a function."""
+    allowed = {id(part) for node in unfinished(module.tree) for part in ast.walk(node.body[-1])}
+    for node in ast.walk(module.tree):
+        if not isinstance(node, ast.Name | ast.Attribute) or id(node) in allowed:
+            continue
+        if last_name(node) == "NotImplementedError":
+            message = "use `NotImplementedError` only as the whole body of an unfinished function"
+            yield Finding(module.path, getattr(node, "lineno", 1), "STUB", message)
 
 
 # --- UNIT -------------------------------------------------------------------------------------
@@ -340,7 +363,7 @@ def units(module: Module) -> Iterator[Finding]:
 def check(root: Path) -> tuple[list[Finding], int]:
     """Check every source file under a repository root; return the findings and file count."""
     modules = [load(root, path) for path in sorted(root.glob(SOURCES))]
-    found = [finding for module in modules for finding in (*specs(module), *units(module))]
+    found = [f for m in modules for f in (*specs(m), *stubs(m), *units(m))]
     return sorted(found), len(modules)
 
 
