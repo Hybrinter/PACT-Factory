@@ -44,7 +44,7 @@ LABEL = "weaker-checks-approved"
 ADVICE = f"""
 Undo these changes, unless the owner asked for them. In that case say so in the pull request, and
 keep them apart from other work: the label accepts everything in the pull request.
-The owner accepts them by adding the label `{LABEL}`, before approving."""
+The owner accepts them by adding the label `{LABEL}` and approving."""
 
 CONTRACT = ".factory/repo.yaml"
 LOCK = "uv.lock"
@@ -65,7 +65,7 @@ WATCHED = (  # any change is reported, new files included
     "docs/decisions/**",
 )
 # What is there must stay. New ones are fine: a finished feature brings the tests that the owner
-# approved with its brief, and lands without a second approval.
+# approved with its brief.
 APPROVED = ("tests/acceptance/**",)
 # The checks read Python here and nowhere else.
 CODE = ("packages/*/src/pact/**", "packages/*/tests/**", "tests/**", "tools/**")

@@ -39,7 +39,11 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 Linux x86, Linux ARM and Windows. It also installs each built package by itself. The comparison with
 `main` has [its own workflow](.github/workflows/guard.yml). It fails on every change to the checks,
 also one that makes them stricter. If you want the change, add the label `weaker-checks-approved`
-before you approve the pull request.
+as well as approving the pull request.
+
+To submit a change, push a branch, open a pull request and run `gh pr merge --auto --merge`. It merges
+once Hybrinter has approved it and the checks pass. Agents do this as `Quoraxial`, which cannot
+approve or change workflows. [More about the two accounts](docs/checks/design.md#2-the-checks).
 
 The factory also runs every test with many more random inputs: 1,000 for each property test before a
 finished feature is offered for `main`, and 10,000 every night. A nightly failure opens an issue.
