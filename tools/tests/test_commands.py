@@ -2,27 +2,115 @@
 
 from __future__ import annotations
 
+import ast
 import io
 import json
-import re
+import sys
 import tomllib
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+import pytest
+import yaml
 
 import check
 import fix
 from codecheck import guard
 
 if TYPE_CHECKING:
-    import pytest
+    from collections.abc import Iterator
 
 ROOT = Path(__file__).resolve().parents[2]
+ELSEWHERE = {"guard"}  # runs in its own workflow, because only that one reads the version on `main`
+LATER = {"tools/codecheck/deep.py"}  # runs on finished features and at night, not on each change
+
+
+def read(path: str) -> dict[str, Any]:
+    return yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
+
+
+def factory_checks() -> dict[str, str]:
+    """Find what the factory runs on every component."""
+    checks = read(".factory/repo.yaml")["checks"]
+    return {c["id"]: c["run"] for c in checks if c.get("stage", "component") == "component"}
+
+
+def ci_commands() -> str:
+    """Join every command that CI runs."""
+    jobs = read(".github/workflows/ci.yml")["jobs"].values()
+    return "\n".join(step.get("run", "") for job in jobs for step in job["steps"])
+
+
+def program(name: str) -> str:
+    """Find what tells the command of a check apart: its script, or the tool and subcommand."""
+    command = check.CHECKS[name][0]
+    if command[0] == sys.executable:
+        return command[2]
+    return " ".join(command[:2] if len(command) > 1 and command[1].isalpha() else command[:1])
+
+
+def scripts() -> dict[str, ast.Module]:
+    """Read every file of the checkers."""
+    paths = sorted((ROOT / "tools/codecheck").rglob("*.py"))
+    return {p.relative_to(ROOT).as_posix(): ast.parse(p.read_text(encoding="utf-8")) for p in paths}
+
+
+def imports(tree: ast.Module) -> Iterator[str]:
+    """List the checkers' own modules that a file imports."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "codecheck":
+            yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            yield node.module.removeprefix("codecheck.")
+
+
+def runnable(tree: ast.Module) -> bool:
+    return any(isinstance(node, ast.If) and "__main__" in ast.dump(node.test) for node in tree.body)
 
 
 def test_every_component_check_of_the_factory_is_run() -> None:
-    contract = (ROOT / ".factory/repo.yaml").read_text(encoding="utf-8")
-    section = contract.partition("\nchecks:")[2].partition("\nprotected:")[0]
-    assert set(re.findall(r"\bid: (\w+)", section)) == set(check.CHECKS) - {"guard"}
+    assert set(factory_checks()) == set(check.CHECKS) - ELSEWHERE
+
+
+@pytest.mark.parametrize("name", sorted(set(check.CHECKS) - ELSEWHERE))
+def test_the_factory_and_ci_run_every_check(name: str) -> None:
+    assert program(name) in factory_checks()[name]
+    assert program(name) in ci_commands()
+
+
+def test_the_guard_runs_in_its_own_workflow() -> None:
+    workflow = (ROOT / ".github/workflows/guard.yml").read_text(encoding="utf-8")
+    assert {program(name) for name in ELSEWHERE} == {"tools/codecheck/guard.py"}
+    assert "tools/codecheck/guard.py" in workflow
+
+
+def test_ci_waits_for_every_job() -> None:
+    jobs = read(".github/workflows/ci.yml")["jobs"]
+    assert set(jobs["ci"]["needs"]) == set(jobs) - {"ci"}
+
+
+def test_every_checker_is_run_or_used_by_one_that_is() -> None:
+    found = scripts()
+    run = {path for path, tree in found.items() if runnable(tree)}
+    used = {f"tools/codecheck/{name}.py" for tree in found.values() for name in imports(tree)}
+    assert run - LATER == {program(name) for name in check.CHECKS} & set(found)
+    assert set(found) - run - used == set()
+
+
+def test_every_checker_has_its_own_tests() -> None:
+    names = [Path(path).name for path, tree in scripts().items() if runnable(tree)]
+    without = [
+        name
+        for name in names
+        if not (ROOT / f"tools/tests/test_{name}").is_file()
+        or "def test_" not in (ROOT / f"tools/tests/test_{name}").read_text(encoding="utf-8")
+    ]
+    assert without == []
+
+
+def test_no_package_has_its_own_settings_for_a_check() -> None:
+    for path in sorted((ROOT / "packages").glob("*/pyproject.toml")):
+        assert set(tomllib.loads(path.read_text(encoding="utf-8"))["tool"]) <= {"uv", "deptry"}
 
 
 def test_agents_are_told_about_every_check() -> None:
@@ -35,9 +123,7 @@ def test_both_instruction_files_say_the_same() -> None:
 
 
 def test_builders_cannot_add_a_file_that_overrides_the_settings() -> None:
-    contract = (ROOT / ".factory/repo.yaml").read_text(encoding="utf-8")
-    section = contract.partition("\nprotected:")[2].partition("\nforbid_added:")[0]
-    protected = set(re.findall(r'^  - "([^"]+)"', section, re.MULTILINE))
+    protected = set(read(".factory/repo.yaml")["protected"])
     assert {f"**/{name}" for name in guard.OVERRIDES} - protected == set()
 
 

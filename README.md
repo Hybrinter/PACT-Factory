@@ -25,7 +25,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Types | `uv run pyrefly check` |
 | Code rules: no comments, `while` loops, recursion or copied functions | `uv run python -P tools/codecheck/rules.py` |
 | Docstrings are complete and numbers have a unit type | `uv run python -P tools/codecheck/specs.py` |
-| No check is weaker than on `main` | `uv run python -P tools/codecheck/guard.py` |
+| The checks are the same as on `main` | `uv run python -P tools/codecheck/guard.py` |
 | Import rules | `uv run lint-imports` |
 | Declared dependencies | `uv run deptry packages/flight/src --config packages/flight/pyproject.toml` |
 | Spelling | `uv run codespell` |
@@ -37,8 +37,9 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 
 [CI](.github/workflows/ci.yml) runs all of these on every pull request and daily, with the tests on
 Linux x86, Linux ARM and Windows. It also installs each built package by itself. The comparison with
-`main` has [its own workflow](.github/workflows/guard.yml). If it fails on a change you want, add the
-label `weaker-checks-approved` before you approve the pull request.
+`main` has [its own workflow](.github/workflows/guard.yml). It fails on every change to the checks,
+also one that makes them stricter. If you want the change, add the label `weaker-checks-approved`
+before you approve the pull request.
 
 The factory also runs every test with many more random inputs: 1,000 for each property test before a
 finished feature is offered for `main`, and 10,000 every night. A nightly failure opens an issue.
@@ -72,7 +73,7 @@ To add one:
    starts at the top: it may import every other package, and none may import it.
 3. Run `uv sync`, then add code and tests.
 
-`guard` reports the changed layers, so the pull request needs the label `weaker-checks-approved`.
+`guard` reports the new settings, so the pull request needs the label `weaker-checks-approved`.
 
 ## License
 

@@ -9,7 +9,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `rules` | No comments, `while` loops, recursion or copied functions |
 | `specs` | Docstrings state inputs, outputs and errors; numbers have a unit type |
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
-| `guard` | No check is weaker than on `main` |
+| `guard` | The checks are the same as on `main` |
 | `acceptance` | Tests that the owner approved, which nobody may change afterwards |
 | `proof` | Critical functions meet their approved proofs for every input |
 | `tests` | Behavior, with at least 90% of branches covered |
@@ -17,4 +17,6 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 
 - `fix` cannot shorten long strings or docstrings. Wrap those yourself.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
-- Do not change `tools/`, `.factory/` or any tool's settings unless the task is about them.
+- Do not change `tools/`, `.factory/` or any tool's settings unless the task is about them. Then
+  `guard` fails, even if a check becomes stricter, until the owner accepts the change. Keep it in a
+  pull request of its own.
