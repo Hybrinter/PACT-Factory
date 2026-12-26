@@ -130,8 +130,10 @@ def judge(found: Found, event: Event, past: Past, approvers: set[str]) -> Verdic
     added = about_this and event.action == "labeled"
     removed = about_this and event.action == "unlabeled"
     before = past.accepted.get(kind.name)
-    # A label without an earlier status may have an event of its own that still waits. Leave it.
-    stale = kind.label in past.labels and (added or before is not None)
+    # A label that is there after its removal, or without an earlier status, was added since. The
+    # run for that event still waits and decides about it.
+    waits = removed or before is None
+    stale = kind.label in past.labels and (added or not waits)
     if not mark:
         return Verdict(kind, passed=True, text=f"{kind.subject}: no change", drop_label=stale)
     fresh = added and event.first_run and event.sender in approvers
