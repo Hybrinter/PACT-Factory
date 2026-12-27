@@ -17,7 +17,7 @@ retired = ["contact_timer", "dead_man_switch"]
 
 [disturbance]
 means = "A failure that the payload gets over by itself, without leaving its mode. The ground hears of it."
-not = "A fault, which always leads to safe mode."
+not = "A fault, which ends observing."
 
 [encounter]
 means = "Following one plume from its first detection until the gimbal reaches the exit angle or the plume is lost."
@@ -36,7 +36,7 @@ unit = "Radians"
 retired = ["tracking_end"]
 
 [fault]
-means = "A failure after which the payload must not go on by itself. It always leads to safe mode."
+means = "A failure after which the payload must not go on by itself. It leads to safe mode, except that some let a stow go on."
 not = "A disturbance, which the payload handles alone."
 
 [matched_pair]

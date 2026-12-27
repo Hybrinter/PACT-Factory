@@ -88,14 +88,16 @@ second the impact is below a millionth of a joule, for a payload within the stag
 revisit = "A bench test shows that the motor pushes harder than the payload can take."
 
 [SAF-010]
-title = "Every fault leads to safe mode"
+title = "Every fault leads to safe mode, but some let a stow go on"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-27
 decision = """
 A fault is a failure after which the payload must not go on by itself, such as a motor that switched
-itself off. Whichever process notices one, the payload enters safe mode. Only a command from the
-ground clears the fault and ends safe mode."""
-why = "What does not need safe mode is not a fault but a disturbance (SAF-011)."
+itself off. Any fault ends observing and leads to safe mode. A stow ends only for a fault of the
+gimbal; one of the observer or the courier is just listed and reported (SAF-013)."""
+why = """
+A broken camera would otherwise block every stow. There is only one safe mode, because several with
+different limits could lock each other up."""
 
 [SAF-011]
 title = "The payload handles a disturbance by itself"
@@ -116,12 +118,26 @@ Its controller has a power supply of its own, and its manual names no reaction t
 Ask Xeryon, and test that a movement then ends at its target or at the motor's time limit."""
 
 [SAF-013]
-title = "An order to end safe mode is for one start only"
+title = "An order can end safe mode only if the ground knew its causes"
 status = "settled"
 date = 2026-12-27
 decision = """
-Every order that ends safe mode names the start of the payload that it is meant for, as the health
-report showed it. After any later restart the payload refuses it."""
+The payload lists every fault and other cause of safe mode since the last order it accepted, and
+the time of the last change. An order to observe, or to stow from safe mode, repeats that time and
+the payload's start from a health report. If either is outdated, it is refused; if not, it clears
+the whole list."""
 why = """
-An order sent before a power cut may still be waiting unread. Carried out afterwards, it would move
-the cameras when nobody expects it, for example during an EVA."""
+An old order that arrives after a power cut or a new fault would move the cameras when nobody
+expects it, for example during an EVA."""
+
+[SAF-014]
+title = "A new cause counts even in safe mode, a repeated one does not"
+status = "settled"
+date = 2026-12-27
+decision = """
+The list holds each kind of cause once. A new kind renews the time of the last change in every mode.
+So does every order to enter safe mode, and every time that three weeks pass without contact. Any
+other repeat only updates its entry."""
+why = """
+An old fault must not hide a new one. If repeats counted as new, a fault that comes and goes would
+make every order outdated before it arrives."""
