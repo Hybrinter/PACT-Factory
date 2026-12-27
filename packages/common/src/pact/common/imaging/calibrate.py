@@ -9,7 +9,7 @@ from pact.common.imaging.align import Alignment
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class Correction:
-    """The measured faults of one camera. All arrays have the shape of its frames.
+    """The measured flaws of one camera. All arrays have the shape of its frames.
 
     Attributes:
         band: The camera it was measured on.
