@@ -66,13 +66,13 @@ revisit = "Aegis requires a shorter limit."
 [SAF-008]
 title = "Only the ground ends safe mode"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-27
 decision = """
 In safe mode nothing moves, and the payload never leaves it by itself. A command from the ground
-leads to observing, straight to a stow, or to standby mode."""
+leads to initialization, diagnosis, observing, straight to a stow, or to standby mode."""
 why = """
-After a power cut the cameras may have to be stowed, for example for an EVA. Observing first
-would allow motion and imaging that nobody wants then."""
+After a power cut the cameras may have to be stowed, for example for an EVA. Observing first would
+allow motion and imaging that nobody wants then."""
 
 [SAF-009]
 title = "The search for the reference mark may touch a hard stop"
@@ -88,14 +88,16 @@ second the impact is below a millionth of a joule, for a payload within the stag
 revisit = "A bench test shows that the motor pushes harder than the payload can take."
 
 [SAF-010]
-title = "Every fault leads to safe mode"
+title = "A fault ends every mode that it matters to"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-27
 decision = """
-A fault is a failure after which the payload must not go on by itself, such as a motor that switched
-itself off. Whichever process notices one, the payload enters safe mode. Only a command from the
-ground clears the fault and ends safe mode."""
-why = "What does not need safe mode is not a fault but a disturbance (SAF-011)."
+After a fault, the payload must not go on by itself. Every fault ends observing and leads to safe
+mode. A stow ends only for a danger or a fault of the gimbal. In standby and diagnosis, a fault that
+the ground knew when it gave the order does not count again, except a danger."""
+why = """
+A broken camera would otherwise block every stow. Damaged settings could never be replaced, because
+they are noticed again at once."""
 
 [SAF-011]
 title = "The payload handles a disturbance by itself"
@@ -116,23 +118,108 @@ Its controller has a power supply of its own, and its manual names no reaction t
 Ask Xeryon, and test that a movement then ends at its target or at the motor's time limit."""
 
 [SAF-013]
-title = "An order to end safe mode is for one start only"
+title = "An order proves that the ground knew the situation"
 status = "settled"
 date = 2026-12-27
 decision = """
-Every order that ends safe mode names the start of the payload that it is meant for, as the health
-report showed it. After any later restart the payload refuses it."""
+Every order for another mode except safe mode names the start of `motion`, by a random identifier,
+and the highest fault number that the ground has seen. It is refused after another start, after a
+newer fault that matters to the wanted mode, and after any later order."""
 why = """
-An order sent before a power cut may still be waiting unread. Carried out afterwards, it would move
-the cameras when nobody expects it, for example during an EVA."""
+An order may wait unread during a power cut or a fault. Carried out afterwards, it would move the
+cameras when nobody expects it, for example during an EVA."""
 
 [SAF-015]
-title = "Standby mode is for waiting without a fault"
-status = "provisional"
+title = "Standby mode is for changes that the ground wants"
+status = "settled"
 date = 2026-12-27
 decision = """
-In standby mode nothing moves and no image is taken, as in safe mode, but because the ground wants
-it, for example to change settings. Only an order leads there. Safe mode then means that something
-may be wrong."""
-why = "Safe mode had come to mean both, so its name no longer told the operator which."
-revisit = "The design of all modes settles which orders lead into standby mode and out of it."
+In standby mode nothing moves and no image is taken, as in safe mode, but settings may change. Only
+an order leads there, and only from safe mode. It clears no fault, because damaged settings may be
+one. Any new fault leads back to safe mode."""
+why = """
+Everything stops first, so faults of stopping show before the change. If safe mode meant both, its
+name would not tell the operator which."""
+
+[SAF-016]
+title = "Faults are kept in one list, each kind once"
+status = "settled"
+date = 2026-12-27
+decision = """
+`motion` numbers each new kind of fault. A listed one is only counted, except a danger, which is new
+every time. Observing clears the list. A stow, or a movement in diagnosis, clears dangers and faults
+of the gimbal; other orders clear nothing. What is still broken is listed again."""
+why = """
+A new fault cannot hide behind an old one, and one that comes and goes cannot make every order
+outdated. Clearing them one by one would cost a contact each."""
+
+[SAF-017]
+title = "A restart does not erase what went wrong before it"
+status = "settled"
+date = 2026-12-27
+decision = """
+The courier stores the list of faults whenever it changes. After a restart it reports the last one
+beside the new, empty list."""
+why = """
+If the cameras moved without an order and `motion` then crashed, the ground would otherwise see an
+empty list and move them again."""
+
+[SAF-018]
+title = "Initialization checks the payload when the ground orders it"
+status = "settled"
+date = 2026-12-27
+decision = """
+From safe mode, an order starts checks of devices, drives, files and processes. Nothing moves, and
+no image is taken. It ends in safe mode after 60 seconds at most; what failed or stayed silent is a
+fault. Observing and diagnosis need one since the last start, a stow and standby do not."""
+why = """
+A restart then leads to nothing by itself. A stow must not wait for a broken camera, nor new
+settings for damaged ones."""
+
+[SAF-019]
+title = "Diagnosis takes one small step per order"
+status = "settled"
+date = 2026-12-27
+decision = """
+From safe mode, an order starts one slow movement, one search for the reference mark, or a few raw
+images, without the model. It ends in safe mode when done, after 5 minutes at most, or at a new
+fault. The ground repeats such checks regularly and compares the results."""
+why = """
+After a fault of the gimbal, the smallest movement would otherwise be a whole stow. Regular checks
+show slow changes before they become faults."""
+
+[SAF-020]
+title = "The owner approves every change of the transition table"
+status = "settled"
+date = 2026-12-27
+decision = """
+tests/acceptance/proofs/modes.toml says what follows from every event in every mode. A proof
+compares each cell with the code, and `acceptance-guard` reports every change. The payload never
+reads the file."""
+why = """
+The owner can judge a table more easily than code. A stow has to work even if every file on board is
+damaged."""
+
+[SAF-021]
+title = "May the payload observe with a broken part?"
+status = "open"
+date = 2026-12-27
+question = """
+A gimbal that no longer turns could still show plumes at a fixed angle, and one camera might do
+without the other. Which of these is worth rules of its own?"""
+
+[SAF-022]
+title = "May the computer restart itself?"
+status = "open"
+date = 2026-12-27
+question = """
+If the courier or `motion` stays dead, only a power cut helps. A restart ends in safe mode, but the
+gimbal may still be moving (SAF-012). After how long may it happen, and how often in a day?"""
+
+[SAF-023]
+title = "What does a regular diagnosis check?"
+status = "open"
+date = 2026-12-27
+question = """
+Which movements and images, how often, and how large a change since the last time is worth a closer
+look?"""
