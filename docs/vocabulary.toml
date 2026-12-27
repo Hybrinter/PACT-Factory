@@ -7,6 +7,10 @@
 # unit     the type of its value, from units.py (optional)
 # retired  names it must no longer be called
 
+[anchor]
+means = "The fixed point on the ground where the first detection of an encounter placed its plumes. The orbit predicts the angle towards it."
+not = "The aim, which moves away from it as images show where the plumes really are."
+
 [courier]
 means = "The flight process that owns the link to the ground: commands, uploads and downlink."
 
@@ -20,7 +24,7 @@ means = "A failure that the payload gets over by itself, without leaving its mod
 not = "A fault, which ends observing."
 
 [encounter]
-means = "Following one plume from its first detection until the gimbal reaches the exit angle or the plume is lost."
+means = "Following whatever plumes are in the image, from the first detection until the gimbal reaches the exit angle or all plumes are lost."
 not = "A station pass, which happens with or without a plume."
 retired = ["plume_visit", "tracking_session"]
 
@@ -58,6 +62,10 @@ retired = ["gimbal_elevation", "gimbal_pitch", "look_angle"]
 means = "Which pixels of an image the model believes show a plume."
 retired = ["plume_segmentation", "segmentation_mask"]
 
+[plume_region]
+means = "Connected pixels of a plume mask, with a center and a size."
+not = "A plume. One plume can show as several regions, and a region can be false."
+
 [ram]
 means = "The direction in which the station flies: 90 degrees off nadir."
 retired = ["velocity_direction"]
@@ -85,4 +93,4 @@ not = "Safe mode, which does not move anything."
 means = "A square part of an image, which the model judges by itself."
 
 [tracking_mode]
-means = "The observer follows a plume. It lasts exactly as long as an encounter."
+means = "The observer follows plumes. It lasts exactly as long as an encounter."

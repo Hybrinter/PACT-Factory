@@ -7,7 +7,7 @@ contact after which the payload enters safe mode (SAF-007).
 
 from dataclasses import dataclass
 
-from pact.common.contracts.units import Radians, Seconds, Unitless
+from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond, Seconds, Unitless
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -65,17 +65,48 @@ class TrackingSettings:
         entry_angle: The off-nadir angle at which the gimbal waits for plumes in search mode.
         exit_angle: The off-nadir angle at which an encounter ends at the latest; below
             `entry_angle` (TRK-005).
-        longest_gap: How long a plume may stay undetected before it is given up as lost.
+        confirmation_time: How long after the first detection another image has to confirm it
+            (TRK-005).
+        longest_gap: How long an image may show no plume before all count as lost.
         encounter_separation: How long a plume must have been out of sight to start a new encounter
             when it is found again; at least `longest_gap` (TRK-006).
+        fastest_rewind: The highest speed of a rewind; always positive (TRK-010).
+        slowest_rewind: The speed that a rewind keeps even if images smear; positive and at most
+            `fastest_rewind` (TRK-014).
+        largest_smear: How far the image of either camera may move during an exposure in a rewind,
+            in that camera's own pixels (TRK-013).
         oldest_orbit_data: The age at which orbit data is reported as too old (TRK-003).
     """
 
     entry_angle: Radians
     exit_angle: Radians
+    confirmation_time: Seconds
     longest_gap: Seconds
     encounter_separation: Seconds
+    fastest_rewind: RadiansPerSecond
+    slowest_rewind: RadiansPerSecond
+    largest_smear: Pixels
     oldest_orbit_data: Seconds
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PointingSettings:
+    """How hard `motion` corrects the angle of the gimbal: the weights of its LQR (TRK-009).
+
+    Each amount is the largest that is still acceptable, and all three count as equally bad. The
+    weight of each is 1 / amount squared. Only their ratios matter: with a larger `correction` or a
+    smaller `error`, the gimbal corrects faster.
+
+    Attributes:
+        error: Between the requested and the measured angle; always positive.
+        error_duration: How long an error of that size may last; always positive. It sets the weight
+            of the integral, which is 1 / (error x error_duration) squared.
+        correction: What `motion` adds to the predicted rate; always positive.
+    """
+
+    error: Radians
+    error_duration: Seconds
+    correction: RadiansPerSecond
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -106,7 +137,8 @@ class Configuration:
         name: Identifies this set in health reports. Each new set gets a new one.
         imaging: For the cameras.
         detection: For the output of the model.
-        tracking: For the gimbal and encounters.
+        tracking: For encounters, and for where to look.
+        pointing: For the way the gimbal gets there.
         storage: For the imagery drive and downlink.
     """
 
@@ -114,6 +146,7 @@ class Configuration:
     imaging: ImagingSettings
     detection: DetectionSettings
     tracking: TrackingSettings
+    pointing: PointingSettings
     storage: StorageSettings
 
 
