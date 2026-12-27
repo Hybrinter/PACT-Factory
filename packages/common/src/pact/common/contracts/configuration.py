@@ -90,6 +90,26 @@ class TrackingSettings:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PointingSettings:
+    """How hard `motion` corrects the angle of the gimbal: the weights of its LQR (TRK-009).
+
+    Each amount is the largest that is still acceptable, and all three count as equally bad. The
+    weight of each is 1 / amount squared. Only their ratios matter: with a larger `correction` or a
+    smaller `error`, the gimbal corrects faster.
+
+    Attributes:
+        error: Between the requested and the measured angle; always positive.
+        error_duration: How long an error of that size may last; always positive. It sets the weight
+            of the integral, which is 1 / (error x error_duration) squared.
+        correction: What `motion` adds to the predicted rate; always positive.
+    """
+
+    error: Radians
+    error_duration: Seconds
+    correction: RadiansPerSecond
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class StorageSettings:
     """What to keep on the imagery drive and what to send down.
 
@@ -117,7 +137,8 @@ class Configuration:
         name: Identifies this set in health reports. Each new set gets a new one.
         imaging: For the cameras.
         detection: For the output of the model.
-        tracking: For the gimbal and encounters.
+        tracking: For encounters, and for where to look.
+        pointing: For the way the gimbal gets there.
         storage: For the imagery drive and downlink.
     """
 
@@ -125,6 +146,7 @@ class Configuration:
     imaging: ImagingSettings
     detection: DetectionSettings
     tracking: TrackingSettings
+    pointing: PointingSettings
     storage: StorageSettings
 
 
