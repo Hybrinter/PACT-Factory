@@ -30,5 +30,13 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 - Unless the factory runs you, submit a change by pushing a branch, opening a pull request and
   running `gh pr merge --auto --merge`. The owner approves it. You cannot push changes to
   `.github/workflows/`: give the owner the exact edit.
+- To show the owner a diagram, screenshot or report, publish it in the **Artifacts** tab of your
+  pull request. Set up once with `gh extension install github/gh-pr-artifact`. Then:
+  - A page: `gh pr-artifact publish NUMBER page.html`. Its images have to be inside the file.
+  - Markdown with images: `gh pr-artifact publish NUMBER report.md --attach image.png`, where the
+    report shows `![What it is](image.png)`.
+  - The same file name replaces your earlier version. Publish again after each push, because the tab
+    shows what belongs to the newest commit. `--commit ''` keeps it there for all commits.
+  - Artifacts are as public as the repository, and no check reads them for CUI. Look first.
 - This repository is public. Never put controlled information (CUI) in it, its issues or its pull
   requests: neither a document, nor details taken from one. If you are not sure, ask.
