@@ -66,12 +66,15 @@ class TrackingSettings:
         exit_angle: The off-nadir angle at which an encounter ends at the latest; below
             `entry_angle` (TRK-005).
         longest_gap: How long a plume may stay undetected before it is given up as lost.
+        encounter_separation: How long a plume must have been out of sight to start a new encounter
+            when it is found again; at least `longest_gap` (TRK-006).
         oldest_orbit_data: The age at which orbit data is reported as too old (TRK-003).
     """
 
     entry_angle: Radians
     exit_angle: Radians
     longest_gap: Seconds
+    encounter_separation: Seconds
     oldest_orbit_data: Seconds
 
 

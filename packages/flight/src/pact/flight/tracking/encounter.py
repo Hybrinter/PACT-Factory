@@ -83,6 +83,21 @@ def is_over(
     raise NotImplementedError
 
 
+def goes_on(former: Encounter, target: Target, separation: Seconds) -> bool:
+    """Tell whether a newly found plume continues the encounter that ended last (TRK-006).
+
+    Args:
+        former: As it was when its plume was lost.
+        target: From the image that shows a plume again.
+        separation: The time out of sight that makes a new encounter.
+
+    Returns:
+        True if it is the same plume, within the uncertainty of both places, and it was out of sight
+        for less than `separation`. The time in between then counts as visible but not as tracked.
+    """
+    raise NotImplementedError
+
+
 def report_encounter(
     encounter: Encounter, ended_at: Seconds, still_visible: Seconds
 ) -> EncounterReport:

@@ -45,3 +45,13 @@ Tracking mode starts with the first detection. It ends about 5 degrees off nadir
 plume is lost. Rewind mode follows. If it finds a plume, the next encounter starts at once, without
 finishing the rewind. Encounters differ in length, and each counts by itself towards TRK-001."""
 why = "Plumes can follow each other quickly, and waiting for the rewind would miss some."
+
+[TRK-006]
+title = "A plume found again later starts a new encounter"
+status = "provisional"
+date = 2026-12-26
+decision = """
+If a lost plume is found again, it counts as a new encounter only when enough time has passed since
+it was last seen. Otherwise the former encounter goes on. The time is a setting, chosen later."""
+why = "One plume behind patchy clouds must not count as many encounters."
+revisit = "The tracking architecture is decided, above all the Kalman filter."
