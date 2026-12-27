@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from pact.ground.checkout import read_checkout
+from pact.ground.checkout import read_checkout, release_branches
 
 
 def git(root: Path, *arguments: str) -> str:
@@ -35,3 +35,19 @@ def test_every_committed_file_is_read(content: bytes, name: str) -> None:
         (root / "new.txt").touch()
         with pytest.raises(ValueError, match=r"^commit or remove these first:\n\?\? new\.txt$"):
             read_checkout(root)
+
+
+@settings(deadline=None, max_examples=15)
+@given(names=st.sets(st.sampled_from(["release/1.0", "release/1.1", "main", "release-2"])))
+def test_only_the_newest_version_of_a_release_branch_counts(names: set[str]) -> None:
+    with tempfile.TemporaryDirectory() as place:
+        root = Path(place)
+        with pytest.raises(ValueError, match="is no repository"):
+            release_branches(root)
+        git(root, "init", "--quiet")
+        git(root, "commit", "--quiet", "--allow-empty", "--message", "x")
+        for name in names:
+            git(root, "update-ref", f"refs/remotes/origin/{name}", "HEAD")
+        assert set(release_branches(root)) == names & {"release/1.0", "release/1.1"}
+        git(root, "commit", "--quiet", "--allow-empty", "--message", "y")
+        assert release_branches(root) == ()
