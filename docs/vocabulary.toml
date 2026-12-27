@@ -40,7 +40,7 @@ unit = "Radians"
 retired = ["tracking_end"]
 
 [fault]
-means = "A failure after which the payload must not go on by itself. It ends observing; only some end a stow or standby mode."
+means = "A failure after which the payload must not go on by itself. It ends observing, and one of the gimbal also ends a stow."
 not = "A disturbance, which the payload handles alone."
 
 [matched_pair]
@@ -75,7 +75,7 @@ means = "The gimbal returns to the entry angle after an encounter and takes imag
 retired = ["slew_back"]
 
 [safe_mode]
-means = "No motion and no imaging until the ground commands it: after every start or fault, and when the deadman timer runs out."
+means = "No motion and no imaging until the ground commands it: after every start, after faults (SAF-010), and when the deadman timer runs out."
 retired = ["safe_state", "safing_mode"]
 
 [search_mode]

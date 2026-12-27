@@ -88,16 +88,16 @@ second the impact is below a millionth of a joule, for a payload within the stag
 revisit = "A bench test shows that the motor pushes harder than the payload can take."
 
 [SAF-010]
-title = "Every fault ends observing, but only some end a stow or standby mode"
+title = "Every fault ends observing, and one of the gimbal also ends a stow"
 status = "settled"
 date = 2026-12-27
 decision = """
 A fault is a failure after which the payload must not go on by itself, such as a motor that switched
-itself off. It leads from observing to safe mode. From a stow or standby mode only a fault of the
-gimbal does; one of the observer or the courier is just listed and reported (SAF-013)."""
+itself off. It leads from observing to safe mode. From a stow only a fault of the gimbal does. In
+all other cases a fault is just listed and reported (SAF-013)."""
 why = """
-A broken camera would otherwise block every stow, and damaged settings could never be replaced in
-standby mode."""
+A broken camera would otherwise block every stow. In standby mode nothing moves, and a fault must
+not keep the ground from replacing the settings that may have caused it."""
 
 [SAF-011]
 title = "The payload handles a disturbance by itself"
@@ -122,10 +122,10 @@ title = "An order can end safe mode only if the ground knew its causes"
 status = "settled"
 date = 2026-12-27
 decision = """
-The payload lists faults and other causes of safe mode, with the time of the last change. An order
-that ends safe mode, starts to observe or stows from standby mode repeats that time and the
-payload's start from a health report. If either is outdated, it is refused; if not, it clears the
-whole list."""
+The payload lists faults and other causes of safe mode. An order that ends safe mode, starts to
+observe or stows from standby mode repeats the payload's start and the time of the last change of
+list or mode, from a health report. If either is outdated, it is refused; if not, it clears the
+list. No other order does."""
 why = """
 An old order that arrives after a power cut or a new fault would move the cameras when nobody
 expects it, for example during an EVA."""
@@ -136,8 +136,8 @@ status = "settled"
 date = 2026-12-27
 decision = """
 The list holds each kind of cause once. A new kind renews the time of the last change in every mode.
-So does every order to enter safe mode, and every time that three weeks pass without contact. Any
-other repeat only updates its entry."""
+So does every change of mode, every order to enter safe mode, and every time that three weeks pass
+without contact. Any other repeat only updates its entry."""
 why = """
 An old fault must not hide a new one. If repeats counted as new, a fault that comes and goes would
 make every order outdated before it arrives."""
@@ -148,7 +148,7 @@ status = "provisional"
 date = 2026-12-27
 decision = """
 In standby mode nothing moves and no image is taken, as in safe mode, but because the ground wants
-it, for example to change settings. Only an order leads there, from any mode. Safe mode then means
-that something may be wrong."""
+it, for example to change settings. Only an order leads there, from any mode. Faults are listed but
+do not end it; lost contact does (SAF-007)."""
 why = "Safe mode had come to mean both, so its name no longer told the operator which."
 revisit = "Changing settings on board is built and needs other rules."
