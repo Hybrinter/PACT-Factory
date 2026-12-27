@@ -5,8 +5,8 @@
 SHAPE  Every decision has the fields that its status needs, and no others.
 LONG   No field is longer than its limit, and no line is longer than 100 characters. If one does
        not fit, keep what matters most, or split the decision. Do not move the rest elsewhere.
-LINK   The code, tests, settings and decisions that a decision names exist. A setting is named by
-       its file in config/ and its place there, such as `flight.tracking.exit_angle_deg`.
+LINK   The code, tests and decisions that a decision names exist. Numbers belong in the settings
+       books in config/, where each setting can name its decision.
 
 It cannot tell whether a decision is right, or whether the code follows it. The exit code is 0
 when nothing was found, 1 when something was, and 2 when an area has no decisions.
@@ -38,8 +38,7 @@ AREAS = {
 LINE = 100
 # The most characters in each text, counted without the line breaks.
 LIMITS = {"title": 72, "decision": 320, "question": 240, "why": 240, "revisit": 140}
-LISTS = ("code", "settings", "tests")
-VALUES = "config"
+LISTS = ("code", "tests")
 NEEDED = {
     "settled": {"title", "status", "date", "decision", "why"},
     "provisional": {"title", "status", "date", "decision", "why", "revisit"},
@@ -146,22 +145,10 @@ def is_test(root: Path, name: str) -> bool:
     return file.is_file() and (not function or defines(file, function.replace("::", ".")))
 
 
-def is_setting(root: Path, name: str) -> bool:
-    """Tell whether a file in config/ holds a value under this name."""
-    file, *parts = name.split(".")
-    path = root / VALUES / f"{file}.toml"
-    value: object = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
-    for part in parts:
-        value = cast("dict[str, object]", value).get(part) if isinstance(value, dict) else None
-    return value is not None and not isinstance(value, dict)
-
-
 def links(root: Path, decision: Decision, known: set[str]) -> list[str]:
-    """Say which code, tests, settings and decisions do not exist."""
+    """Say which code, tests and decisions do not exist."""
     found = [f"there is no code `{n}`" for n in listed(decision, "code") if not is_code(root, n)]
     found += [f"there is no test `{n}`" for n in listed(decision, "tests") if not is_test(root, n)]
-    settings = listed(decision, "settings")
-    found += [f"there is no setting `{n}`" for n in settings if not is_setting(root, n)]
     text = " ".join(str(decision.get(key, "")) for key in LIMITS)
     return found + [f"there is no decision {n}" for n in sorted(set(MENTION.findall(text)) - known)]
 
@@ -172,6 +159,12 @@ def numbers(area: str, keys: list[str]) -> list[str]:
     bad = [key for key in keys if not re.fullmatch(rf"{prefix}-\d{{3}}", key)]
     found = [f"[{key}] write the number as {prefix}-001" for key in bad]
     return found or ([] if keys == sorted(keys) else ["put the decisions in order of number"])
+
+
+def numbers_in(root: Path) -> set[str]:
+    """List the numbers of all decisions."""
+    paths = sorted((root / FOLDER).glob("*.toml"))
+    return {key for path in paths for key in tomllib.loads(path.read_text(encoding="utf-8"))}
 
 
 def check(root: Path) -> list[Finding]:

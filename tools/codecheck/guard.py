@@ -40,6 +40,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import yaml
 
+from codecheck import books
 from codecheck.scope import is_any
 
 if TYPE_CHECKING:
@@ -51,7 +52,7 @@ WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
 DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
 UNITS = ("packages/*/src/**/units.py",)
-VALUES = ("config/*.toml",)
+BOOKS = ("config/*.json",)
 # The values, and the code that says what each means, in which range it may lie and how it is read.
 CONFIGURED = (
     "config/**",
@@ -292,11 +293,6 @@ def tool_settings(text: str) -> dict[Key, object]:
     return {key: value for key, value in found.items() if any(matches(key, s) for s in SETTINGS)}
 
 
-def toml_settings(text: str) -> dict[Key, object]:
-    """Read every setting in a TOML file."""
-    return flatten(tomllib.loads(text)) if text else {}
-
-
 def yaml_settings(text: str) -> dict[Key, object]:
     """Read every setting in a YAML file."""
     return flatten(cast("object", yaml.safe_load(text)) or {})
@@ -308,8 +304,6 @@ def settings(path: str, old: str, new: str) -> Iterator[str]:
         read = tool_settings
     elif path == CONTRACT or is_any(path, WORKFLOWS):
         read = yaml_settings
-    elif is_any(path, VALUES):
-        read = toml_settings
     else:
         return
     before = read(old)
@@ -412,7 +406,8 @@ def watched(path: str, old: str | None, new: str | None) -> Iterator[str]:
     elif old is None:
         yield "was added"
     else:
-        found = list(settings(path, old, new))
+        compared = book_changes if is_any(path, BOOKS) else settings
+        found = list(compared(path, old, new))
         detail = outline(old, new) if path.endswith(".py") else ""
         yield from found or [detail or "changed"]
 
@@ -525,33 +520,72 @@ def side_effects(path: str, old: str | None, new: str | None, banned: set[str]) 
     yield from suppressions(path, old, new, banned)
 
 
-def named_settings(path: str, old: str, new: str) -> list[str]:
-    """List the settings that differ, as decisions name them: `flight.tracking.exit_angle_deg`."""
-    try:
-        before, after = toml_settings(old), toml_settings(new)
-    except tomllib.TOMLDecodeError:
-        return []
-    keys = [key for key in before.keys() | after.keys() if before.get(key) != after.get(key)]
-    return sorted(".".join((PurePosixPath(path).stem, *key)) for key in keys)
-
-
-def left_behind(old: Files, new: Files) -> Iterator[Change]:
-    """Report a setting that changed although the decision that fixes it did not."""
-    changed = {
-        name: path
-        for path in sorted(old.keys() | new.keys())
-        if is_any(path, VALUES)
-        for name in named_settings(path, old.get(path, ""), new.get(path, ""))
+def book_settings(path: str, text: str) -> dict[str, dict[str, object]]:
+    """Read the fields of every setting in a book: `flight.tracking.exit_angle`."""
+    found = books.settings(books.read(text)) if text else {}
+    return {
+        f"{PurePosixPath(path).stem}.{name}": cast("dict[str, object]", fields)
+        if isinstance(fields, dict)
+        else {"value": fields}
+        for name, fields in found.items()
     }
-    for path in sorted(path for path in new if is_any(path, DECISIONS)):
-        before = top_level(old.get(path, ""))
-        for number, decision in top_level(new[path]).items():
-            if not isinstance(decision, dict) or before.get(number) != decision:
-                continue
-            fields = cast("dict[str, object]", decision)
-            for name in sorted(entries(fields.get("settings")) & changed.keys()):
-                said = f"{number} ({fields.get('status')}) fixes `{name}` and did not change"
-                yield Change(CONFIG, changed[name], said, whole=True)
+
+
+def amount(fields: Mapping[str, object], key: str = "value") -> str:
+    """Show a value with its unit."""
+    unit = fields.get("unit")
+    return f"`{fields.get(key)}`" + (f" {unit}" if unit not in {None, books.NO_UNIT} else "")
+
+
+def unlike(old: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
+    """List the settings that differ in any field. Python takes `1` and `true` for equal."""
+    names = old.keys() | new.keys()
+    return sorted(name for name in names if repr(old.get(name)) != repr(new.get(name)))
+
+
+def setting_change(old: Mapping[str, object], new: Mapping[str, object]) -> str:
+    """Say how one setting changed: first what counts most, last the mere explanations."""
+    changed = {key for key in old.keys() | new.keys() if repr(old.get(key)) != repr(new.get(key))}
+    said: list[str] = []
+    if changed & {"value", "unit"}:
+        said.append(f"changed from {amount(old)} to {amount(new)}")
+        if "source" not in changed and new.get("source") is not None:
+            said.append(f"but its source is still `{new['source']}`")
+    if "status" in changed:
+        said.append(f"was {old.get('status')} and is now {new.get('status')}")
+        if new.get("status") == "settled":
+            said.append(f"with the source `{new.get('source')}`")
+    if "bench" in changed:
+        said.append(f"is tested with {amount(new, 'bench')} instead of {amount(old, 'bench')}")
+    if rest := changed - {"value", "unit", "status", "bench"}:
+        said.append(f"has another {show(rest)}")
+    return ", ".join(said)
+
+
+def book_changes(path: str, old: str, new: str) -> Iterator[str]:
+    """Report every setting of a book that differs."""
+    before = readable(path, old)
+    try:
+        after = book_settings(path, new)
+    except ValueError as error:
+        yield f"cannot be read: {error}"
+        return
+    for name in unlike(before, after):
+        if name not in before:
+            fields = after[name]
+            yield f"`{name}` was added as {amount(fields)}, {fields.get('status')}"
+        elif name not in after:
+            yield f"`{name}` was removed"
+        else:
+            yield f"`{name}` {setting_change(before[name], after[name])}"
+
+
+def readable(path: str, text: str) -> dict[str, dict[str, object]]:
+    """Read the settings of a book, or nothing if it cannot be read."""
+    try:
+        return book_settings(path, text)
+    except ValueError:
+        return {}
 
 
 def unseen(files: Files) -> set[str]:
@@ -591,7 +625,6 @@ def changes(old: Files, new: Files) -> list[Change]:
         if old.get(path) != new.get(path)
         for change in file_changes(path, old.get(path), new.get(path), banned)
     ]
-    found += left_behind(old, new)
     found += [Change(CHECKER, LOCK, said) for said in lock_changes(old, new)]
     try:
         skipped = sorted(unseen(new) - unseen(old))
@@ -645,8 +678,8 @@ def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
         before, after = top_level(old), top_level(new)
         freed = sorted(retired(before) - retired(after))
         found = differing(before, after) + [f"{name} (no longer retired)" for name in freed]
-    elif guard is CONFIG and is_any(path, VALUES):
-        found = named_settings(path, old, new)
+    elif guard is CONFIG and is_any(path, BOOKS):
+        found = unlike(readable(path, old), readable(path, new))
     elif guard is UNIT:
         found = differing(types(old), types(new))
     elif guard is CONFIG:
