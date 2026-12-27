@@ -65,6 +65,7 @@ def rate_towards(place: Position, station: StationState) -> RadiansPerSecond:
 
     Returns:
         The change of `angle_towards`; negative while the station approaches and passes the place.
+        It includes the turning of the Earth, which carries the place along.
     """
     raise NotImplementedError
 

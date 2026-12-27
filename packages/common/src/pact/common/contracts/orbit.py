@@ -37,7 +37,9 @@ class Position:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Velocity:
-    """Motion relative to the turning Earth, on the same axes as `Position`.
+    """Motion along the orbit, on the axes of `Position` as they lie at that moment.
+
+    The turning of the Earth is left out: a satellite that stays above one place has a velocity.
 
     Attributes:
         x: Towards the equator at longitude 0.
@@ -54,7 +56,7 @@ class Velocity:
 class Attitude:
     """How the station is turned away from flying level.
 
-    Level means: forward along the flight direction, right to starboard, down to the center of the
+    Level means: forward along `Velocity`, right to starboard, down to the center of the
     Earth. Turn by `yaw`, then `pitch`, then `roll`, each about the axes that the last turn left.
 
     Attributes:
@@ -75,7 +77,7 @@ class StationState:
     Attributes:
         valid_at: The moment described.
         position: The station's center of mass.
-        velocity: Its direction gives ram.
+        velocity: Its direction gives ram (TRK-011).
         attitude: How the station is turned. Its source on board is still open (TRK-004).
     """
 
