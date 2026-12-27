@@ -41,12 +41,14 @@ would leave the cameras where they were."""
 revisit = "Tests on the Jetson show that a hung model can always be stopped in time."
 
 [SAF-006]
-title = "Does the motor hold its position without power?"
-status = "open"
+title = "The gimbal holds its angle without power"
+status = "settled"
 date = 2026-12-26
-question = """
-Ask Xeryon whether the unpowered stage holds its angle, and what its controller does when only
-the computer loses power, since the two have separate supplies."""
+decision = """
+The cameras stay at the angle where they were when power was lost. Nothing has to act for this."""
+why = """
+A piezoelectric motor grips its rotor when it is off. Xeryon states a holding torque of at least 90
+mNm for this stage."""
 
 [SAF-007]
 title = "Enter safe mode after three weeks without contact"
@@ -71,3 +73,44 @@ leads either to observing or straight to a stow."""
 why = """
 After a power cut the cameras may have to be stowed, for example for an EVA. Observing first
 would allow motion and imaging that nobody wants then."""
+
+[SAF-009]
+title = "The search for the reference mark may touch a hard stop"
+status = "provisional"
+date = 2026-12-26
+decision = """
+The controller's own search finds the mark. It turns slowly towards ram first. If it reaches a hard
+stop, it pushes briefly and turns back. It ends at the mark, or when the motor's time limit runs
+out."""
+why = """
+After a power cut nobody knows the angle, so no fixed direction is always right. At 1 degree per
+second the impact is below a millionth of a joule, for a payload within the stage's limits."""
+revisit = "A bench test shows that the motor pushes harder than the payload can take."
+
+[SAF-010]
+title = "Every fault leads to safe mode"
+status = "settled"
+date = 2026-12-26
+decision = """
+A fault is a failure after which the payload must not go on by itself, such as a motor that switched
+itself off. Whichever process notices one, the payload enters safe mode. Only a command from the
+ground clears the fault and ends safe mode."""
+why = "What does not need safe mode is not a fault but a disturbance (SAF-011)."
+
+[SAF-011]
+title = "The payload handles a disturbance by itself"
+status = "settled"
+date = 2026-12-26
+decision = """
+A disturbance is a failure that the payload expects and gets over alone, such as one lost answer or
+one broken frame. It is reported to the ground but does not change the mode. One that lasts or keeps
+coming back becomes a fault; each kind needs a limit for that."""
+why = "If every small failure led to safe mode, the payload would often wait for the ground."
+
+[SAF-012]
+title = "What does the gimbal do when only the computer fails?"
+status = "open"
+date = 2026-12-26
+question = """
+Its controller has a power supply of its own, and its manual names no reaction to a silent computer.
+Ask Xeryon, and test that a movement then ends at its target or at the motor's time limit."""

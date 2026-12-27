@@ -15,8 +15,8 @@ class Limits:
         highest: The largest one, which is that of a stow (SAF-003).
         highest_rate: In both directions.
         braking_time: The longest that a stop takes from `highest_rate`.
-        search_rate: For finding the reference; positive turns towards ram. Slow enough to do no
-            harm at the end of the range, whose place is unknown during the search.
+        search_rate: For finding the reference; positive turns towards ram first (SAF-009). Slow
+            enough to do no harm at a hard stop, which the search may touch.
         longest_search: How long that may take before it counts as failed.
     """
 

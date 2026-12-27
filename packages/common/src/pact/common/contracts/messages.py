@@ -71,6 +71,17 @@ class GroundContact:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class FaultNotice:
+    """The observer or the courier tells `motion` of a fault, which leads to safe mode (SAF-010).
+
+    Attributes:
+        fault: What went wrong. A disturbance does not belong here.
+    """
+
+    fault: Problem
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class MotionReport:
     """What `motion` tells the others many times a second.
 

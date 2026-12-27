@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The gimbal's own library is not on PyPI. It talks to the gimbal through pyserial.
+# For the gimbal's controller.
 gimbal = ["pyserial>=3.5"]
 
 [tool.uv.build-backend]
@@ -36,6 +36,5 @@ DEP002 = [
     "pact-common",
     "numpy",
     "pydantic",
-    "pyserial",
     "structlog",
 ]

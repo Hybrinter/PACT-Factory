@@ -7,6 +7,7 @@ from enum import StrEnum
 from pact.common.contracts.devices import Clock, Gimbal
 from pact.common.contracts.health import Mode
 from pact.common.contracts.messages import (
+    FaultNotice,
     GroundContact,
     ModeRequest,
     MotionReport,
@@ -76,9 +77,13 @@ class MotionLoop:
         raise NotImplementedError
 
     def step(
-        self, received: Sequence[ModeRequest | GroundContact | PointingRequest]
+        self, received: Sequence[ModeRequest | GroundContact | PointingRequest | FaultNotice]
     ) -> MotionReport:
         """Do everything once. A gimbal that fails becomes a problem in the report, not an error.
+
+        A fault, of the gimbal or from a `FaultNotice`, leads to safe mode (SAF-010). Only a
+        `ModeRequest` for another mode clears it, and it returns if its cause is still there. A
+        gimbal that fails to answer once is a disturbance; one that stays silent is a fault.
 
         Args:
             received: The messages since the last step, oldest first.
