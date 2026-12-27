@@ -122,6 +122,53 @@ The filter follows changes that take half a minute or more, and the encoder loop
 faster. The measurement does not depend on the gimbal's movement, so neither can make the other
 swing.
 
+## Rewind: fast, but sharp
+
+A rewind turns against the passing ground, so both rates add up:
+
+```text
+smear in pixels = (gimbal rate + ground rate) × exposure / angle of one pixel
+allowed rate    = (largest smear × angle of one pixel / exposure − ground rate) / 1.1
+```
+
+The allowed rate is computed again for each request, about five times a second, for both cameras. The
+lower one counts, but never less than 1 or more than 2 degrees per second. The 1.1 stands for a motor
+that turns 10% faster than told.
+
+**No controller of its own.** Feedback helps against what cannot be known in advance. Here the
+exposure and the ground are known, and only the motor's error is not. The 10% cover it from the first
+moment, while feedback needs seconds to learn it.
+
+**Each request starts at the measured angle.** Otherwise `motion` sees a delay and hurries to catch it
+up. That smears more than all other errors.
+
+Simulated with exposures of 1.35 to 1.9 ms, a motor 10% too slow to 10% too fast, and a dead time and
+lag of 0.04 to 0.5 s each:
+
+| Way to rewind | Worst smear, pixels |
+| --- | --- |
+| Request the entry angle and limit only the requested rate | 2.0 |
+| A simple feedback on the measured rate | 1.6 |
+| Request where the gimbal should be by now | 1.5 |
+| Start at the measured angle, without the 10% | 1.1 |
+| **The same with the 10%** | **1.0; for less than a second at the start up to 1.1** |
+
+With one request a second instead of five, the last one also reaches 1.2.
+
+| Exposure of the visible camera (computed) | Near 5° | Near 45° |
+| --- | --- | --- |
+| Longest at 2 degrees per second | 1.26 ms | 1.51 ms |
+| Longest at 1 degree per second | 1.94 ms | 2.60 ms |
+| Longest with a gimbal at rest | 4.2 ms | 9.4 ms |
+
+A SWIR exposure may be 1.45 times as long. **No exposure time has been measured or decided yet.** The
+table counts a group of 2 × 2 color samples as one pixel, 69 microradians wide. In single samples
+the same smear is twice as many pixels.
+
+At the start and the end the gimbal passes through lower speeds only, which smear less. If the
+exposure becomes longer during a rewind, images smear more until the gimbal has slowed down. For
+now an exposure is a setting that only the ground changes.
+
 ## Modes
 
 "First sighting", "tracking" and "coasting" are all part of tracking mode.
@@ -140,6 +187,8 @@ swing.
 | Confirming the first detection | Within 12 mrad, after 0.8 to 5 s | Simulated |
 | Giving up lost plumes | After 15 s | Simulated |
 | Requests | 5 a second | Assumed |
+| Fastest rewind | 2 degrees per second | Decided (TRK-010) |
+| Slowest rewind | 1 degree per second | Proposed (TRK-014) |
 
 Always compare the request with the encoder at the same moment. A reading that is 97 ms old, which
 the controller's manual allows, would cost up to 11 pixels (computed).
