@@ -99,14 +99,13 @@ why = "What does not need safe mode is not a fault but a disturbance (SAF-011)."
 
 [SAF-011]
 title = "The payload handles a disturbance by itself"
-status = "provisional"
+status = "settled"
 date = 2026-12-26
 decision = """
 A disturbance is a failure that the payload expects and gets over alone, such as one lost answer or
 one broken frame. It is reported to the ground but does not change the mode. One that lasts or keeps
 coming back becomes a fault; each kind needs a limit for that."""
 why = "If every small failure led to safe mode, the payload would often wait for the ground."
-revisit = "The first list of faults and disturbances, with their limits, is written."
 
 [SAF-012]
 title = "What does the gimbal do when only the computer fails?"
