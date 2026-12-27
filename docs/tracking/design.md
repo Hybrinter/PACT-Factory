@@ -72,8 +72,18 @@ There is no derivative term. The predicted rate does its work without the noise 
 
 ### Why not LQR or MPC
 
-- For a stage without delay, LQR *is* a proportional controller. With delay it adds small terms.
+They are not really different here. The stage has a fast controller of its own, so to our slow
+correction it is almost an integrator: it turns at the speed it is told, a little late.
+
+- For a pure integrator, LQR with an integral *is* this controller. With K = 0.7 per second and
+  Kᵢ = K² / 10, it is the optimum for weights of 0.392 on the squared error, 0.0024 on the squared
+  integral and 1 on the squared correction (computed).
 - MPC gives the same answer as LQR as long as no limit is reached. While tracking, none is.
+- They differ only if the lag and dead time of the stage become states of their model. That pays off
+  for a correction about as fast as the stage, which tracking does not need.
+- The gain still relies on a rough model: the longest delay we expect. With 0.5 s of dead time and
+  0.5 s of lag the stage is no longer fast. It then takes 39 degrees of the phase margin and leaves
+  45 (computed). A bench test has to show the real delay.
 - All three follow the request to within a few pixels. The estimate of where the plumes are can be off
   by about 50, and no motor controller can improve that.
 

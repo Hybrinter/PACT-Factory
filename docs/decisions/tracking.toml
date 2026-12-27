@@ -97,8 +97,9 @@ decision = """
 0.7 per second until the motor is measured. Then it is 1 per second, or 1 / (2 x total delay) if
 that is less."""
 why = """
-In simulation, LQR and MPC kept plumes in view no better, and they need a model of the motor. The
-integral removes the error of a stage that turns too fast or too slowly."""
+The stage reacts much faster than this correction, so it is nearly an integrator. For that, LQR
+with an integral is the same law, and so is MPC until a limit is reached. The integral removes the
+error if the stage turns at a wrong speed."""
 revisit = "The motor is measured, or its time limit has to shape the movement."
 
 [TRK-010]
