@@ -32,7 +32,7 @@ def pair_due(
     """Decide whether to take a matched pair now.
 
     Args:
-        activity: The present stage; none are taken while `RESTING`.
+        activity: The present stage; none are taken while `RESTING`, but some while `REWINDING`.
         since_last: The time since the last pair.
         duty: The share of recent time that the cameras were running, from 0 to 1.
         settings: The intervals, and the largest duty allowed for heat.
@@ -71,7 +71,7 @@ def examine(
         pair: As the cameras delivered it.
         examiner: What to judge it with.
         image_id: One that no other pair has had.
-        encounter_id: The encounter under way, or nothing.
+        encounter_id: The encounter under way, or nothing while searching and rewinding.
         off_nadir_angle: From `angle_during`.
 
     Returns:

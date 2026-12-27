@@ -20,7 +20,7 @@ means = "A failure that the payload gets over by itself, without leaving its mod
 not = "A fault, which always leads to safe mode."
 
 [encounter]
-means = "One continuous attempt to follow one plume, from its first detection to the rewind."
+means = "Following one plume from its first detection until the gimbal reaches the tracking end. A rewind comes next."
 not = "A station pass, which happens with or without a plume."
 retired = ["plume_visit", "tracking_session"]
 
@@ -52,12 +52,17 @@ means = "The direction in which the station flies: 90 degrees off nadir."
 retired = ["velocity_direction"]
 
 [rewind]
-means = "Moving the gimbal from the end of an encounter back to where it looks for plumes."
+means = "Moving the gimbal from the end of an encounter back to the search angle. It may take images meanwhile."
 retired = ["slew_back"]
 
 [safe_mode]
 means = "No motion and no imaging until the ground commands it: after every start or fault, and when the deadman timer runs out."
 retired = ["safe_state", "safing_mode"]
+
+[search_angle]
+means = "The off-nadir angle, ahead of the station, at which the gimbal waits for plumes and to which it rewinds."
+unit = "Radians"
+retired = ["tracking_start"]
 
 [station_pass]
 means = "The station crossing one region of the ground, with or without a plume in view."
@@ -69,3 +74,8 @@ not = "Safe mode, which does not move anything."
 
 [tile]
 means = "A square part of an image, which the model judges by itself."
+
+[tracking_end]
+means = "The off-nadir angle, near nadir, at which an encounter ends because the gimbal may not follow further."
+not = "The hard stop at nadir, which lies behind it."
+unit = "Radians"

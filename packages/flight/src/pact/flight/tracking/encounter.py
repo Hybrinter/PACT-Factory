@@ -1,9 +1,10 @@
-"""Keeping the record of one encounter, on which the success criteria are judged (TRK-001)."""
+"""Keeping the record of one encounter (TRK-005), on which success is judged (TRK-001)."""
 
 from dataclasses import dataclass
 
+from pact.common.contracts.configuration import TrackingSettings
 from pact.common.contracts.messages import EncounterReport
-from pact.common.contracts.units import Seconds
+from pact.common.contracts.units import Radians, Seconds
 from pact.flight.tracking.follow import Target
 
 
@@ -63,30 +64,38 @@ def update_encounter(
 
 
 def is_over(
-    encounter: Encounter, moment: Seconds, longest_gap: Seconds, *, reachable: bool
+    encounter: Encounter,
+    moment: Seconds,
+    off_nadir_angle: Radians,
+    settings: TrackingSettings,
 ) -> bool:
-    """Decide when to give up on the plume and rewind.
+    """Decide when to stop following and rewind.
 
     Args:
         encounter: Up to date.
         moment: The present, in UTC.
-        longest_gap: How long the plume may stay undetected.
-        reachable: Whether the gimbal can still show the plume, from `in_reach`.
+        off_nadir_angle: Where the gimbal points.
+        settings: The tracking end, and how long a plume may stay undetected.
 
     Returns:
-        True once the plume is out of reach or was not seen for longer than `longest_gap`.
+        True once the gimbal has reached the tracking end, or if the plume counts as lost.
     """
     raise NotImplementedError
 
 
-def report_encounter(encounter: Encounter, ended_at: Seconds) -> EncounterReport:
+def report_encounter(
+    encounter: Encounter, ended_at: Seconds, still_visible: Seconds
+) -> EncounterReport:
     """Sum up a finished encounter for the ground.
 
     Args:
         encounter: Up to date.
         ended_at: The start of the rewind.
+        still_visible: How long the plume could have been seen after that, up to the tracking end;
+            0 unless it was lost before.
 
     Returns:
-        The same times, now final.
+        The final times. `still_visible` adds to the time visible but not to the time tracked, so
+        that losing a plume early cannot improve the result.
     """
     raise NotImplementedError

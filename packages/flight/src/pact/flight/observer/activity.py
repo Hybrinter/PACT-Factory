@@ -48,10 +48,11 @@ def next_activity(
         mode: From `permitted_mode`.
         off_nadir_angle: Where the gimbal points, or nothing if that is not known.
         search_angle: Where it should point to search.
-        has_target: Whether there is a plume to follow and its encounter is not over.
+        has_target: Whether there is a plume to follow and its encounter is not over. A plume that
+            is found during a rewind does not count (TRK-005).
 
     Returns:
         `RESTING` in every mode except `OBSERVING`. Otherwise `FOLLOWING` while there is a target,
-        `REWINDING` until the gimbal is back at the search angle, and then `SEARCHING`.
+        `REWINDING` from its end until the gimbal is back at the search angle, and then `SEARCHING`.
     """
     raise NotImplementedError

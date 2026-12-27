@@ -102,7 +102,8 @@ class ImageRecord:
 
     Attributes:
         image_id: Names the pair, on board and on the ground. Never used twice in the mission.
-        encounter_id: The encounter it belongs to, or nothing if it was taken while searching.
+        encounter_id: The encounter it belongs to, or nothing if it was taken while searching
+            or during a rewind.
         taken_at: The middle of the exposure.
         off_nadir_angle: Where the gimbal pointed, or nothing if that was not known.
         quality: The judgment made on board.

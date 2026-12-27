@@ -129,7 +129,8 @@ class EncounterReport:
         encounter_id: Never used twice in the mission.
         started_at: The first detection.
         ended_at: The start of the rewind.
-        time_visible: How long the plume could have been seen, computed from its position.
+        time_visible: How long the plume could have been seen, from the first detection to the
+            tracking end, computed from its position. It goes on counting after the plume was lost.
         time_tracked: How long it was in fact kept in view; at most `time_visible`.
     """
 

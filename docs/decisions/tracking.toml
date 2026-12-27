@@ -35,3 +35,13 @@ date = 2026-12-26
 question = """
 Neither document names a source. A clock that is one second wrong moves the target by about 7 km
 on the ground. Ask Aegis what the carrier provides."""
+
+[TRK-005]
+title = "A rewind makes two encounters independent"
+status = "settled"
+date = 2026-12-26
+decision = """
+An encounter lasts from the first detection of a plume until the gimbal reaches the tracking end,
+about 5 degrees off nadir. The gimbal then rewinds to the search angle, and may take images on the
+way. Every encounter therefore counts by itself towards TRK-001."""
+why = "Each encounter starts afresh, from the same angle and with a new detection."
