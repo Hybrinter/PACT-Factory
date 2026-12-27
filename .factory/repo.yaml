@@ -17,6 +17,7 @@ checks:
   - {id: rules, kind: static, run: "python -P tools/codecheck/rules.py", timeout: 5m}
   - {id: specs, kind: static, run: "python -P tools/codecheck/specs.py", timeout: 5m}
   - {id: decisions, kind: static, run: "python -P tools/codecheck/decisions.py", timeout: 5m}
+  - {id: settings, kind: static, run: "python -P tools/codecheck/books.py", timeout: 5m}
   - {id: imports, kind: static, run: "lint-imports --no-cache", timeout: 5m}
   - id: dependencies
     kind: static
