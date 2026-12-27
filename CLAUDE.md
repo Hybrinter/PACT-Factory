@@ -20,6 +20,14 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `strength` | Tests notice when a function is broken |
 
 - `fix` cannot shorten long strings or docstrings. Wrap those yourself.
+- Before reading many files or searching broadly, use SpannerCG to get exact line-numbered source,
+  call paths and blast radius in fewer tokens (MCP tool `spannercg_explore` when available, or CLI):
+  - `spannercg explore "<query>"` — relevant symbols' verbatim source, callers and tests.
+  - `spannercg node <symbol>` — one symbol's source and caller/callee trail.
+  - `spannercg callers <symbol>`, `spannercg callees <symbol>`, `spannercg impact <symbol>` —
+    dependencies and blast radius.
+  - `spannercg affected [files...]` — tests affected by changed source files.
+  - `spannercg sync` — update the local index after editing files.
 - Use the names in `docs/vocabulary.toml`. Rename only with `uv run tools/rename.py OLD NEW`.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
 - Read the decisions for your area in `docs/decisions/` first. Only the owner changes a settled one.
