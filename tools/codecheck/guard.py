@@ -74,6 +74,10 @@ WATCHED = (  # any change is reported, new files included
     WORDS,
     "docs/decisions/**",
 )
+# A number with a name in this code belongs in config/, unless it protects hardware or people.
+SHIPPED = tuple(
+    f"packages/{name}/src/**/*.py" for name in ("common", "flight", "ground", "training")
+)
 # What is there must stay. New ones are fine: a finished feature brings the tests that the owner
 # approved with its brief.
 APPROVED = ("tests/acceptance/**",)
@@ -453,6 +457,36 @@ def hidden(path: str, new: str) -> Iterator[str]:
         yield "is code to ship that the checks would take for a test"
 
 
+def numbers(source: str) -> dict[str, object]:
+    """Read the numbers that a Python file names at its top level, such as `LIMIT = 21 * 24`."""
+    try:
+        body = ast.parse(source).body
+    except SyntaxError:
+        return {}
+    return {
+        ast.unparse(target): ast.unparse(node.value)
+        for node in body
+        if isinstance(node, ast.Assign | ast.AnnAssign) and node.value
+        for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+        if any(
+            isinstance(part, ast.Constant) and type(part.value) in {int, float}
+            for part in ast.walk(node.value)
+        )
+    }
+
+
+def number_changes(path: str, old: str, new: str) -> Iterator[Change]:
+    """Report every named number in code that ships, so that none stays out of config/ unseen."""
+    if not is_any(path, SHIPPED):
+        return
+    before, after = numbers(old), numbers(new)
+    for name in differing(before, after):
+        said = f"the number `{name}` {change(before.get(name), after.get(name))}"
+        if name not in before:
+            said += "; it belongs in config/ unless it protects hardware or people"
+        yield Change(CONFIG, path, said)
+
+
 def keeper(path: str, old: str | None, new: str | None) -> Guard:
     """Choose the guard of a file of which every change counts."""
     if is_any(path, DECISIONS):
@@ -471,6 +505,7 @@ def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) 
     if is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
         guard = keeper(path, old, new)
         yield from (Change(guard, path, said, whole=True) for said in watched(path, old, new))
+    yield from number_changes(path, old or "", new or "")
     yield from (Change(CHECKER, path, said) for said in side_effects(path, old, new, banned))
 
 
@@ -612,8 +647,11 @@ def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
         found = differing(before, after) + [f"{name} (no longer retired)" for name in freed]
     elif guard is CONFIG and is_any(path, VALUES):
         found = named_settings(path, old, new)
-    elif guard is UNIT or guard is CONFIG:
+    elif guard is UNIT:
         found = differing(types(old), types(new))
+    elif guard is CONFIG:
+        found = differing(numbers(old), numbers(new))
+        found += differing(types(old), types(new)) if is_any(path, CONFIGURED) else []
     return found or [PurePosixPath(path).name or "settings of ruff"]
 
 

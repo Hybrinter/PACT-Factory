@@ -362,6 +362,31 @@ def test_a_changed_setting_is_shown_with_both_values(old: str, new: str, said: s
 
 
 @pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ("A = 1", "A = 2", ["the number `A` changed from `1` to `2`"]),
+        ("A: float = 0.5", "", ["the number `A` was removed"]),
+        ("", "A = B = Seconds(21 * 24)", ["the number `A` was added", "the number `B` was added"]),
+        ("", "A = {'x': 1.5}", ["the number `A` was added"]),
+        ("A = 1", "\nA = 1  # moved", []),
+        ("", "A = 'text'\nB = True\nC: int\ndef f():\n    x = 1", []),
+        ("A = 1", "A = (", ["the number `A` was removed"]),
+    ],
+)
+def test_a_named_number_in_code_is_reported(old: str, new: str, said: list[str]) -> None:
+    found = list(guard.file_changes(CODE, old, new, set()))
+    assert [text for text in said if text not in "\n".join(map(str, found))] == []
+    assert [change.guard.name for change in found] == ["config-guard"] * len(said)
+    names = guard.summary(guard.CONFIG, found, {CODE: old}, {CODE: new})
+    assert names == [text.split("`")[1] for text in said]
+
+
+@pytest.mark.parametrize("path", ["packages/bench/src/pact/bench/a.py", "tests/test_a.py"])
+def test_numbers_of_the_bench_and_of_tests_are_not_reported(path: str) -> None:
+    assert list(guard.file_changes(path, "", "A = 1", set())) == []
+
+
+@pytest.mark.parametrize(
     ("value", "reason", "told"),
     [
         ("3", "old", ["config-guard"]),
