@@ -24,7 +24,7 @@ retired = ["contact_timer", "dead_man_switch"]
 
 [diagnosis_mode]
 means = "One small movement, one search for the reference mark or a few raw images, by order. It then ends in safe mode by itself."
-not = "Initialization, which neither moves nor takes images."
+not = "Initialization, which checks the whole payload after a start."
 
 [disturbance]
 means = "A failure that the payload gets over by itself, without leaving its mode. The ground hears of it."
@@ -51,7 +51,7 @@ means = "A failure after which the payload must not go on by itself. It ends eve
 not = "A disturbance, which the payload handles alone."
 
 [initialization_mode]
-means = "Checks of devices, drives, files and processes, by order. Nothing moves, and it ends in safe mode by itself."
+means = "Checks of devices, drives, files and processes, by order, with a search for the reference mark if the position is not known. It ends in safe mode by itself."
 not = "The start of the payload, which leads to safe mode and waits there."
 
 [matched_pair]

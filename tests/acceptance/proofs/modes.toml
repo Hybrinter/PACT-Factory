@@ -35,7 +35,7 @@ why = "Each step needs an order of its own."
 
 [danger]
 means = "Movement that nobody ordered, or three weeks without contact."
-initialization = "stays"
+initialization = "safe"
 safe = "stays"
 standby = "safe"
 stow = "safe"
@@ -51,7 +51,7 @@ standby = "safe"
 stow = "safe"
 observing = "safe"
 diagnosis = "safe"
-why = "A stow cannot go on without the gimbal."
+why = "A stow cannot go on without the gimbal. In an initialization only the search ends, and the other checks go on."
 
 [new_other_fault]
 means = "Camera, model, settings, heat and so on, not on the list yet."
@@ -75,7 +75,7 @@ why = "The ground knew it when it gave the order. Observing begins with an empty
 
 [order_safe]
 means = "The ground orders safe mode. No proof is needed."
-initialization = "stays"
+initialization = "safe"
 safe = "stays"
 standby = "safe"
 stow = "safe"
@@ -84,14 +84,14 @@ diagnosis = "safe"
 why = "Stopping must always work."
 
 [order_initialization]
-means = "The ground orders the checks, and has seen every fault."
+means = "The ground orders the checks and the search for the position, and has seen every fault."
 initialization = "stays"
 safe = "initialization"
 standby = "refused"
 stow = "refused"
 observing = "refused"
 diagnosis = "refused"
-why = "Checks begin where nothing moves (SAF-018)."
+why = "It may move the gimbal, so it begins only by order and only from safe mode (SAF-018)."
 
 [order_standby]
 means = "The ground orders standby, and has seen every fault."
@@ -114,7 +114,7 @@ diagnosis = "stow"
 why = "It may be needed for an EVA, so it does not wait for an initialization (SAF-005)."
 
 [order_observe]
-means = "The ground orders observing and has seen every fault. An initialization has ended since the start, and the observer is ready with the named settings."
+means = "The ground orders observing and has seen every fault. An initialization was completed since the start, the position is known, and the observer is ready with the named settings."
 initialization = "refused"
 safe = "observing"
 standby = "observing"
@@ -124,7 +124,7 @@ diagnosis = "refused"
 why = "The settings have to be those that the ground expects (DAT-009)."
 
 [order_diagnosis]
-means = "The ground orders one movement or a few images, and has seen every fault. An initialization has ended since the start."
+means = "The ground orders one movement or a few images, and has seen every fault. An initialization was completed since the start."
 initialization = "refused"
 safe = "diagnosis"
 standby = "refused"

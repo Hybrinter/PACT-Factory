@@ -147,8 +147,8 @@ status = "settled"
 date = 2026-12-27
 decision = """
 `motion` numbers each new kind of fault. A listed one is only counted, except a danger, which is new
-every time. Observing clears the list. A stow, or a movement in diagnosis, clears dangers and faults
-of the gimbal; other orders clear nothing. What is still broken is listed again."""
+every time. Observing clears the list. A stow, initialization or a movement in diagnosis clears
+dangers and faults of the gimbal; other orders nothing. What is still broken is listed again."""
 why = """
 A new fault cannot hide behind an old one, and one that comes and goes cannot make every order
 outdated. Clearing them one by one would cost a contact each."""
@@ -165,16 +165,16 @@ If the cameras moved without an order and `motion` then crashed, the ground woul
 empty list and move them again."""
 
 [SAF-018]
-title = "Initialization checks the payload when the ground orders it"
+title = "Initialization finds the gimbal's position and checks the payload"
 status = "settled"
 date = 2026-12-27
 decision = """
-From safe mode, an order starts checks of devices, drives, files and processes. Nothing moves, and
-no image is taken. It ends in safe mode after 60 seconds at most; what failed or stayed silent is a
-fault. Observing and diagnosis need one since the last start, a stow and standby do not."""
+From safe mode, an order starts checks of devices, drives, files and processes. If the position is
+not known, the gimbal searches for its reference mark. It ends in safe mode after 2 minutes at most.
+Observing and diagnosis need one after every start, a stow and standby do not."""
 why = """
-A restart then leads to nothing by itself. A stow must not wait for a broken camera, nor new
-settings for damaged ones."""
+After a power cut only a movement can find the position, so the ground has to order it. From nadir
+the search takes 87 seconds. A stow for an EVA must not wait for the other checks."""
 
 [SAF-019]
 title = "Diagnosis takes one small step per order"
