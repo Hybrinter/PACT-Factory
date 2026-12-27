@@ -1,0 +1,56 @@
+{
+  "architecture": {
+    "meaning": "Which of the known network designs to use.",
+    "value": "unet",
+    "unit": "none",
+    "status": "provisional",
+    "source": "assumed",
+    "reason": "not recorded",
+    "revisit": "A test or a measurement supports a value."
+  },
+  "tile_size": {
+    "meaning": "The height and width in pixels of the tiles that it learns from.",
+    "value": 256,
+    "unit": "px",
+    "status": "provisional",
+    "source": "assumed",
+    "reason": "not recorded",
+    "revisit": "A test or a measurement supports a value."
+  },
+  "epochs": {
+    "meaning": "How often it sees every sample, at most.",
+    "value": 100,
+    "unit": "none",
+    "status": "provisional",
+    "source": "assumed",
+    "reason": "not recorded",
+    "revisit": "A test or a measurement supports a value."
+  },
+  "batch_size": {
+    "meaning": "How many tiles it sees before each correction.",
+    "value": 16,
+    "unit": "none",
+    "status": "provisional",
+    "source": "assumed",
+    "reason": "not recorded",
+    "revisit": "A test or a measurement supports a value."
+  },
+  "learning_rate": {
+    "meaning": "How strongly each correction changes it.",
+    "value": 0.001,
+    "unit": "none",
+    "status": "provisional",
+    "source": "assumed",
+    "reason": "not recorded",
+    "revisit": "A test or a measurement supports a value."
+  },
+  "seed": {
+    "meaning": "The same one repeats a training as closely as the GPU allows.",
+    "value": 1,
+    "unit": "none",
+    "status": "provisional",
+    "source": "assumed",
+    "reason": "not recorded",
+    "revisit": "A test or a measurement supports a value."
+  }
+}

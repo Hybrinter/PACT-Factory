@@ -1,0 +1,271 @@
+"""A settings book must explain every setting, and nothing in it may contradict the code."""
+
+import json
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+
+from codecheck import books
+
+CODE = '''
+class Inner:
+    """What to look for.
+
+    Attributes:
+        gap: How long an image may show
+            no plume.
+        smallest: The fewest pixels.
+        name: Of the model.
+        angle: From straight down.
+        room_bytes: Space to keep.
+    """
+
+    gap: Seconds
+    smallest: int
+    name: str
+    angle: Radians
+    room_bytes: int
+
+    def check(self) -> None:
+        local: Seconds = 1
+
+class Configuration:
+    """All.
+
+    Attributes:
+        inner: More.
+        share: From 0 to 1.
+    """
+
+    inner: Inner
+    share: Unitless
+'''
+type Fields = dict[str, object]
+
+
+def setting(meaning: str, value: object, unit: str, **more: object) -> Fields:
+    fields: Fields = {
+        "meaning": meaning,
+        "value": value,
+        "unit": unit,
+        "status": "provisional",
+        "source": "simulated: docs/report.md",
+        "reason": "not recorded",
+        "revisit": "It is measured.",
+    }
+    return {name: found for name, found in (fields | more).items() if found is not None}
+
+
+def book(**gap: object) -> dict[str, Fields]:
+    return {
+        "inner": {
+            "gap": setting("How long an image may show no plume.", 15, "s") | gap,
+            "smallest": setting("The fewest pixels.", 20, "px"),
+            "name": setting("Of the model.", "first", "none"),
+            "angle": setting("From straight down.", 5.5, "deg"),
+            "room_bytes": setting("Space to keep.", 9, "byte"),
+        },
+        "share": setting("From 0 to 1.", 1, "none"),
+    }
+
+
+def build(root: Path, text: str) -> Path:
+    path, _ = books.RECORDS["flight"]
+    for name, content in {
+        path: CODE,
+        "docs/report.md": "",
+        "docs/decisions/tracking.toml": "[TRK-006]\n",
+        "tests/test_gap.py": "def test_gap(): ...\n",
+        "config/flight.json": text,
+    }.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(content, encoding="utf-8")
+    return root
+
+
+def messages(root: Path, content: str | Mapping[str, object]) -> list[str]:
+    text = content if isinstance(content, str) else books.layout(books.complete({**content}, {}))
+    return [f"{found.rule} {found.message}" for found in books.check(build(root, text))]
+
+
+def without(name: str, **more: object) -> dict[str, Fields]:
+    content = book()
+    gap = setting("How long an image may show no plume.", 15, "s") | more
+    content["inner"]["gap"] = {key: value for key, value in gap.items() if key != name}
+    return content
+
+
+def test_a_complete_book_passes(tmp_path: Path) -> None:
+    assert messages(tmp_path, book()) == []
+
+
+@pytest.mark.parametrize(
+    "gap",
+    [
+        {"decision": "TRK-006", "reason": "TRK-006 needs it."},
+        {"source": "assumed"},
+        {"source": "document: https://example.org/a/b"},
+        {"source": "simulated: docs/report.md#table 3"},
+        {"status": "settled"},
+        {"status": "settled", "source": "assumed", "test": "tests/test_gap.py::test_gap"},
+        {"value": 0.5},
+    ],
+)
+def test_what_a_setting_may_say(tmp_path: Path, gap: Fields) -> None:
+    assert messages(tmp_path, book(**gap)) == []
+
+
+@pytest.mark.parametrize(
+    ("gap", "said"),
+    [
+        ({"status": "assumed"}, "SHAPE inner.gap: `status` has to be one of open, provisional,"),
+        ({"status": ["open"]}, "SHAPE inner.gap: `status` has to be one of"),
+        ({"note": "x"}, "SHAPE inner.gap: a value that is provisional has no `note`"),
+        ({"bench": 3}, "SHAPE inner.gap: a value that is provisional has no `bench`"),
+        ({"reason": " "}, "SHAPE inner.gap: `reason` has to be text"),
+        ({"reason": ["a"]}, "SHAPE inner.gap: `reason` has to be text"),
+        ({"reason": "x" * 241}, "LONG inner.gap: `reason` has 241 characters; 240 are allowed"),
+        ({"source": "owner: " + "x" * 114}, "LONG inner.gap: `source` has 121 characters"),
+        ({"value": "15"}, "VALUE inner.gap: `value` has to be of the type `Seconds`"),
+        ({"value": True}, "VALUE inner.gap: `value` has to be of the type `Seconds`"),
+        ({"value": None}, "VALUE inner.gap: `value` has to be of the type `Seconds`"),
+        ({"unit": "ms"}, "VALUE inner.gap: `unit` has to be `s`"),
+        ({"source": "docs/report.md"}, "SOURCE inner.gap: `source` has to start with one of"),
+        ({"source": "measured:"}, "SOURCE inner.gap: `source` has to say where it was measured"),
+        ({"source": "document: docs/no.md"}, "SOURCE inner.gap: there is no file `docs/no.md`"),
+        ({"test": "tests/test_gap.py::test_x"}, "SOURCE inner.gap: there is no test"),
+        ({"decision": "TRK-007"}, "SOURCE inner.gap: there is no decision TRK-007"),
+        ({"reason": "As in TRK-007."}, "SOURCE inner.gap: there is no decision TRK-007"),
+        ({"status": "settled", "source": "assumed"}, "SOURCE inner.gap: a guess is settled only"),
+        ({"meaning": "Something else."}, "RECORD inner.gap: run `uv run tools/fix.py` to copy"),
+    ],
+)
+def test_what_a_setting_may_not_say(tmp_path: Path, gap: Fields, said: str) -> None:
+    found = messages(tmp_path, book(**gap))
+    assert len(found) == 1
+    assert found[0].startswith(said)
+
+
+@pytest.mark.parametrize("name", ["unit", "source", "reason", "revisit"])
+def test_no_field_may_be_left_out(tmp_path: Path, name: str) -> None:
+    said = f"SHAPE inner.gap: a value that is provisional needs `{name}`"
+    assert said in messages(tmp_path, without(name))
+
+
+def test_an_open_value_is_null_and_may_have_a_stand_in(tmp_path: Path) -> None:
+    fields = {"status": "open", "value": None, "bench": 15}
+    assert messages(tmp_path, without("source", **fields)) == []
+    assert messages(tmp_path, without("source", **fields | {"value": 15})) == [
+        "SHAPE inner.gap: a value that is open has to be null; a number for tests goes in `bench`"
+    ]
+    assert messages(tmp_path, without("source", **fields | {"bench": "x"})) == [
+        "VALUE inner.gap: `bench` has to be of the type `Seconds`"
+    ]
+
+
+def test_the_book_has_the_settings_of_the_record(tmp_path: Path) -> None:
+    content: Fields = {**book(), "extra": setting("Not in the code.", 1, "none")}
+    del content["share"]
+    assert messages(tmp_path, content) == [
+        "RECORD share: this setting is missing",
+        "RECORD extra: the code has no such setting",
+    ]
+    assert messages(tmp_path, {**book(), "share": 1}) == [
+        "SHAPE share: a setting has fields, such as `value` and `unit`"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("[]", "the file has to hold one object"),
+        ("{", "cannot be read"),
+        ('{"a": 1, "a": 2}', "`a` is there twice"),
+        ('{"inner.gap": 1}', "`inner.gap` has to be a name as in Python, without dots"),
+        ('{"a": NaN}', "NaN is not a number in JSON"),
+        ('{"a": 1} // why', "cannot be read"),
+        (json.dumps(book()), "run `uv run tools/fix.py` to lay it out"),
+    ],
+)
+def test_a_file_that_misleads_is_refused(tmp_path: Path, text: str, said: str) -> None:
+    found = messages(tmp_path, text)
+    assert len(found) == 1
+    assert said in found[0]
+
+
+@pytest.mark.parametrize("value", ["1e999", "-1e999"])
+def test_a_number_is_finite(tmp_path: Path, value: str) -> None:
+    text = books.layout(book()).replace('"value": 15,', f'"value": {value},')
+    assert "VALUE inner.gap: `value` has to be of the type `Seconds`" in messages(tmp_path, text)
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "expected"),
+    [
+        ("flight.tracking.entry_angle", "Radians", ("deg",)),
+        ("flight.tracking.confirmation_distance", "Radians", ("rad",)),
+        ("flight.pointing.correction", "RadiansPerSecond", ("rad/s",)),
+        ("flight.pointing.error_duration", "Seconds", ("s",)),
+        ("flight.storage.drive_bytes", "int", ("byte",)),
+        ("flight.x", "Kelvin", ()),
+    ],
+)
+def test_each_setting_has_one_unit(name: str, kind: str, expected: tuple[str, ...]) -> None:
+    assert books.units(name, kind) == expected
+
+
+def test_a_type_without_a_unit_is_reported(tmp_path: Path) -> None:
+    root = build(tmp_path, books.layout(book()))
+    path = root / books.RECORDS["flight"][0]
+    path.write_text(CODE.replace("gap: Seconds", "gap: Kelvin"), encoding="utf-8")
+    assert [found.message for found in books.check(root)] == [
+        "inner.gap: this check knows no unit for the type `Kelvin`"
+    ]
+
+
+def test_a_finding_names_the_line_of_its_setting(tmp_path: Path) -> None:
+    text = books.layout(book(unit="ms"))
+    found = books.check(build(tmp_path, text))
+    assert [text.splitlines()[one.line - 1].strip() for one in found] == ['"gap": {']
+
+
+def test_fixing_copies_the_meaning_and_lays_out(tmp_path: Path) -> None:
+    content = book(meaning="Old.")
+    content["share"] = dict(reversed(content["share"].items()))
+    del content["share"]["meaning"]
+    root = build(tmp_path, json.dumps(content))
+    assert books.main(["--write", str(root)]) == 0
+    assert (root / "config/flight.json").read_text(encoding="utf-8") == books.layout(book())
+    assert books.check(root) == []
+
+
+def test_fixing_leaves_alone_what_it_cannot_read(tmp_path: Path) -> None:
+    root = build(tmp_path, '{"a": 1, "a": 2}')
+    assert books.main(["--write", str(root)]) == 0
+    assert (root / "config/flight.json").read_text(encoding="utf-8") == '{"a": 1, "a": 2}'
+
+
+def test_only_books_belong_in_the_folder(tmp_path: Path) -> None:
+    root = build(tmp_path, books.layout(book()))
+    (root / "config/notes.md").touch()
+    assert [found.path for found in books.check(root)] == ["config/notes.md"]
+
+
+def test_the_exit_code_tells_missing_books_from_problems(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert books.main([str(tmp_path)]) == 0
+    root = build(tmp_path, books.layout(book()))
+    assert books.main([str(root)]) == 2
+    monkeypatch.setattr(books, "RECORDS", {"flight": books.RECORDS["flight"]})
+    assert books.main([str(root)]) == 0
+    assert messages(root, book(unit="ms")) != []
+    assert books.main([str(root)]) == 1
+
+
+def test_the_records_of_this_repository_can_be_read() -> None:
+    root = Path(__file__).resolve().parents[2]
+    names = books.in_code(root, "flight")
+    assert "tracking.exit_angle" in names
+    assert [name for name, said in names.items() if not said.meaning] == []

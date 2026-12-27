@@ -1,5 +1,7 @@
 """Fix what can be fixed without judgment: formatting, import order and other safe corrections.
 
+It also copies what each setting means from the code into the settings books in config/.
+
 uv run tools/fix.py            Fix every file.
 uv run tools/fix.py --edited   Format the one file that a Claude Code hook names on stdin.
 uv run tools/fix.py --commit   Fix the files about to be committed, and stop if any changed.
@@ -11,6 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+BOOKS = [sys.executable, "-P", "tools/codecheck/books.py"]
 
 
 def ruff(*arguments: str) -> int:
@@ -65,7 +68,8 @@ def main(arguments: list[str]) -> int:
         return edited()
     if arguments == ["--commit"]:
         return commit()
-    return fix(arguments or ["."])
+    code = fix(arguments or ["."])
+    return subprocess.run([*BOOKS, "--write"], cwd=ROOT, check=False).returncode or code
 
 
 if __name__ == "__main__":

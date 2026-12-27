@@ -5,7 +5,8 @@
 SHAPE  Every decision has the fields that its status needs, and no others.
 LONG   No field is longer than its limit, and no line is longer than 100 characters. If one does
        not fit, keep what matters most, or split the decision. Do not move the rest elsewhere.
-LINK   The code, tests and decisions that a decision names exist.
+LINK   The code, tests and decisions that a decision names exist. Numbers belong in the settings
+       books in config/, where each setting can name its decision.
 
 It cannot tell whether a decision is right, or whether the code follows it. The exit code is 0
 when nothing was found, 1 when something was, and 2 when an area has no decisions.
@@ -158,6 +159,12 @@ def numbers(area: str, keys: list[str]) -> list[str]:
     bad = [key for key in keys if not re.fullmatch(rf"{prefix}-\d{{3}}", key)]
     found = [f"[{key}] write the number as {prefix}-001" for key in bad]
     return found or ([] if keys == sorted(keys) else ["put the decisions in order of number"])
+
+
+def numbers_in(root: Path) -> set[str]:
+    """List the numbers of all decisions."""
+    paths = sorted((root / FOLDER).glob("*.toml"))
+    return {key for path in paths for key in tomllib.loads(path.read_text(encoding="utf-8"))}
 
 
 def check(root: Path) -> list[Finding]:

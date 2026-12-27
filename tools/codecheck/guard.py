@@ -3,7 +3,7 @@
     python tools/codecheck/guard.py                 The working tree against origin/main.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
-Each change belongs to one of five guards, and each guard has a label of its own. The owner can so
+Each change belongs to one of six guards, and each guard has a label of its own. The owner can so
 accept a decision and send back a change to a check that came with it. A change that fits no other
 guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
@@ -40,6 +40,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import yaml
 
+from codecheck import books
 from codecheck.scope import is_any
 
 if TYPE_CHECKING:
@@ -51,6 +52,13 @@ WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
 DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
 UNITS = ("packages/*/src/**/units.py",)
+BOOKS = ("config/*.json",)
+# The values, and the code that says what each means, in which range it may lie and how it is read.
+CONFIGURED = (
+    "config/**",
+    "packages/common/src/pact/common/contracts/configuration.py",
+    "packages/common/src/pact/common/settings_file.py",
+)
 WATCHED = (  # any change is reported, new files included
     "tools/**",
     ".factory/**",
@@ -63,8 +71,13 @@ WATCHED = (  # any change is reported, new files included
     ".python-version",
     "**/.gitattributes",
     *UNITS,
+    *CONFIGURED,
     WORDS,
     "docs/decisions/**",
+)
+# A number with a name in this code belongs in config/, unless it protects hardware or people.
+SHIPPED = tuple(
+    f"packages/{name}/src/**/*.py" for name in ("common", "flight", "ground", "training")
 )
 # What is there must stay. New ones are fine: a finished feature brings the tests that the owner
 # approved with its brief.
@@ -125,7 +138,13 @@ UNIT = Guard(
     "The check `specs` relies on these types, and does not check this file for bare numbers.",
 )
 ACCEPTANCE = Guard("acceptance-guard", "acceptance-change", "Approved tests")
-GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE)
+CONFIG = Guard(
+    "config-guard",
+    "config-change",
+    "Settings",
+    "Merging this sends nothing to the payload.",
+)
+GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG)
 
 
 @dataclass(frozen=True)
@@ -387,7 +406,8 @@ def watched(path: str, old: str | None, new: str | None) -> Iterator[str]:
     elif old is None:
         yield "was added"
     else:
-        found = list(settings(path, old, new))
+        compared = book_changes if is_any(path, BOOKS) else settings
+        found = list(compared(path, old, new))
         detail = outline(old, new) if path.endswith(".py") else ""
         yield from found or [detail or "changed"]
 
@@ -432,6 +452,36 @@ def hidden(path: str, new: str) -> Iterator[str]:
         yield "is code to ship that the checks would take for a test"
 
 
+def numbers(source: str) -> dict[str, object]:
+    """Read the numbers that a Python file names at its top level, such as `LIMIT = 21 * 24`."""
+    try:
+        body = ast.parse(source).body
+    except SyntaxError:
+        return {}
+    return {
+        ast.unparse(target): ast.unparse(node.value)
+        for node in body
+        if isinstance(node, ast.Assign | ast.AnnAssign) and node.value
+        for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+        if any(
+            isinstance(part, ast.Constant) and type(part.value) in {int, float}
+            for part in ast.walk(node.value)
+        )
+    }
+
+
+def number_changes(path: str, old: str, new: str) -> Iterator[Change]:
+    """Report every named number in code that ships, so that none stays out of config/ unseen."""
+    if not is_any(path, SHIPPED):
+        return
+    before, after = numbers(old), numbers(new)
+    for name in differing(before, after):
+        said = f"the number `{name}` {change(before.get(name), after.get(name))}"
+        if name not in before:
+            said += "; it belongs in config/ unless it protects hardware or people"
+        yield Change(CONFIG, path, said)
+
+
 def keeper(path: str, old: str | None, new: str | None) -> Guard:
     """Choose the guard of a file of which every change counts."""
     if is_any(path, DECISIONS):
@@ -440,6 +490,8 @@ def keeper(path: str, old: str | None, new: str | None) -> Guard:
         return VOCABULARY
     if is_any(path, UNITS) and old is not None and new is not None:
         return UNIT  # a new file of this name would be exempt from a rule, so that is for CHECKER
+    if is_any(path, CONFIGURED):
+        return CONFIG
     return ACCEPTANCE if is_any(path, APPROVED) else CHECKER
 
 
@@ -448,6 +500,7 @@ def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) 
     if is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
         guard = keeper(path, old, new)
         yield from (Change(guard, path, said, whole=True) for said in watched(path, old, new))
+    yield from number_changes(path, old or "", new or "")
     yield from (Change(CHECKER, path, said) for said in side_effects(path, old, new, banned))
 
 
@@ -465,6 +518,74 @@ def side_effects(path: str, old: str | None, new: str | None, banned: set[str]) 
         yield "can override a tool's settings or change which tests run"
     yield from hidden(path, new)
     yield from suppressions(path, old, new, banned)
+
+
+def book_settings(path: str, text: str) -> dict[str, dict[str, object]]:
+    """Read the fields of every setting in a book: `flight.tracking.exit_angle`."""
+    found = books.settings(books.read(text)) if text else {}
+    return {
+        f"{PurePosixPath(path).stem}.{name}": cast("dict[str, object]", fields)
+        if isinstance(fields, dict)
+        else {"value": fields}
+        for name, fields in found.items()
+    }
+
+
+def amount(fields: Mapping[str, object], key: str = "value") -> str:
+    """Show a value with its unit."""
+    unit = fields.get("unit")
+    return f"`{fields.get(key)}`" + (f" {unit}" if unit not in {None, books.NO_UNIT} else "")
+
+
+def unlike(old: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
+    """List the settings that differ in any field. Python takes `1` and `true` for equal."""
+    names = old.keys() | new.keys()
+    return sorted(name for name in names if repr(old.get(name)) != repr(new.get(name)))
+
+
+def setting_change(old: Mapping[str, object], new: Mapping[str, object]) -> str:
+    """Say how one setting changed: first what counts most, last the mere explanations."""
+    changed = {key for key in old.keys() | new.keys() if repr(old.get(key)) != repr(new.get(key))}
+    said: list[str] = []
+    if changed & {"value", "unit"}:
+        said.append(f"changed from {amount(old)} to {amount(new)}")
+        if "source" not in changed and new.get("source") is not None:
+            said.append(f"but its source is still `{new['source']}`")
+    if "status" in changed:
+        said.append(f"was {old.get('status')} and is now {new.get('status')}")
+        if new.get("status") == "settled":
+            said.append(f"with the source `{new.get('source')}`")
+    if "bench" in changed:
+        said.append(f"is tested with {amount(new, 'bench')} instead of {amount(old, 'bench')}")
+    if rest := changed - {"value", "unit", "status", "bench"}:
+        said.append(f"has another {show(rest)}")
+    return ", ".join(said)
+
+
+def book_changes(path: str, old: str, new: str) -> Iterator[str]:
+    """Report every setting of a book that differs."""
+    before = readable(path, old)
+    try:
+        after = book_settings(path, new)
+    except ValueError as error:
+        yield f"cannot be read: {error}"
+        return
+    for name in unlike(before, after):
+        if name not in before:
+            fields = after[name]
+            yield f"`{name}` was added as {amount(fields)}, {fields.get('status')}"
+        elif name not in after:
+            yield f"`{name}` was removed"
+        else:
+            yield f"`{name}` {setting_change(before[name], after[name])}"
+
+
+def readable(path: str, text: str) -> dict[str, dict[str, object]]:
+    """Read the settings of a book, or nothing if it cannot be read."""
+    try:
+        return book_settings(path, text)
+    except ValueError:
+        return {}
 
 
 def unseen(files: Files) -> set[str]:
@@ -557,8 +678,13 @@ def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
         before, after = top_level(old), top_level(new)
         freed = sorted(retired(before) - retired(after))
         found = differing(before, after) + [f"{name} (no longer retired)" for name in freed]
+    elif guard is CONFIG and is_any(path, BOOKS):
+        found = unlike(readable(path, old), readable(path, new))
     elif guard is UNIT:
         found = differing(types(old), types(new))
+    elif guard is CONFIG:
+        found = differing(numbers(old), numbers(new))
+        found += differing(types(old), types(new)) if is_any(path, CONFIGURED) else []
     return found or [PurePosixPath(path).name or "settings of ruff"]
 
 

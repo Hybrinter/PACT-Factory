@@ -59,8 +59,9 @@ class ObserverLoop:
     def step(self, received: Sequence[MotionReport | ObserverCommand]) -> list[ObserverMessage]:
         """Take and examine at most one pair, then ask for the next angle.
 
-        A new model has to pass `may_fly` on the examples kept on board; otherwise the former one
-        stays. An `EncounterReport` waits until its encounter can no longer go on (TRK-006).
+        New settings count only if the model that they name passes `may_fly` on the examples kept
+        on board; otherwise the former settings and model stay. An `EncounterReport` waits until its
+        encounter can no longer go on (TRK-006).
 
         Devices or a model that fail become a problem in `ObserverHealth`, not an error;
         a fault also becomes a `FaultNotice` for `motion` (SAF-010).

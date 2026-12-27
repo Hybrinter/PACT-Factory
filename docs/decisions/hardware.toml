@@ -58,3 +58,25 @@ date = 2026-12-26
 question = """
 The vacuum version allows 120 s at once and half of the time overall. Does slow tracking count in
 full? If so, what limits an encounter, and how long does the motor rest after it?"""
+
+[HAR-007]
+title = "The gimbal never turns faster than 5 degrees per second"
+status = "settled"
+date = 2026-12-27
+decision = """
+The driver lowers every speed to this just before it goes to the gimbal's controller, and moves only
+after the controller has confirmed its speed. No setting and no command can change the limit. In
+addition, `motion` has a lower limit for each mode."""
+why = """
+The stage can do more than 360 degrees per second. The limit keeps its energy, its power and the
+forces on the cameras small, even if other code is wrong."""
+code = ["pact.flight.drivers.xdc.limit_value"]
+
+[HAR-008]
+title = "How hard may the gimbal accelerate?"
+status = "open"
+date = 2026-12-27
+question = """
+A limit on speed does not limit the force of a start or stop. The controller has settings for
+acceleration, but its manual contradicts itself about their unit and default. What can the cameras
+take, and what does the stage do on the bench?"""

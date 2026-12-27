@@ -1,22 +1,21 @@
 """Fitting everything that goes up into what the uplink allows (DAT-001)."""
 
 from pact.common.contracts.sending import Outgoing
+from pact.ground.settings import GroundSettings
 
-WEEKDAY_BYTES = 5_000_000
 
-
-def weekdays_needed(size: int, reserved: int) -> int:
+def weekdays_needed(size: int, settings: GroundSettings) -> int:
     """Work out how long an upload takes, for example to choose between models (TRK-002).
 
     Args:
         size: Of the file in bytes.
-        reserved: Bytes of each weekday to keep free for commands and orbit data.
+        settings: The bytes of a weekday, and how many of them to keep free.
 
     Returns:
         Whole weekdays, at least 1.
 
     Raises:
-        ValueError: If the reserve leaves nothing for the file.
+        ValueError: If `size` is negative.
     """
     raise NotImplementedError
 

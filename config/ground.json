@@ -1,0 +1,38 @@
+{
+  "weekday_bytes": {
+    "meaning": "All that may go up on one weekday (DAT-001).",
+    "value": 5000000,
+    "unit": "byte",
+    "status": "settled",
+    "source": "document: the proposal, as DAT-001 says",
+    "reason": "The proposal gives this limit.",
+    "decision": "DAT-001"
+  },
+  "reserved_bytes": {
+    "meaning": "How much of that stays free for commands and orbit data; less than all.",
+    "value": 500000,
+    "unit": "byte",
+    "status": "provisional",
+    "source": "assumed",
+    "reason": "not recorded",
+    "revisit": "A test or a measurement supports a value."
+  },
+  "patience": {
+    "meaning": "How long the answer to a command may take before it counts as lost.",
+    "value": 86400,
+    "unit": "s",
+    "status": "provisional",
+    "source": "assumed",
+    "reason": "It is one day.",
+    "revisit": "A test or a measurement supports a value."
+  },
+  "share_in_view": {
+    "meaning": "For how much of the time a plume has to stay in view, above 0 and up to 1 (TRK-001).",
+    "value": 0.95,
+    "unit": "none",
+    "status": "settled",
+    "source": "owner: TRK-001",
+    "reason": "It can be tested before the flight and fits what the payload can do.",
+    "decision": "TRK-001"
+  }
+}

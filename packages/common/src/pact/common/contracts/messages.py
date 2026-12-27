@@ -2,12 +2,7 @@
 
 from dataclasses import dataclass
 
-from pact.common.contracts.commands import (
-    UseCalibration,
-    UseConfiguration,
-    UseModel,
-    UseOrbitData,
-)
+from pact.common.contracts.commands import UseConfiguration, UseOrbitData
 from pact.common.contracts.health import Mode, Problem
 from pact.common.contracts.images import ImageRecord
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
@@ -56,7 +51,7 @@ class ObserverCommand:
     """
 
     number: int
-    command: UseOrbitData | UseConfiguration | UseModel | UseCalibration
+    command: UseOrbitData | UseConfiguration
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -123,15 +118,16 @@ class ImageSaved:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class EncounterReport:
-    """How well the payload followed one plume. The success criteria count these (TRK-001).
+    """How well the payload kept plumes in view. Success is judged by this (TRK-001).
 
     Attributes:
         encounter_id: Never used twice in the mission.
         started_at: The first detection.
         ended_at: The start of rewind mode.
-        time_visible: How long the plume could have been seen, from the first detection to the
-            exit angle, computed from its position. It goes on counting after the plume was lost.
-        time_tracked: How long it was in fact kept in view; at most `time_visible`.
+        time_visible: How long at least one of its plumes could have been seen, from the first
+            detection to the exit angle, computed from their place. It goes on counting after they
+            were lost.
+        time_tracked: How long at least one was in fact kept in view; at most `time_visible`.
     """
 
     encounter_id: str
