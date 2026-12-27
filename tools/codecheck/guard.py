@@ -699,7 +699,19 @@ def summary(guard: Guard, found: Iterable[Change], old: Files, new: Files) -> li
     return list(dict.fromkeys(names))
 
 
-def explain(guard: Guard, found: Iterable[Change], base: str) -> str:
+def footing(files: Files) -> Iterator[str]:
+    """Count the settled values of each book that rest on a guess or a simulation, and name them."""
+    for path in sorted(path for path in files if is_any(path, BOOKS)):
+        try:
+            names, settled = books.weak(books.read(files[path]))
+        except ValueError:
+            continue
+        if names:
+            rest = f"{len(names)} of {settled} settled values rest on a guess or a simulation"
+            yield f"{path}: {rest}: {show(names)}"
+
+
+def explain(guard: Guard, found: Iterable[Change], base: str, new: Files) -> str:
     """List the changes under one guard, and how to undo them."""
     mine = [change for change in found if change.guard is guard]
     lines = [
@@ -713,6 +725,8 @@ def explain(guard: Guard, found: Iterable[Change], base: str) -> str:
         lines.append("  to undo the others: change back only what is listed")
     if guard.note:
         lines.append(f"  note: {guard.note}")
+    if guard is CONFIG:
+        lines += [f"  note: {said}" for said in footing(new)]
     return "\n".join(lines)
 
 
@@ -773,14 +787,15 @@ def main(arguments: list[str]) -> int:
         return 0
     try:
         base = shared_base(given.base or "origin/main", given.head or "HEAD")
-        found = changes(at_commit(base), at_commit(given.head) if given.head else on_disk())
+        new = at_commit(given.head) if given.head else on_disk()
+        found = changes(at_commit(base), new)
     except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
         print(f"could not compare: {error}")
         return 2
     print(f"protected changes: {len(found)}")
     for guard in GUARDS:
         if any(change.guard is guard for change in found):
-            print(f"\n{explain(guard, found, base)}")
+            print(f"\n{explain(guard, found, base, new)}")
             print(f"  to accept: the owner adds the label `{guard.label}` to the pull request")
     if found:
         print(
