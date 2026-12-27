@@ -20,6 +20,8 @@ TESTS = "tools/tests/test_rules.py"
 CODE = "packages/flight/src/pact/flight/hello.py"
 PACKAGE = "packages/flight/pyproject.toml"
 UNUSED = "DEP002" + (ROOT / PACKAGE).read_text(encoding="utf-8").partition("DEP002")[2]
+VALUES = "config/flight.toml"
+RECORDS = "packages/common/src/pact/common/contracts/configuration.py"
 APPROVED = "tests/acceptance/test_units_at_run_time.py"
 LOCK = "uv.lock"
 SIBLING = "pact-flight = { workspace = true }"
@@ -292,6 +294,12 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         (UNIT, "a", "b", ["unit-guard"]),
         (UNIT, "", "import os  # noqa: F401", ["unit-guard", "checker-guard"]),
         ("packages/new/src/pact/new/units.py", None, "", ["checker-guard"]),
+        (VALUES, "a = 1", "a = 2", ["config-guard"]),
+        (VALUES, None, "a = 1", ["config-guard"]),
+        (VALUES, "a = 1", None, ["config-guard"]),
+        ("config/new.json", None, "{}", ["config-guard"]),
+        (RECORDS, "a", "b", ["config-guard"]),
+        ("packages/common/src/pact/common/settings_file.py", "a", "b", ["config-guard"]),
         (APPROVED, "a", "b", ["acceptance-guard"]),
         (APPROVED, "a", None, ["acceptance-guard"]),
         (APPROVED, "", "import os  # noqa: F401", ["acceptance-guard", "checker-guard"]),
@@ -320,6 +328,10 @@ def test_every_change_has_the_right_guard(
         (UNIT, "class A: ...", "if x:\n    class B: ...\nclass A: ...", ["B"]),
         (UNIT, "type Unitless = float", "type Unitless = int", ["Unitless"]),
         (RULES, "a = 1", "a = 2", ["rules.py"]),
+        (VALUES, "x.a = 1\nb = 2", "x.a = 2\nb = 2\nc = 3", ["flight.c", "flight.x.a"]),
+        (VALUES, "a = 1", "a = 1 # now measured", ["flight.toml"]),
+        (VALUES, "a = 1", "a = ", ["flight.toml"]),
+        (RECORDS, "class A: ...", "class A:\n    x = 1", ["A"]),
     ],
 )
 def test_changes_are_named_as_the_owner_knows_them(
@@ -329,6 +341,46 @@ def test_changes_are_named_as_the_owner_knows_them(
     found = list(guard.file_changes(path, old, new, set()))
     expected = [f"DAT-00{number}" for number in names] if isinstance(names, str) else names
     assert guard.summary(found[0].guard, found, before, after) == expected
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ("a = 1", "a = 2", "`a` changed from `1` to `2`"),
+        ("a = 1", "a = true", "`a` changed from `1` to `True`"),
+        ("a = 'assumed 4'", "a = 4", "`a` changed from `assumed 4` to `4`"),
+        ("[t]\na = 1", "[t]\na = 1\nb = 2", "`t b` was added as `2`"),
+        ("[t]\na = 1\nb = 2", "[t]\na = 1", "`t b` was removed"),
+        ("a = 1", "a = 1 # now measured", "changed"),
+        ("a = 1", "a =", "cannot be read"),
+    ],
+)
+def test_a_changed_setting_is_shown_with_both_values(old: str, new: str, said: str) -> None:
+    found = [str(change) for change in guard.file_changes(VALUES, old, new, set())]
+    assert len(found) == 1
+    assert said in found[0]
+
+
+@pytest.mark.parametrize(
+    ("value", "reason", "told"),
+    [
+        ("3", "old", ["config-guard"]),
+        ("3", "new", []),
+        ("2", "old", []),
+        ("", "old", ["config-guard"]),
+    ],
+)
+def test_a_setting_that_leaves_its_decision_behind_is_reported(
+    value: str, reason: str, told: list[str]
+) -> None:
+    decision = "[DAT-001]\nstatus = 'settled'\nsettings = ['flight.t.a']\nwhy = '{}'\n"
+    old = {VALUES: "[t]\na = 2\nb = 1\n", MIXED: decision.format("old") + "[DAT-002]\n"}
+    text = f"[t]\na = {value}\nb = 5\n" if value else "[t]\nb = 5\n"
+    new = {VALUES: text, MIXED: decision.format(reason) + "[DAT-002]\n"}
+    found = list(guard.left_behind(old, new))
+    assert [change.guard.name for change in found] == told
+    for change in found:
+        assert str(change) == (f"{VALUES}: DAT-001 (settled) fixes `flight.t.a` and did not change")
 
 
 def test_a_file_that_was_skipped_before_is_not_reported_again() -> None:

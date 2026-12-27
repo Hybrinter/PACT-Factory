@@ -91,6 +91,9 @@ protected:
   - "tools/**" # the checkers themselves
   - "docs/decisions/**" # what the owner decided
   - "packages/*/src/**/units.py" # a new unit is the owner's decision
+  - "config/**" # the settings, and below what they mean and how they are read
+  - "packages/common/src/pact/common/contracts/configuration.py"
+  - "packages/common/src/pact/common/settings_file.py"
   - "pyproject.toml"
   - "uv.lock"
   - "**/pyproject.toml"

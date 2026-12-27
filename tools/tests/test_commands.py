@@ -187,6 +187,7 @@ def test_both_instruction_files_say_the_same() -> None:
 def test_builders_cannot_add_a_file_that_overrides_the_settings() -> None:
     protected = set(read(".factory/repo.yaml")["protected"])
     assert {f"**/{name}" for name in guard.OVERRIDES} - protected == set()
+    assert set(guard.CONFIGURED) - protected == set()
 
 
 def test_git_runs_the_hook() -> None:

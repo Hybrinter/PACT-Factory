@@ -290,4 +290,4 @@ def test_a_long_list_is_cut_to_what_fits() -> None:
 
 
 def test_every_guard_has_a_name_and_label_of_its_own() -> None:
-    assert len({guard.name for guard in GUARDS}) == len({guard.label for guard in GUARDS}) == 5
+    assert len({guard.name for guard in GUARDS}) == len({guard.label for guard in GUARDS}) == 6

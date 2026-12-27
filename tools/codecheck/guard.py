@@ -3,7 +3,7 @@
     python tools/codecheck/guard.py                 The working tree against origin/main.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
-Each change belongs to one of five guards, and each guard has a label of its own. The owner can so
+Each change belongs to one of six guards, and each guard has a label of its own. The owner can so
 accept a decision and send back a change to a check that came with it. A change that fits no other
 guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
@@ -51,6 +51,13 @@ WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
 DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
 UNITS = ("packages/*/src/**/units.py",)
+VALUES = ("config/*.toml",)
+# The values, and the code that says what each means, in which range it may lie and how it is read.
+CONFIGURED = (
+    "config/**",
+    "packages/common/src/pact/common/contracts/configuration.py",
+    "packages/common/src/pact/common/settings_file.py",
+)
 WATCHED = (  # any change is reported, new files included
     "tools/**",
     ".factory/**",
@@ -63,6 +70,7 @@ WATCHED = (  # any change is reported, new files included
     ".python-version",
     "**/.gitattributes",
     *UNITS,
+    *CONFIGURED,
     WORDS,
     "docs/decisions/**",
 )
@@ -125,7 +133,13 @@ UNIT = Guard(
     "The check `specs` relies on these types, and does not check this file for bare numbers.",
 )
 ACCEPTANCE = Guard("acceptance-guard", "acceptance-change", "Approved tests")
-GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE)
+CONFIG = Guard(
+    "config-guard",
+    "config-change",
+    "Settings",
+    "Merging this sends nothing to the payload.",
+)
+GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG)
 
 
 @dataclass(frozen=True)
@@ -274,6 +288,11 @@ def tool_settings(text: str) -> dict[Key, object]:
     return {key: value for key, value in found.items() if any(matches(key, s) for s in SETTINGS)}
 
 
+def toml_settings(text: str) -> dict[Key, object]:
+    """Read every setting in a TOML file."""
+    return flatten(tomllib.loads(text)) if text else {}
+
+
 def yaml_settings(text: str) -> dict[Key, object]:
     """Read every setting in a YAML file."""
     return flatten(cast("object", yaml.safe_load(text)) or {})
@@ -285,6 +304,8 @@ def settings(path: str, old: str, new: str) -> Iterator[str]:
         read = tool_settings
     elif path == CONTRACT or is_any(path, WORKFLOWS):
         read = yaml_settings
+    elif is_any(path, VALUES):
+        read = toml_settings
     else:
         return
     before = read(old)
@@ -440,6 +461,8 @@ def keeper(path: str, old: str | None, new: str | None) -> Guard:
         return VOCABULARY
     if is_any(path, UNITS) and old is not None and new is not None:
         return UNIT  # a new file of this name would be exempt from a rule, so that is for CHECKER
+    if is_any(path, CONFIGURED):
+        return CONFIG
     return ACCEPTANCE if is_any(path, APPROVED) else CHECKER
 
 
@@ -465,6 +488,35 @@ def side_effects(path: str, old: str | None, new: str | None, banned: set[str]) 
         yield "can override a tool's settings or change which tests run"
     yield from hidden(path, new)
     yield from suppressions(path, old, new, banned)
+
+
+def named_settings(path: str, old: str, new: str) -> list[str]:
+    """List the settings that differ, as decisions name them: `flight.tracking.exit_angle_deg`."""
+    try:
+        before, after = toml_settings(old), toml_settings(new)
+    except tomllib.TOMLDecodeError:
+        return []
+    keys = [key for key in before.keys() | after.keys() if before.get(key) != after.get(key)]
+    return sorted(".".join((PurePosixPath(path).stem, *key)) for key in keys)
+
+
+def left_behind(old: Files, new: Files) -> Iterator[Change]:
+    """Report a setting that changed although the decision that fixes it did not."""
+    changed = {
+        name: path
+        for path in sorted(old.keys() | new.keys())
+        if is_any(path, VALUES)
+        for name in named_settings(path, old.get(path, ""), new.get(path, ""))
+    }
+    for path in sorted(path for path in new if is_any(path, DECISIONS)):
+        before = top_level(old.get(path, ""))
+        for number, decision in top_level(new[path]).items():
+            if not isinstance(decision, dict) or before.get(number) != decision:
+                continue
+            fields = cast("dict[str, object]", decision)
+            for name in sorted(entries(fields.get("settings")) & changed.keys()):
+                said = f"{number} ({fields.get('status')}) fixes `{name}` and did not change"
+                yield Change(CONFIG, changed[name], said, whole=True)
 
 
 def unseen(files: Files) -> set[str]:
@@ -504,6 +556,7 @@ def changes(old: Files, new: Files) -> list[Change]:
         if old.get(path) != new.get(path)
         for change in file_changes(path, old.get(path), new.get(path), banned)
     ]
+    found += left_behind(old, new)
     found += [Change(CHECKER, LOCK, said) for said in lock_changes(old, new)]
     try:
         skipped = sorted(unseen(new) - unseen(old))
@@ -557,7 +610,9 @@ def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
         before, after = top_level(old), top_level(new)
         freed = sorted(retired(before) - retired(after))
         found = differing(before, after) + [f"{name} (no longer retired)" for name in freed]
-    elif guard is UNIT:
+    elif guard is CONFIG and is_any(path, VALUES):
+        found = named_settings(path, old, new)
+    elif guard is UNIT or guard is CONFIG:
         found = differing(types(old), types(new))
     return found or [PurePosixPath(path).name or "settings of ruff"]
 
