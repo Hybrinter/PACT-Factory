@@ -114,3 +114,14 @@ date = 2026-12-26
 question = """
 Its controller has a power supply of its own, and its manual names no reaction to a silent computer.
 Ask Xeryon, and test that a movement then ends at its target or at the motor's time limit."""
+
+[SAF-013]
+title = "An order to end safe mode is for one start only"
+status = "settled"
+date = 2026-12-27
+decision = """
+Every order that ends safe mode names the start of the payload that it is meant for, as the health
+report showed it. After any later restart the payload refuses it."""
+why = """
+An order sent before a power cut may still be waiting unread. Carried out afterwards, it would move
+the cameras when nobody expects it, for example during an EVA."""
