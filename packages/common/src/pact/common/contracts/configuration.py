@@ -70,8 +70,11 @@ class TrackingSettings:
         longest_gap: How long an image may show no plume before all count as lost.
         encounter_separation: How long a plume must have been out of sight to start a new encounter
             when it is found again; at least `longest_gap` (TRK-006).
-        rewind_rate: The highest speed of a rewind; always positive (TRK-010).
-        largest_smear: How far the image may move during an exposure in a rewind.
+        fastest_rewind: The highest speed of a rewind; always positive (TRK-010).
+        slowest_rewind: The speed that a rewind keeps even if images smear; positive and at most
+            `fastest_rewind` (TRK-014).
+        largest_smear: How far the image of either camera may move during an exposure in a rewind,
+            in that camera's own pixels (TRK-013).
         oldest_orbit_data: The age at which orbit data is reported as too old (TRK-003).
     """
 
@@ -80,7 +83,8 @@ class TrackingSettings:
     confirmation_time: Seconds
     longest_gap: Seconds
     encounter_separation: Seconds
-    rewind_rate: RadiansPerSecond
+    fastest_rewind: RadiansPerSecond
+    slowest_rewind: RadiansPerSecond
     largest_smear: Pixels
     oldest_orbit_data: Seconds
 

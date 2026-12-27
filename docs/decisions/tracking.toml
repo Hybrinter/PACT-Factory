@@ -126,6 +126,45 @@ Earth. The turning of the Earth below it does not change what ram means."""
 why = "Measured against the turning ground, the direction would be up to 3 degrees off."
 code = ["pact.common.contracts.orbit.Velocity"]
 
+[TRK-012]
+title = "The smear limit of a rewind is computed ahead, without feedback"
+status = "provisional"
+date = 2026-12-27
+decision = """
+Every request computes the allowed speed anew from the next exposures and the rate of the ground. It
+assumes that the motor turns 10% faster than told. Each request starts at the measured angle, so
+that `motion` has no delay to catch up. The integral of `motion` stays at 0 during a rewind."""
+why = """
+Smear is known before the image is taken. In simulation, feedback on it reacted too late and smeared
+up to 1.6 pixels at the start; a rewind that caught up its delay reached 1.5."""
+revisit = "The true speed of the motor is measured, or exposures change during a rewind."
+code = ["pact.flight.tracking.rewind.rewind_request"]
+
+[TRK-013]
+title = "Smear counts in the pixels of each camera"
+status = "provisional"
+date = 2026-12-27
+decision = """
+Neither camera may smear by more than the limit in its own pixels. For the visible camera, a pixel
+is one group of 2 x 2 color samples."""
+why = """
+SWIR pixels are about 1.45 times as wide. Counted in visible pixels, a SWIR image would have to be
+sharper than its camera can show, and the rewind would slow down for nothing."""
+revisit = "The aligned image gets another resolution, or a lens changes."
+code = ["pact.flight.tracking.rewind.plan_frames"]
+
+[TRK-014]
+title = "A rewind never turns slower than 1 degree per second"
+status = "provisional"
+date = 2026-12-27
+decision = "If images would smear too much even at this speed, the rewind keeps it and they smear."
+why = """
+The ground alone can smear an image. Without a lowest speed, a rewind with long exposures would
+almost stop near nadir and could reach the motor's time limit (HAR-006). At full speed, images would
+smear about 1.5 times as much."""
+revisit = "The exposures are known, or a test shows how much smear the model can take."
+code = ["pact.flight.tracking.rewind.rewind_rate"]
+
 [TRK-015]
 title = "How late does the stage react?"
 status = "open"
