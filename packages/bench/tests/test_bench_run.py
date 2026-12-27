@@ -65,6 +65,16 @@ def test_a_test_that_never_ran_has_not_passed(tmp_path: Path) -> None:
     assert list(found.values()) == [False, False]
 
 
+def test_nothing_outside_the_folder_changes_a_test(tmp_path: Path) -> None:
+    inside = tmp_path / "in"
+    inside.mkdir()
+    fixture = "import pytest\n@pytest.fixture\ndef other(): return 1\n"
+    (tmp_path / "conftest.py").write_text(fixture, encoding="utf-8")
+    write(inside, f"{HEAD}def test_a(other): pass")
+    found = run_tests(SoftwareOnlyPayload(), CARD, inside, tmp_path / "report.xml")
+    assert list(found.values()) == [False]
+
+
 def test_a_run_that_was_stopped_shows_nothing(tmp_path: Path) -> None:
     write(tmp_path, f"{HEAD}def test_a(): pytest.exit('stop')")
     with pytest.raises(ValueError, match="could not run: INTERRUPTED"):
