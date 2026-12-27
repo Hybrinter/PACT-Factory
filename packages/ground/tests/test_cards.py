@@ -49,12 +49,16 @@ def test_the_command_makes_a_test_card(
 def test_the_command_says_why_there_is_no_flight_card(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(cards, "BOOK", BOOK)
+    content = json.loads(BOOK.read_bytes())
+    content["imaging"]["largest_duty"]["status"] = "provisional"
+    book = tmp_path / "flight.json"
+    book.write_text(json.dumps(content), encoding="utf-8")
+    monkeypatch.setattr(cards, "BOOK", book)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("sys.argv", ["pact-card", "--flight"])
-    with pytest.raises(SystemExit, match=r"^no card: not settled: "):
+    with pytest.raises(SystemExit, match=r"^no card: not settled: .*imaging\.largest_duty"):
         cards.main()
-    assert list(tmp_path.iterdir()) == []
+    assert list(tmp_path.iterdir()) == [book]
 
 
 def test_a_missing_book_is_an_error(tmp_path: Path) -> None:
