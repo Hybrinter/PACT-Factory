@@ -3,7 +3,7 @@
     python tools/codecheck/guard.py                 The working tree against origin/main.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
-Each change belongs to one of five guards, and each guard has a label of its own. The owner can so
+Each change belongs to one of six guards, and each guard has a label of its own. The owner can so
 accept a decision and send back a change to a check that came with it. A change that fits no other
 guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
@@ -51,6 +51,13 @@ WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
 DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
 UNITS = ("packages/*/src/**/units.py",)
+VALUES = ("config/*.toml",)
+# The values, and the code that says what each means, in which range it may lie and how it is read.
+CONFIGURED = (
+    "config/**",
+    "packages/common/src/pact/common/contracts/configuration.py",
+    "packages/common/src/pact/common/settings_file.py",
+)
 WATCHED = (  # any change is reported, new files included
     "tools/**",
     ".factory/**",
@@ -63,8 +70,13 @@ WATCHED = (  # any change is reported, new files included
     ".python-version",
     "**/.gitattributes",
     *UNITS,
+    *CONFIGURED,
     WORDS,
     "docs/decisions/**",
+)
+# A number with a name in this code belongs in config/, unless it protects hardware or people.
+SHIPPED = tuple(
+    f"packages/{name}/src/**/*.py" for name in ("common", "flight", "ground", "training")
 )
 # What is there must stay. New ones are fine: a finished feature brings the tests that the owner
 # approved with its brief.
@@ -125,7 +137,13 @@ UNIT = Guard(
     "The check `specs` relies on these types, and does not check this file for bare numbers.",
 )
 ACCEPTANCE = Guard("acceptance-guard", "acceptance-change", "Approved tests")
-GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE)
+CONFIG = Guard(
+    "config-guard",
+    "config-change",
+    "Settings",
+    "Merging this sends nothing to the payload.",
+)
+GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG)
 
 
 @dataclass(frozen=True)
@@ -274,6 +292,11 @@ def tool_settings(text: str) -> dict[Key, object]:
     return {key: value for key, value in found.items() if any(matches(key, s) for s in SETTINGS)}
 
 
+def toml_settings(text: str) -> dict[Key, object]:
+    """Read every setting in a TOML file."""
+    return flatten(tomllib.loads(text)) if text else {}
+
+
 def yaml_settings(text: str) -> dict[Key, object]:
     """Read every setting in a YAML file."""
     return flatten(cast("object", yaml.safe_load(text)) or {})
@@ -285,6 +308,8 @@ def settings(path: str, old: str, new: str) -> Iterator[str]:
         read = tool_settings
     elif path == CONTRACT or is_any(path, WORKFLOWS):
         read = yaml_settings
+    elif is_any(path, VALUES):
+        read = toml_settings
     else:
         return
     before = read(old)
@@ -432,6 +457,36 @@ def hidden(path: str, new: str) -> Iterator[str]:
         yield "is code to ship that the checks would take for a test"
 
 
+def numbers(source: str) -> dict[str, object]:
+    """Read the numbers that a Python file names at its top level, such as `LIMIT = 21 * 24`."""
+    try:
+        body = ast.parse(source).body
+    except SyntaxError:
+        return {}
+    return {
+        ast.unparse(target): ast.unparse(node.value)
+        for node in body
+        if isinstance(node, ast.Assign | ast.AnnAssign) and node.value
+        for target in (node.targets if isinstance(node, ast.Assign) else [node.target])
+        if any(
+            isinstance(part, ast.Constant) and type(part.value) in {int, float}
+            for part in ast.walk(node.value)
+        )
+    }
+
+
+def number_changes(path: str, old: str, new: str) -> Iterator[Change]:
+    """Report every named number in code that ships, so that none stays out of config/ unseen."""
+    if not is_any(path, SHIPPED):
+        return
+    before, after = numbers(old), numbers(new)
+    for name in differing(before, after):
+        said = f"the number `{name}` {change(before.get(name), after.get(name))}"
+        if name not in before:
+            said += "; it belongs in config/ unless it protects hardware or people"
+        yield Change(CONFIG, path, said)
+
+
 def keeper(path: str, old: str | None, new: str | None) -> Guard:
     """Choose the guard of a file of which every change counts."""
     if is_any(path, DECISIONS):
@@ -440,6 +495,8 @@ def keeper(path: str, old: str | None, new: str | None) -> Guard:
         return VOCABULARY
     if is_any(path, UNITS) and old is not None and new is not None:
         return UNIT  # a new file of this name would be exempt from a rule, so that is for CHECKER
+    if is_any(path, CONFIGURED):
+        return CONFIG
     return ACCEPTANCE if is_any(path, APPROVED) else CHECKER
 
 
@@ -448,6 +505,7 @@ def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) 
     if is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
         guard = keeper(path, old, new)
         yield from (Change(guard, path, said, whole=True) for said in watched(path, old, new))
+    yield from number_changes(path, old or "", new or "")
     yield from (Change(CHECKER, path, said) for said in side_effects(path, old, new, banned))
 
 
@@ -465,6 +523,35 @@ def side_effects(path: str, old: str | None, new: str | None, banned: set[str]) 
         yield "can override a tool's settings or change which tests run"
     yield from hidden(path, new)
     yield from suppressions(path, old, new, banned)
+
+
+def named_settings(path: str, old: str, new: str) -> list[str]:
+    """List the settings that differ, as decisions name them: `flight.tracking.exit_angle_deg`."""
+    try:
+        before, after = toml_settings(old), toml_settings(new)
+    except tomllib.TOMLDecodeError:
+        return []
+    keys = [key for key in before.keys() | after.keys() if before.get(key) != after.get(key)]
+    return sorted(".".join((PurePosixPath(path).stem, *key)) for key in keys)
+
+
+def left_behind(old: Files, new: Files) -> Iterator[Change]:
+    """Report a setting that changed although the decision that fixes it did not."""
+    changed = {
+        name: path
+        for path in sorted(old.keys() | new.keys())
+        if is_any(path, VALUES)
+        for name in named_settings(path, old.get(path, ""), new.get(path, ""))
+    }
+    for path in sorted(path for path in new if is_any(path, DECISIONS)):
+        before = top_level(old.get(path, ""))
+        for number, decision in top_level(new[path]).items():
+            if not isinstance(decision, dict) or before.get(number) != decision:
+                continue
+            fields = cast("dict[str, object]", decision)
+            for name in sorted(entries(fields.get("settings")) & changed.keys()):
+                said = f"{number} ({fields.get('status')}) fixes `{name}` and did not change"
+                yield Change(CONFIG, changed[name], said, whole=True)
 
 
 def unseen(files: Files) -> set[str]:
@@ -504,6 +591,7 @@ def changes(old: Files, new: Files) -> list[Change]:
         if old.get(path) != new.get(path)
         for change in file_changes(path, old.get(path), new.get(path), banned)
     ]
+    found += left_behind(old, new)
     found += [Change(CHECKER, LOCK, said) for said in lock_changes(old, new)]
     try:
         skipped = sorted(unseen(new) - unseen(old))
@@ -557,8 +645,13 @@ def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
         before, after = top_level(old), top_level(new)
         freed = sorted(retired(before) - retired(after))
         found = differing(before, after) + [f"{name} (no longer retired)" for name in freed]
+    elif guard is CONFIG and is_any(path, VALUES):
+        found = named_settings(path, old, new)
     elif guard is UNIT:
         found = differing(types(old), types(new))
+    elif guard is CONFIG:
+        found = differing(numbers(old), numbers(new))
+        found += differing(types(old), types(new)) if is_any(path, CONFIGURED) else []
     return found or [PurePosixPath(path).name or "settings of ruff"]
 
 
