@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from pact.common.contracts.configuration import DetectionSettings
+from pact.common.contracts.configuration import DetectionSettings, Requirements
 from pact.common.contracts.devices import Clock
 from pact.common.contracts.images import ImagePixels, PlumeMask
 from pact.common.contracts.units import Seconds, Unitless
@@ -36,21 +36,6 @@ class Performance:
     plumes_found: Unitless
     false_alarms: Unitless
     longest_time: Seconds
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Requirements:
-    """What a model has to reach before it may fly.
-
-    Attributes:
-        least_plumes_found: From 0 to 1.
-        most_false_alarms: From 0 to 1.
-        time_limit: For the slowest image, on the computer that flies.
-    """
-
-    least_plumes_found: Unitless
-    most_false_alarms: Unitless
-    time_limit: Seconds
 
 
 def measure_performance(

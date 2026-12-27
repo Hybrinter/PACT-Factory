@@ -69,7 +69,7 @@ status = "settled"
 date = 2026-12-26
 decision = """
 In safe mode nothing moves, and the payload never leaves it by itself. A command from the ground
-leads either to observing or straight to a stow."""
+leads to observing, straight to a stow, or to standby mode."""
 why = """
 After a power cut the cameras may have to be stowed, for example for an EVA. Observing first
 would allow motion and imaging that nobody wants then."""
@@ -125,3 +125,14 @@ report showed it. After any later restart the payload refuses it."""
 why = """
 An order sent before a power cut may still be waiting unread. Carried out afterwards, it would move
 the cameras when nobody expects it, for example during an EVA."""
+
+[SAF-015]
+title = "Standby mode is for waiting without a fault"
+status = "provisional"
+date = 2026-12-27
+decision = """
+In standby mode nothing moves and no image is taken, as in safe mode, but because the ground wants
+it, for example to change settings. Only an order leads there. Safe mode then means that something
+may be wrong."""
+why = "Safe mode had come to mean both, so its name no longer told the operator which."
+revisit = "The design of all modes settles which orders lead into standby mode and out of it."

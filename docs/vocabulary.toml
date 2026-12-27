@@ -81,6 +81,18 @@ retired = ["safe_state", "safing_mode"]
 [search_mode]
 means = "The gimbal waits at the entry angle and takes images until one shows a plume."
 
+[settings_book]
+means = "A file in config/ that explains every setting: its value, unit, status, source and reason."
+not = "A settings card, which is made from it and holds no explanations."
+
+[settings_card]
+means = "The small file with names and numbers that programs read and the ground uploads. It is a test card or a flight card."
+not = "A settings book, which people edit."
+
+[standby_mode]
+means = "No motion and no imaging because the ground wants it, for example to change settings."
+not = "Safe mode, which means that something may be wrong."
+
 [station_pass]
 means = "The station crossing one region of the ground, with or without a plume in view."
 retired = ["flyover", "overflight"]

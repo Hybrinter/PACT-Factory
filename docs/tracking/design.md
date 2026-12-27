@@ -216,6 +216,9 @@ now an exposure is a setting that only the ground changes.
 
 ## Numbers to start with
 
+This is a record of what was simulated, computed or assumed for this design. The values in use are
+in `config/flight.json`, which names this page as a source.
+
 | Setting | Value | From |
 | --- | --- | --- |
 | Weights of the LQR | 3.5 mrad, 13 s and 2.2 mrad/s | See above |

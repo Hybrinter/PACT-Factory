@@ -11,6 +11,9 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = ["pact-common"]
 
+[project.scripts]
+pact-card = "pact.ground.cards:main"
+
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
 module-name = "pact.ground"

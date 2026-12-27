@@ -8,11 +8,9 @@ from dataclasses import dataclass
 
 from pact.common.contracts.configuration import Exposure, TrackingSettings
 from pact.common.contracts.messages import PointingRequest
-from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond, Seconds, Unitless
+from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond, Seconds
 from pact.common.imaging.align import Alignment
 from pact.flight.tracking.geometry import View
-
-SPEED_ERROR: Unitless = 0.1
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -74,11 +72,11 @@ def rewind_rate(
         ground_rate: As for `expected_smear`, at the present angle. It gets slower on the way, so
             the result stays safe until the next call.
         frames: Those that the cameras take next, from `plan_frames`.
-        settings: The two speeds of a rewind and the largest smear.
+        settings: The two speeds of a rewind, the largest smear and the error of the motor.
 
     Returns:
         A speed from `slowest_rewind` to `fastest_rewind`. In between, no frame smears by more than
-        `largest_smear`, even if the motor turns faster than told by `SPEED_ERROR`. At
+        `largest_smear`, even if the motor turns faster than told by `speed_error`. At
         `slowest_rewind` frames may smear more (TRK-014).
 
     Raises:
@@ -91,7 +89,7 @@ def rewind_rate(
     sharp = min(
         Radians(settings.largest_smear / frame.focal_length) / frame.exposure for frame in frames
     )
-    allowed = (sharp + ground_rate) / (1 + SPEED_ERROR)
+    allowed = (sharp + ground_rate) / (1 + settings.speed_error)
     return min(max(allowed, settings.slowest_rewind), settings.fastest_rewind)
 
 

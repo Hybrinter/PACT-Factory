@@ -3,13 +3,14 @@
 from dataclasses import dataclass
 
 from pact.common.contracts.units import Unitless
+from pact.common.settings_file import SettingsFile
 from pact.common.vision.model import Model
 from pact.training.datasets import Sample
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TrainingSettings:
-    """Everything besides the samples that shapes a model.
+    """Everything besides the samples that shapes a model. The values are in config/training.json.
 
     Attributes:
         architecture: Which of the known network designs to use.
@@ -26,6 +27,39 @@ class TrainingSettings:
     batch_size: int
     learning_rate: Unitless
     seed: int
+
+    def __post_init__(self) -> None:
+        """Refuse what makes no sense.
+
+        Raises:
+            ValueError: If there is no architecture, or a number other than the seed is below 1 or,
+                for the learning rate, not above 0.
+        """
+        counts = (self.tile_size, self.epochs, self.batch_size)
+        if not self.architecture or min(counts) < 1 or not self.learning_rate > 0:
+            raise ValueError(f"nobody can train with {self}")
+
+
+def read_training_settings(file: SettingsFile) -> TrainingSettings:
+    """Read how to train a model. `read_card` and `make_card` call this.
+
+    Args:
+        file: The values of a card. Afterwards nothing in it should be left unread.
+
+    Returns:
+        Settings that are complete and within their ranges.
+
+    Raises:
+        ValueError: If a setting is missing or out of range.
+    """
+    return TrainingSettings(
+        architecture=file.text("architecture"),
+        tile_size=file.whole("tile_size"),
+        epochs=file.whole("epochs"),
+        batch_size=file.whole("batch_size"),
+        learning_rate=file.number("learning_rate", float),
+        seed=file.whole("seed"),
+    )
 
 
 def train(
