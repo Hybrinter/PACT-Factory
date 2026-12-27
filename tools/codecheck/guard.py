@@ -4,7 +4,7 @@
                                                     release branch from which the work began.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
-Each change belongs to one of six guards, and each guard has a label of its own. The owner can so
+Each change belongs to one of seven guards, and each guard has a label of its own. The owner can so
 accept a decision and send back a change to a check that came with it. A change that fits no other
 guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
@@ -15,15 +15,19 @@ reports every change to the checks, to the tools and settings they use, and to t
 agents, and every file that the checks would not read. Ordinary code, tests, documents and
 libraries are not reported.
 
-The exit code is 0 when nothing protected changed, 1 when something did, and 2 when the two
-versions could not be compared.
+No label accepts a flight card that is not ready. flight_ready.py says which one is not, and why.
+
+The exit code is 0 when nothing protected changed, 1 when something did or a card is not ready, and
+2 when the two versions could not be compared.
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import io
+import os
 import re
 import shlex
 import subprocess
@@ -41,7 +45,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import yaml
 
-from codecheck import books
+from codecheck import books, flight_ready
 from codecheck.scope import is_any, nearest
 
 if TYPE_CHECKING:
@@ -54,6 +58,15 @@ DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
 UNITS = ("packages/*/src/**/units.py",)
 BOOKS = ("config/*.json",)
+FLOWN = ("cards/**",)
+# These decide whether a card is ready to fly, together with tools/flight/.
+JUDGING = (
+    "packages/common/src/pact/common/software.py",
+    *(
+        f"packages/ground/src/pact/ground/{name}.py"
+        for name in ("checkout", "evidence", "readiness", "software")
+    ),
+)
 # The values, and the code that says what each means, in which range it may lie and how it is read.
 CONFIGURED = (
     "config/**",
@@ -73,6 +86,8 @@ WATCHED = (  # any change is reported, new files included
     "**/.gitattributes",
     *UNITS,
     *CONFIGURED,
+    *FLOWN,
+    *JUDGING,
     WORDS,
     "docs/decisions/**",
 )
@@ -145,7 +160,13 @@ CONFIG = Guard(
     "Settings",
     "Merging this sends nothing to the payload.",
 )
-GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG)
+FLIGHT = Guard(
+    "flight-guard",
+    "flight-change",
+    "Flight cards",
+    "Merging this sends nothing to the payload. Compare the digest with that of `pact-card`.",
+)
+GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG, FLIGHT)
 
 
 @dataclass(frozen=True)
@@ -404,6 +425,8 @@ def watched(path: str, old: str | None, new: str | None) -> Iterator[str]:
     """Report any change to a file that the checks consist of or depend on."""
     if new is None:
         yield "was removed"
+    elif old is None and is_any(path, FLOWN):
+        yield f"was added, with the digest {hashlib.sha256(new.encode()).hexdigest()}"
     elif old is None:
         yield "was added"
     else:
@@ -493,12 +516,17 @@ def keeper(path: str, old: str | None, new: str | None) -> Guard:
         return UNIT  # a new file of this name would be exempt from a rule, so that is for CHECKER
     if is_any(path, CONFIGURED):
         return CONFIG
+    if is_any(path, FLOWN):
+        return FLIGHT
     return ACCEPTANCE if is_any(path, APPROVED) else CHECKER
 
 
 def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[Change]:
     """Report every protected change in one file."""
-    if is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
+    if path == flight_ready.LOG:
+        entries = flight_ready.log_changes(old or "", new or "")
+        yield from (Change(FLIGHT, path, said) for said in entries)
+    elif is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
         guard = keeper(path, old, new)
         yield from (Change(guard, path, said, whole=True) for said in watched(path, old, new))
     yield from number_changes(path, old or "", new or "")
@@ -741,10 +769,10 @@ def text(content: bytes) -> str:
     return content.decode("utf-8", "replace").replace("\r\n", "\n")
 
 
-def at_commit(commit: str) -> dict[str, str]:
+def contents(commit: str) -> dict[str, bytes]:
     """Read every file of a commit. A link, or another repository inside it, is only named."""
     listed = git("ls-tree", "-r", "-z", commit).decode().split("\0")[:-1]
-    found: dict[str, str] = {}
+    found: dict[str, bytes] = {}
     items = [(*line.partition("\t")[0].split(), line.partition("\t")[2]) for line in listed]
     blobs = [(sha, path) for mode, _, sha, path in items if mode not in LINKS]
     answer = git("cat-file", "--batch", given="".join(f"{sha}\n" for sha, _ in blobs).encode())
@@ -752,9 +780,14 @@ def at_commit(commit: str) -> dict[str, str]:
     for _, path in blobs:
         header = answer.index(b"\n", start)
         end = header + 1 + int(answer[start:header].split()[2])
-        found[path] = text(answer[header + 1 : end])
+        found[path] = answer[header + 1 : end]
         start = end + 1
-    return found | {path: LINK + sha for mode, _, sha, path in items if mode in LINKS}
+    return found | {path: (LINK + sha).encode() for mode, _, sha, path in items if mode in LINKS}
+
+
+def texts(files: Mapping[str, bytes]) -> dict[str, str]:
+    """Decode every file of a version of the repository."""
+    return {path: text(content) for path, content in files.items()}
 
 
 def identities(commit: str) -> dict[str, str]:
@@ -763,13 +796,15 @@ def identities(commit: str) -> dict[str, str]:
     return {path: about for about, _, path in (line.partition("\t") for line in listed)}
 
 
-def on_disk() -> dict[str, str]:
+def on_disk() -> dict[str, bytes]:
     """Read every file of the working tree that git tracks or would add."""
     listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard").decode()
     paths = [Path(path) for path in listed.split("\0")[:-1]]
-    links = {path.as_posix(): LINK + str(path.readlink()) for path in paths if path.is_symlink()}
+    links = {
+        p.as_posix(): LINK.encode() + os.fsencode(p.readlink()) for p in paths if p.is_symlink()
+    }
     files = [path for path in paths if path.is_file() and not path.is_symlink()]
-    return links | {path.as_posix(): text(path.read_bytes()) for path in files}
+    return links | {path.as_posix(): path.read_bytes() for path in files}
 
 
 def shared_base(base: str, head: str) -> str:
@@ -787,9 +822,11 @@ def main(arguments: list[str]) -> int:
         print("nothing to compare with: this is not a git repository")
         return 0
     try:
-        base = shared_base(given.base or nearest(Path()), given.head or "HEAD")
-        new = at_commit(given.head) if given.head else on_disk()
-        found = changes(at_commit(base), new)
+        target = given.base or nearest(Path())
+        base = shared_base(target, given.head or "HEAD")
+        left, now = contents(base), contents(given.head) if given.head else on_disk()
+        found, new = changes(texts(left), texts(now)), texts(now)
+        refused = flight_ready.refusals(target.removeprefix("origin/"), contents(target), left, now)
     except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
         print(f"could not compare: {error}")
         return 2
@@ -802,7 +839,10 @@ def main(arguments: list[str]) -> int:
         print(
             "\nUndo what the owner did not ask for. Say in the pull request why the rest changed."
         )
-    return 1 if found else 0
+    if refused:
+        print("\nno label accepts these:")
+        print("\n".join(f"  {said}" for said in refused))
+    return 1 if found or refused else 0
 
 
 if __name__ == "__main__":

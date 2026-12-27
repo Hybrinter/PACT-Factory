@@ -34,7 +34,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 - **`strength-nightly` uses the usual inputs.** With more, the tests would notice more faults, so it would be more lenient than the check on each component. With new ones, a function close to the limit would pass one night and fail the next.
 - A test that sets its own `max_examples` keeps it in all of these runs.
 
-**`guard`: only the owner accepts a protected change.** It compares a pull request with its target, `main` or a release branch, and sorts what it finds under six guards. Each has a label of its own, so the owner can accept a decision and send back a change to a check that came with it.
+**`guard`: only the owner accepts a protected change.** It compares a pull request with its target, `main` or a release branch, and sorts what it finds under seven guards. Each has a label of its own, so the owner can accept a decision and send back a change to a check that came with it.
 
 | Guard | Label | Protects |
 | --- | --- | --- |
@@ -44,6 +44,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `unit-guard` | `unit-change` | An existing `units.py`. A new one belongs to `checker-guard`, because `specs` exempts files of that name |
 | `acceptance-guard` | `acceptance-change` | Approved tests and proofs that are changed or removed |
 | `config-guard` | `config-change` | Every file in `config/`, the code that says what the settings mean, in which range they may lie and how they are read, and every number that code gives a name, such as `LIMIT = 5`, in `common`, `flight`, `ground` or `training` |
+| `flight-guard` | `flight-change` | `cards/`: new flight cards and results, and withdrawals. Only the next use of a card in `cards/log.toml` needs no label |
 
 A change to the checks counts also if it looks stricter. Until 2026-12-26 additions passed. That was wrong: a new file in `tools/codecheck/` could end every checker with a success code, and one line added to a test file could remove the tests above it (tested).
 
@@ -56,9 +57,10 @@ A change to the checks counts also if it looks stricter. Until 2026-12-26 additi
 - **Agents cannot accept anything.** `Quoraxial` can add labels and write statuses, but a label counts only when an approver added it, and a status only when GitHub Actions wrote it. Anyone can take a label off, which withdraws the acceptance.
 - **Two milder labels can loosen a check:** a name that is no longer retired is allowed again, and `specs` relies on the types in `units.py`. The guard says so when it lists the change.
 - **A setting is shown with its old and new value.** `config-guard` also says if the number changed but its source did not, and names the source of a value that becomes settled. It counts the settled values that rest on a guess or a simulation, so that they do not pile up before launch. A setting can name its decision, but a decision lists no settings: it holds the rule, and the settings book holds the number. Only numbers that protect hardware or people stay in code, so the guard also reports a named number there that is new, changed or gone. It cannot see a number written straight into a function.
+- **No label accepts a flight card that is not ready.** `flight_ready.py` makes the card again from the settings book, and checks its signed result, its level and its digests with the rules and public keys in `tools/flight/`. All of these are those of the release branch, so a pull request that brings a card may change only `config/` and `cards/`. Cards and results are never changed or removed. While there is no public key, no card can be ready. The status `guard` then says "No label accepts this". After launch, it also refuses a change of the software in orbit.
 - **It judges itself safely.** CI runs the version on the target branch, and only reads the pull request.
 - **A status names its branch.** GitHub attaches a status to a commit, and one commit can be in several pull requests. A success for one branch must not count for another, so a release branch has `guard (release/1.0)` and `CI passed (release/1.0)`. A pull request whose target changes needs a push before it can merge.
-- **It depends on three GitHub settings.** The six labels exist, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
+- **It depends on three GitHub settings.** The seven labels exist, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
 - **Its limits:** a new library from PyPI can run its own code during the checks, and `guard` does not look inside it. A workflow could report `guard` as passed itself, so agents cannot push workflows (below).
 

@@ -12,7 +12,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `decisions` | Decisions are short, complete and name code that exists |
 | `settings` | Every setting in `config/` is explained, with its unit, status and source |
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
-| `guard` | Nothing protected changed since `main`, such as the checks or the decisions |
+| `guard` | Nothing protected changed since `main`, such as the checks or the decisions, and new flight cards are ready |
 | `cui` | No controlled document, and no file that cannot be checked for markings |
 | `acceptance` | Tests that the owner approved, which nobody may change afterwards |
 | `proof` | Critical functions meet their approved proofs for every input |

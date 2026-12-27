@@ -3,6 +3,7 @@
 The examples edit this repository's real settings, so they also show that its rules fit them.
 """
 
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -269,7 +270,7 @@ def test_a_commit_is_read_with_its_links(tmp_path: Path, monkeypatch: pytest.Mon
     run(tmp_path, "update-index", "--add", "--cacheinfo", f"160000,{blob},other")
     run(tmp_path, "commit", "--quiet", "--message", "x")
     monkeypatch.chdir(tmp_path)
-    assert guard.at_commit("HEAD") == {
+    assert guard.texts(guard.contents("HEAD")) == {
         "a.txt": "one\ntwo\n",
         "link.py": guard.LINK + blob,
         "other": guard.LINK + blob,
@@ -304,6 +305,12 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         (APPROVED, "a", "b", ["acceptance-guard"]),
         (APPROVED, "a", None, ["acceptance-guard"]),
         (APPROVED, "", "import os  # noqa: F401", ["acceptance-guard", "checker-guard"]),
+        ("cards/flight-1a2b3c4d.json", None, "{}", ["flight-guard"]),
+        ("cards/flight-1a2b3c4d.json", "{}", None, ["flight-guard"]),
+        ("cards/log.toml", None, "", []),
+        ("cards/log.toml", None, "[", ["flight-guard"]),
+        ("cards/a.py", None, "", ["flight-guard", "checker-guard"]),
+        ("packages/ground/src/pact/ground/readiness.py", "a", "b", ["checker-guard"]),
         (CODE, "a", "b", []),
     ],
 )
@@ -472,6 +479,25 @@ def test_the_changes_are_listed_by_guard(
     for command in [line.split("to undo: ")[1] for line in printed.splitlines() if "git" in line]:
         subprocess.run(command.split(), cwd=tmp_path, check=True)
     assert guard.main(["main"]) == 0
+
+
+def test_the_owner_sees_the_digest_of_a_new_card() -> None:
+    (change,) = guard.file_changes("cards/flight-44136fa3.json", None, "{}", set())
+    assert change.said.endswith(hashlib.sha256(b"{}").hexdigest())
+
+
+def test_a_card_that_is_not_ready_fails_here_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "pyproject.toml").touch()
+    run(tmp_path, "init", "--quiet", "--initial-branch", "main")
+    run(tmp_path, "add", "-A")
+    run(tmp_path, "commit", "--quiet", "--message", "x")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "cards").mkdir()
+    (tmp_path / "cards/log.toml").touch()
+    assert guard.main(["main"]) == 1
+    assert "no label accepts these:\n  cards/ exists only" in capsys.readouterr().out
 
 
 def test_a_version_that_cannot_be_read_never_passes(monkeypatch: pytest.MonkeyPatch) -> None:

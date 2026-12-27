@@ -18,6 +18,8 @@ KEEP      After a push, the acceptance holds if the label is still there and the
           same as on the commit before. If not, the label is taken off.
 WITHDRAW  Anyone removes the label.
 
+No label helps a flight card that is not ready (flight_ready.py). `guard` then fails and says so.
+
 Quoraxial can write statuses and labels too. So only statuses by GitHub Actions count, and only
 labels that an approver added. The exit code is 0 when the statuses were posted, whatever they say,
 and 2 when the versions could not be compared, which blocks the pull request.
@@ -40,7 +42,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import yaml
 
-from codecheck import guard
+from codecheck import flight_ready, guard
 from codecheck.guard import GUARDS, Change, Guard
 
 if TYPE_CHECKING:
@@ -165,8 +167,10 @@ def judge(found: Found, event: Event, past: Past, approvers: set[str]) -> Verdic
     return Verdict(kind, passed=False, text=fit(start, names, end), drop_label=stale)
 
 
-def total(verdicts: Iterable[Verdict]) -> tuple[bool, str]:
-    """Sum up what the guards say."""
+def total(verdicts: Iterable[Verdict], refused: list[str]) -> tuple[bool, str]:
+    """Sum up what the guards say, and what no label can accept."""
+    if refused:
+        return False, fit("No label accepts this: ", refused, "")
     verdicts = list(verdicts)
     if waiting := [verdict.guard.label for verdict in verdicts if not verdict.passed]:
         return False, fit("Waiting for: ", waiting, "")
@@ -222,11 +226,12 @@ def drop(number: int, label: str) -> None:
         print(f"could not remove the label `{label}`: {error.stderr}")
 
 
-def compare(event: Event) -> list[Verdict]:
+def compare(event: Event) -> tuple[list[Verdict], list[str]]:
     """Compare the pull request with its target, print what changed, and judge each guard."""
     target = f"origin/{event.target}"
     base = guard.shared_base(target, event.head)
-    old, new = guard.at_commit(base), guard.at_commit(event.head)
+    left, pulled = guard.contents(base), guard.contents(event.head)
+    old, new = guard.texts(left), guard.texts(pulled)
     contract = guard.yaml_settings(guard.git("show", f"{target}:{guard.CONTRACT}").decode())
     approvers = guard.entries(contract.get(("approvers",)))
     found = guard.changes(old, new)
@@ -243,7 +248,11 @@ def compare(event: Event) -> list[Verdict]:
         if mine:
             print(f"## {'Accepted, leave as it is' if verdict.passed else 'Not accepted'}")
             print(f"```\n{guard.explain(kind, mine, base, new)}\n```\n")
-    return verdicts
+    refused = flight_ready.refusals(event.target, guard.contents(target), left, pulled)
+    if refused:
+        listed = "\n".join(refused)
+        print(f"## No label accepts this\n```\n{listed}\n```\n")
+    return verdicts, refused
 
 
 def main() -> int:
@@ -251,7 +260,7 @@ def main() -> int:
     content = Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")
     event = read_event(json.loads(content), os.environ["GITHUB_RUN_ATTEMPT"])
     try:
-        verdicts = compare(event)
+        verdicts, refused = compare(event)
     except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
         print(f"could not compare: {error} {getattr(error, 'stderr', '')}")
         said = "The changes could not be compared. See the details"
@@ -261,7 +270,7 @@ def main() -> int:
         state = "success" if verdict.passed else "failure"
         name = title(verdict.guard.name, event.target)
         post(event.head, name, state, verdict.text, verdict.fingerprint)
-    passed, text = total(verdicts)
+    passed, text = total(verdicts, refused)
     post(event.head, title("guard", event.target), "success" if passed else "failure", text)
     print(text)
     for verdict in verdicts:
