@@ -105,10 +105,12 @@ def test_every_test_says_whether_it_passed(tests: object) -> None:
 @given(content=st.binary())
 def test_everything_that_judges_the_payload_counts(content: bytes) -> None:
     own = "tests/acceptance/hardware/test_a.py"
-    files = {own: b"a\n", "packages/bench/src/a.py": b"", "packages/ground/src/b.py": b""}
+    ground = "packages/ground/src/pact/ground/"
+    files = {own: b"a\n", "packages/bench/src/a.py": b"", f"{ground}evidence.py": b""}
     digest = bench_digest(files)
     assert re.fullmatch("[0-9a-f]{64}", digest)
-    assert bench_digest(files | {"packages/flight/src/a.py": content}) == digest
+    others = ("packages/flight/src/a.py", f"{ground}session.py")
+    assert bench_digest(files | dict.fromkeys(others, content)) == digest
     assert bench_digest(files | {own: b"a\r\n"}) == digest
     assert len({bench_digest(files | {path: b"x" + content}) for path in files} | {digest}) == 4
 

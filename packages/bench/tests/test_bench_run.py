@@ -1,5 +1,6 @@
 """Unit tests for pact.bench.bench_run, with the real hardware tests and the stand-in."""
 
+import ast
 import hashlib
 import subprocess
 import sys
@@ -18,7 +19,7 @@ from pact.bench.payloads import Loaded, SoftwareOnlyPayload
 from pact.common.contracts.configuration import read_configuration
 from pact.common.settings_file import Purpose, make_card
 from pact.ground.checkout import Checkout
-from pact.ground.evidence import TESTS, is_signed, read_result
+from pact.ground.evidence import JUDGES, TESTS, is_signed, read_result
 
 ROOT = Path(__file__).parents[3]
 CARD = make_card((ROOT / "config/flight.json").read_bytes(), read_configuration, Purpose.TEST)
@@ -169,3 +170,17 @@ def test_a_missing_card_or_key_is_explained(bench: Path) -> None:
     (bench / "card.json").unlink()
     with pytest.raises(SystemExit, match=r"^no signed result: .*card\.json"):
         bench_run.main()
+
+
+@pytest.mark.parametrize("name", ["bench_run", "payloads"])
+def test_all_ground_software_that_helps_to_judge_is_in_the_digest(name: str) -> None:
+    source = ROOT / f"packages/bench/src/pact/bench/{name}.py"
+    nodes = ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+    used = {node.module or "" for node in nodes if isinstance(node, ast.ImportFrom)}
+    paths = {
+        f"packages/ground/src/{module.replace('.', '/')}.py"
+        for module in used
+        if module.startswith("pact.ground")
+    }
+    assert paths
+    assert paths <= set(JUDGES)

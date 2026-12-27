@@ -18,7 +18,13 @@ from typing import Any, cast
 SIGNER = "pact-bench"
 PURPOSE = "pact-hardware-result"
 TESTS = "tests/acceptance/hardware/"
-JUDGES = ("packages/bench/src/", "packages/ground/src/", TESTS)
+JUDGES = (
+    "packages/bench/src/",
+    "packages/ground/src/pact/ground/checkout.py",
+    "packages/ground/src/pact/ground/evidence.py",
+    "packages/ground/src/pact/ground/software.py",
+    TESTS,
+)
 DIGEST = "[0-9a-f]{64}"
 
 
@@ -116,7 +122,8 @@ def bench_digest(repository: Mapping[str, bytes]) -> str:
         repository: The content of its files by path. The others do not count.
 
     Returns:
-        A SHA-256 as 64 hexadecimal digits. The kind of line endings does not count.
+        A SHA-256 as 64 hexadecimal digits. The kind of line endings does not count, and neither
+        does ground software that has no part in the tests.
     """
     contents = {
         path: hashlib.sha256(content.replace(b"\r\n", b"\n")).hexdigest()
