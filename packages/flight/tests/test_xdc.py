@@ -34,6 +34,8 @@ class Port:
         tag, _, value = line.strip().partition("=")
         if value == "?":
             self.unread += self.answers[tag].encode("latin-1")
+        elif tag in xdc.SPEEDS:
+            self.answers[tag] = f"{line.strip()}\n"
         return len(data)
 
     def readline(self) -> bytes:
@@ -47,10 +49,32 @@ class Port:
         return [line for line in self.lines if not line.endswith("?")]
 
 
+class DeafPort(Port):
+    """Its controller answers, but keeps the speeds it had."""
+
+    def __init__(self, kept: int) -> None:
+        super().__init__(status=KNOWN)
+        self.kept = kept
+
+    @override
+    def write(self, data: bytes, /) -> int:
+        taken = super().write(data)
+        self.answers |= {speed: f"{speed}={self.kept}\n" for speed in xdc.SPEEDS}
+        return taken
+
+
 class BrokenPort(Port):
     @override
     def write(self, data: bytes, /) -> int:
         raise serial.SerialTimeoutException(f"cannot take {data!r}")
+
+
+def start_move(controller: Controller) -> None:
+    controller.move_to(0, ONE_DEGREE_PER_SECOND)
+
+
+def start_search(controller: Controller) -> None:
+    controller.search(0, ONE_DEGREE_PER_SECOND, ONE_DEGREE)
 
 
 def test_nothing_is_sent_before_it_is_asked_for() -> None:
@@ -162,6 +186,37 @@ def test_a_move_sets_its_speed_first() -> None:
     assert port.orders() == ["SSPD=100", "DPOS=-32400"]
 
 
+def test_the_speed_is_confirmed_before_the_target_is_sent() -> None:
+    port = Port(status=KNOWN)
+    Controller(port).move_to(0, ONE_DEGREE_PER_SECOND)
+    assert port.lines == ["STAT=?", "SSPD=100", "SSPD=?", "DPOS=0"]
+
+
+@pytest.mark.parametrize("kept", [99, 101, 10_000])
+@pytest.mark.parametrize("start", [start_move, start_search])
+def test_nothing_starts_at_another_speed(kept: int, start: Callable[[Controller], None]) -> None:
+    port = DeafPort(kept)
+    with pytest.raises(DeviceError, match=f"PD at {kept}"):
+        start(Controller(port))
+    assert not {"DPOS", Command.SEARCH} & {line.partition("=")[0] for line in port.lines}
+
+
+@pytest.mark.parametrize(
+    ("value", "limited"), [(-5, 1), (0, 1), (1, 1), (499, 499), (500, 500), (501, 500)]
+)
+@pytest.mark.parametrize("command", xdc.SPEEDS)
+def test_speeds_are_limited_as_they_are_sent(command: Command, value: int, limited: int) -> None:
+    port = Port()
+    Controller(port)._send(command, value)
+    assert port.lines == [f"{command}={limited}"]
+
+
+@given(st.sampled_from(Command), st.integers(-1_000_000, 1_000_000))
+def test_only_speeds_are_limited(command: Command, value: int) -> None:
+    limited = xdc.limit_value(command, value)
+    assert limited == (min(max(value, 1), 500) if command in xdc.SPEEDS else value)
+
+
 def test_a_move_needs_the_reference() -> None:
     port = Port()
     with pytest.raises(DeviceError, match="reference mark"):
@@ -182,14 +237,6 @@ def test_a_target_beyond_half_a_turn_is_refused(position: int) -> None:
     with pytest.raises(ValueError, match="half a turn"):
         Controller(port).move_to(position, ONE_DEGREE_PER_SECOND)
     assert port.lines == []
-
-
-def start_move(controller: Controller) -> None:
-    controller.move_to(0, ONE_DEGREE_PER_SECOND)
-
-
-def start_search(controller: Controller) -> None:
-    controller.search(0, ONE_DEGREE_PER_SECOND, ONE_DEGREE)
 
 
 @pytest.mark.parametrize("fault", list(FAULTS))
@@ -234,7 +281,7 @@ def test_a_line_too_long_for_the_controller_is_refused() -> None:
 
 @pytest.mark.parametrize(
     ("degrees_per_second", "steps"),
-    [(0.001, 1), (0.01, 1), (0.5, 50), (0.99, 99), (1.09, 109), (360, 36_000)],
+    [(0.001, 1), (0.01, 1), (0.5, 50), (0.99, 99), (1.09, 109), (4.99, 499)],
 )
 def test_slow_speeds_are_not_cut_to_whole_degrees(degrees_per_second: float, steps: int) -> None:
     assert xdc.to_speed_steps(RadiansPerSecond(math.radians(degrees_per_second))) == steps
@@ -244,6 +291,12 @@ def test_slow_speeds_are_not_cut_to_whole_degrees(degrees_per_second: float, ste
 def test_a_speed_has_to_be_positive(rate: float) -> None:
     with pytest.raises(ValueError, match="positive"):
         xdc.to_speed_steps(RadiansPerSecond(rate))
+
+
+@pytest.mark.parametrize("degrees_per_second", [5, 5.01, 360, 1e300, math.inf])
+def test_a_speed_above_the_highest_becomes_the_highest(degrees_per_second: float) -> None:
+    rate = RadiansPerSecond(math.radians(degrees_per_second))
+    assert xdc.to_speed_steps(rate) == xdc.HIGHEST_SPEED_STEPS == 500
 
 
 def test_one_turn_of_the_49_version() -> None:
@@ -273,7 +326,7 @@ def test_a_missing_port_is_an_error() -> None:
         xdc.open_connection("/dev/there-is-no-such-port", Seconds(0.1))
 
 
-DEGREES_PER_SECOND = st.floats(0.01, 360)
+DEGREES_PER_SECOND = st.floats(0.01, 5)
 
 
 @given(DEGREES_PER_SECOND)
@@ -304,7 +357,8 @@ def test_a_move_starts_only_with_a_reference_and_no_fault(
     rate = RadiansPerSecond(math.radians(degrees_per_second))
     if status & KNOWN and not status & int(FAULTS):
         Controller(port).move_to(position, rate)
-        assert port.orders() == [f"SSPD={xdc.to_speed_steps(rate)}", f"DPOS={position}"]
+        speed = xdc.to_speed_steps(rate)
+        assert port.orders() == [f"SSPD={speed}", f"DPOS={position}"]
     else:
         with pytest.raises(DeviceError):
             Controller(port).move_to(position, rate)
