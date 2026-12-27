@@ -61,7 +61,7 @@ def run_tests(
     Args:
         payload: Has the card in use already.
         card: The same card, for the tests to compare with.
-        folder: Every test in it that is marked `hardware` runs.
+        folder: Every test in it that is marked `hardware` runs. Nothing outside can change them.
         report: Where to write the details, as JUnit XML.
 
     Returns:
@@ -74,7 +74,7 @@ def run_tests(
     recorder = _Recorder(payload, card)
     options = ["-q", "-m", "hardware", "-p", "no:cacheprovider", "--import-mode=importlib"]
     options += ["-W", "ignore::pytest.PytestAssertRewriteWarning"]
-    options += ["--junitxml", str(report)]
+    options += ["--junitxml", str(report), "--confcutdir", str(folder)]
     code = pytest.main([str(folder), *options], plugins=[recorder])
     if code not in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED) or not recorder.phases:
         raise ValueError(f"the hardware tests could not run: {pytest.ExitCode(code).name}")
