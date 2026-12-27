@@ -165,6 +165,11 @@ lag of 0.04 to 0.5 s each:
 
 With one request a second instead of five, the last one also reaches 1.2.
 
+**The integral of `motion` stays at 0 during a rewind.** It would learn almost nothing there. What is
+left of it from tracking does harm: a motor that is too fast leaves a positive one, and 3 mrad/s keep
+the smear at up to 1.08 pixels for the whole rewind (simulated). `motion` can tell a rewind by the
+requested rate, which is positive only then.
+
 | Exposure of the visible camera (computed) | Near 5° | Near 45° |
 | --- | --- | --- |
 | Longest at 2 degrees per second | 1.26 ms | 1.51 ms |

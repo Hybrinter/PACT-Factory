@@ -132,7 +132,7 @@ date = 2026-12-27
 decision = """
 Every request computes the allowed speed anew from the next exposures and the rate of the ground. It
 assumes that the motor turns 10% faster than told. Each request starts at the measured angle, so
-that `motion` has no delay to catch up."""
+that `motion` has no delay to catch up. The integral of `motion` stays at 0 during a rewind."""
 why = """
 Smear is known before the image is taken. In simulation, feedback on it reacted too late and smeared
 up to 1.6 pixels at the start; a rewind that caught up its delay reached 1.5."""
