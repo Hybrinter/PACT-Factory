@@ -1,6 +1,5 @@
-"""The settings of the ground. The values are in config/ground.toml and nowhere else."""
+"""The settings of the ground. The values are in config/ground.json and nowhere else."""
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 from pact.common.contracts.units import Seconds, Unitless
@@ -38,25 +37,21 @@ class GroundSettings:
             raise ValueError("the share in view lies above 0 and up to 1")
 
 
-def read_ground_settings(tables: Mapping[str, object], *, allow_assumed: bool) -> GroundSettings:
-    """Read what the ground works with.
+def read_ground_settings(file: SettingsFile) -> GroundSettings:
+    """Read what the ground works with. `read_card` and `make_card` call this.
 
     Args:
-        tables: What `tomllib` made of config/ground.toml.
-        allow_assumed: Whether guesses will do, as on the bench. Never for the mission.
+        file: The values of a card. Afterwards nothing in it should be left unread.
 
     Returns:
         Settings that are complete and within their ranges.
 
     Raises:
-        ValueError: If a setting is missing, unknown, undecided or out of range.
+        ValueError: If a setting is missing or out of range.
     """
-    file = SettingsFile(tables, allow_assumed=allow_assumed)
-    settings = GroundSettings(
-        weekday_bytes=file.whole("uplink.weekday_bytes"),
-        reserved_bytes=file.whole("uplink.reserved_bytes"),
-        patience=file.number("commands.patience_s", Seconds),
-        share_in_view=file.number("success.share_in_view", float),
+    return GroundSettings(
+        weekday_bytes=file.whole("weekday_bytes"),
+        reserved_bytes=file.whole("reserved_bytes"),
+        patience=file.number("patience", Seconds),
+        share_in_view=file.number("share_in_view", float),
     )
-    file.finish()
-    return settings

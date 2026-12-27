@@ -4,13 +4,12 @@ Limits that protect the hardware or people are not settings. They stay in the fl
 only a reviewed change can alter them: the range and speed of the gimbal, and the time without
 contact after which the payload enters safe mode (SAF-007).
 
-The values are in config/flight.toml and nowhere else. Each record refuses values out of range, so a
+The values are in config/flight.json and nowhere else. Each record refuses values out of range, so a
 set that makes no sense cannot exist.
 """
 
 import math
 import re
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond, Seconds, Unitless
@@ -402,7 +401,7 @@ def _uploaded_file(file: SettingsFile, place: str) -> UploadedFile:
 def _exposure(file: SettingsFile, place: str) -> Exposure:
     """Read how one camera takes a frame."""
     return Exposure(
-        duration=file.number(f"{place}.duration_s", Seconds),
+        duration=file.number(f"{place}.duration", Seconds),
         gain=file.number(f"{place}.gain", float),
     )
 
@@ -412,8 +411,8 @@ def _imaging(file: SettingsFile) -> ImagingSettings:
     return ImagingSettings(
         visible=_exposure(file, "imaging.visible"),
         swir=_exposure(file, "imaging.swir"),
-        search_interval=file.number("imaging.search_interval_s", Seconds),
-        tracking_interval=file.number("imaging.tracking_interval_s", Seconds),
+        search_interval=file.number("imaging.search_interval", Seconds),
+        tracking_interval=file.number("imaging.tracking_interval", Seconds),
         largest_duty=file.number("imaging.largest_duty", float),
     )
 
@@ -421,74 +420,72 @@ def _imaging(file: SettingsFile) -> ImagingSettings:
 def _tracking(file: SettingsFile) -> TrackingSettings:
     """Read where to look, and when to give up."""
     return TrackingSettings(
-        entry_angle=file.number("tracking.entry_angle_deg", Radians),
-        exit_angle=file.number("tracking.exit_angle_deg", Radians),
-        earliest_confirmation=file.number("tracking.earliest_confirmation_s", Seconds),
-        confirmation_time=file.number("tracking.confirmation_time_s", Seconds),
-        confirmation_distance=file.number("tracking.confirmation_distance_rad", Radians),
-        longest_gap=file.number("tracking.longest_gap_s", Seconds),
-        encounter_separation=file.number("tracking.encounter_separation_s", Seconds),
-        request_interval=file.number("tracking.request_interval_s", Seconds),
-        fastest_rewind=file.number("tracking.fastest_rewind_deg_per_s", RadiansPerSecond),
-        slowest_rewind=file.number("tracking.slowest_rewind_deg_per_s", RadiansPerSecond),
-        largest_smear=file.number("tracking.largest_smear_px", Pixels),
+        entry_angle=file.number("tracking.entry_angle", Radians),
+        exit_angle=file.number("tracking.exit_angle", Radians),
+        earliest_confirmation=file.number("tracking.earliest_confirmation", Seconds),
+        confirmation_time=file.number("tracking.confirmation_time", Seconds),
+        confirmation_distance=file.number("tracking.confirmation_distance", Radians),
+        longest_gap=file.number("tracking.longest_gap", Seconds),
+        encounter_separation=file.number("tracking.encounter_separation", Seconds),
+        request_interval=file.number("tracking.request_interval", Seconds),
+        fastest_rewind=file.number("tracking.fastest_rewind", RadiansPerSecond),
+        slowest_rewind=file.number("tracking.slowest_rewind", RadiansPerSecond),
+        largest_smear=file.number("tracking.largest_smear", Pixels),
         speed_error=file.number("tracking.speed_error", float),
-        oldest_orbit_data=file.number("tracking.oldest_orbit_data_s", Seconds),
+        oldest_orbit_data=file.number("tracking.oldest_orbit_data", Seconds),
     )
 
 
 def _estimation(file: SettingsFile) -> EstimationSettings:
     """Read how much to trust images and prediction."""
     return EstimationSettings(
-        position_noise=file.number("estimation.position_noise_px", Pixels),
-        noise_memory=file.number("estimation.noise_memory_s", Seconds),
-        first_drift=file.number("estimation.first_drift_rad_per_s", RadiansPerSecond),
-        drift_change=file.number("estimation.drift_change_rad_per_s", RadiansPerSecond),
-        first_surprise=file.number("estimation.first_surprise_rad", Radians),
-        surprise_growth=file.number("estimation.surprise_growth_rad_per_s", RadiansPerSecond),
-        largest_surprise=file.number("estimation.largest_surprise_rad", Radians),
+        position_noise=file.number("estimation.position_noise", Pixels),
+        noise_memory=file.number("estimation.noise_memory", Seconds),
+        first_drift=file.number("estimation.first_drift", RadiansPerSecond),
+        drift_change=file.number("estimation.drift_change", RadiansPerSecond),
+        first_surprise=file.number("estimation.first_surprise", Radians),
+        surprise_growth=file.number("estimation.surprise_growth", RadiansPerSecond),
+        largest_surprise=file.number("estimation.largest_surprise", Radians),
     )
 
 
 def _pointing(file: SettingsFile) -> PointingSettings:
     """Read how hard to correct the angle."""
     return PointingSettings(
-        error=file.number("pointing.error_rad", Radians),
-        error_duration=file.number("pointing.error_duration_s", Seconds),
-        correction=file.number("pointing.correction_rad_per_s", RadiansPerSecond),
-        largest_correction=file.number("pointing.largest_correction_rad_per_s", RadiansPerSecond),
-        largest_integral=file.number("pointing.largest_integral_rad_per_s", RadiansPerSecond),
+        error=file.number("pointing.error", Radians),
+        error_duration=file.number("pointing.error_duration", Seconds),
+        correction=file.number("pointing.correction", RadiansPerSecond),
+        largest_correction=file.number("pointing.largest_correction", RadiansPerSecond),
+        largest_integral=file.number("pointing.largest_integral", RadiansPerSecond),
     )
 
 
-def read_configuration(tables: Mapping[str, object], *, allow_assumed: bool) -> Configuration:
-    """Read a whole set of settings. This works alike for config/flight.toml and for its JSON form.
+def read_configuration(file: SettingsFile) -> Configuration:
+    """Read a whole set of settings. `read_card` and `make_card` call this.
 
     Args:
-        tables: What `tomllib` or `json` made of the file.
-        allow_assumed: Whether guesses will do, as on the bench. Never for flight.
+        file: The values of a card. Afterwards nothing in it should be left unread.
 
     Returns:
         Settings that are complete and within the ranges described in this module.
 
     Raises:
-        ValueError: If a setting is missing, unknown, undecided or out of range.
+        ValueError: If a setting is missing or out of range.
     """
-    file = SettingsFile(tables, allow_assumed=allow_assumed)
-    configuration = Configuration(
+    return Configuration(
         name=file.text("name"),
         model=_uploaded_file(file, "model"),
         calibration=_uploaded_file(file, "calibration"),
         requirements=Requirements(
             least_plumes_found=file.number("requirements.least_plumes_found", float),
             most_false_alarms=file.number("requirements.most_false_alarms", float),
-            time_limit=file.number("requirements.time_limit_s", Seconds),
+            time_limit=file.number("requirements.time_limit", Seconds),
         ),
         imaging=_imaging(file),
         detection=DetectionSettings(
             score_threshold=file.number("detection.score_threshold", float),
-            smallest_plume=file.whole("detection.smallest_plume_px"),
-            tile_overlap=file.whole("detection.tile_overlap_px"),
+            smallest_plume=file.whole("detection.smallest_plume"),
+            tile_overlap=file.whole("detection.tile_overlap"),
         ),
         tracking=_tracking(file),
         estimation=_estimation(file),
@@ -501,5 +498,3 @@ def read_configuration(tables: Mapping[str, object], *, allow_assumed: bool) -> 
             quality_preference=file.number("storage.quality_preference", float),
         ),
     )
-    file.finish()
-    return configuration

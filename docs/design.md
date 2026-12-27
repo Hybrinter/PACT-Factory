@@ -15,7 +15,7 @@ what they share.
 | | `imaging` | Calibrating, aligning, checking and compressing images |
 | | `vision` | Running the model, and finding plumes in its output |
 | | `folder.py` | Named files in a folder, for the payload's drives and the ground |
-| | `settings_file.py` | Reading settings by name, and refusing guesses for flight |
+| | `settings_file.py` | Making a settings card from a book, and reading it |
 | `flight` | `tracking` | Following a plume and working out where to point |
 | | `observer` | The process that owns the cameras and the model, and obeys the mode |
 | | `motion` | The process that alone commands the gimbal, decides the mode and carries out a stow |
@@ -81,16 +81,24 @@ orbit.
 
 ## Settings
 
-- **Values that may change are in `config/`,** each in one place: `flight.toml` for everything that can
-  change in orbit (DAT-008), `ground.toml` for the ground, and `training.toml` for the next model. The code has no defaults.
-- **A value is chosen, `"assumed 45"` or `"undecided"`.** The bench runs with assumed values; flight
-  refuses them.
+- **A settings book explains every value** (DAT-012). `config/flight.json` is for everything that can
+  change in orbit, `ground.json` for the ground and `training.json` for the next model. The code has
+  no defaults. Each setting has a unit, a status, a source and a reason. Its meaning comes from the
+  docstring; `tools/fix.py` copies it.
+- **Three statuses.** `open`: nobody has a value, and `bench` may hold a stand-in for tests.
+  `provisional`: the best guess so far. `settled`: the owner accepts it for flight. The source says
+  how well the number is supported.
+- **A settings card is what programs read.** `make_card` writes names and numbers, with angles in
+  radians. `uv run pact-card` makes a test card in `build/` and shows its SHA-256. A short code for
+  all names and units makes the payload refuse a card for other software.
+- **A card is ready to fly** once its exact bytes have passed every test (DAT-013). The check for
+  that, the hardware tests and their signed results do not exist yet.
 - **The code that uses a setting takes it as an argument,** in the records of
-  `common.contracts.configuration`. Programs read the file. Tests build records of their own, so that
-  tuning a value does not break a calculation by hand; one test reads the real files.
+  `common.contracts.configuration`. Tests build records of their own, so that
+  tuning a value does not break a calculation by hand; a few tests read the real books.
 - **Only numbers that protect hardware or people stay in code** (DAT-011): the limits of the gimbal,
   what is needed to drive and stow it, and the time without contact before safe mode.
-- **A decision lists the settings that it fixes.** `config-guard` says so if one of them changes alone.
+- **A setting names its decision,** never the other way round.
 
 ## Python version
 

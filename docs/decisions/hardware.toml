@@ -17,7 +17,6 @@ status = "settled"
 date = 2026-12-26
 decision = "Images go to one drive of 4 TB. The operating system has a drive of its own, of 2 TB."
 why = "The 8 TB drive in the budget of the design review is an older selection."
-settings = ["flight.storage.drive_bytes"]
 
 [HAR-003]
 title = "How long can the cameras run before they overheat?"
@@ -26,7 +25,6 @@ date = 2026-12-26
 question = """
 The design review allows imaging 40% of the time for heat but plans storage for 50%. Measure it,
 and decide what the software reads and does when a camera gets hot."""
-settings = ["flight.imaging.largest_duty"]
 
 [HAR-004]
 title = "We write our own driver for the gimbal's controller"

@@ -9,7 +9,6 @@ decision = """
 Commands, orbit data and models share 5 MB per weekday. An upload of any size is split, checked
 and resumed after an interruption."""
 why = "The proposal gives this limit. The 100 MB in the design review is wrong."
-settings = ["ground.uplink.weekday_bytes"]
 
 [DAT-002]
 title = "An image is downlinked or stored, never both"
@@ -48,7 +47,6 @@ why = """
 The model learns the difference only from both kinds. Four terabytes last about 120 days if images
 shrink to a third, and 80 if only to half."""
 revisit = "Training shows that a share other than half works better."
-settings = ["flight.storage.stored_without_plumes"]
 
 [DAT-006]
 title = "How small do real images get without loss?"
@@ -66,15 +64,14 @@ question = """
 Find the mix, of quality and of images without plumes, with which a retrained model generalizes
 best to scenes it has not seen. Half without plumes may be too many."""
 why = "During the mission, only downlinked images can improve the model."
-settings = ["flight.storage.downlinked_without_plumes"]
 
 [DAT-008]
 title = "One uploaded set holds everything that can change in orbit"
 status = "provisional"
 date = 2026-12-27
 decision = """
-config/flight.toml holds every setting, which model and calibration to use, and what a model has to
-reach. The ground always sends the whole set. A value marked as assumed or undecided cannot fly."""
+config/flight.json holds every setting, which model and calibration to use, and what a model has to
+reach. The ground always sends the whole set, as one settings card."""
 why = """
 Nothing else can be changed in orbit. A detection threshold belongs to one model, so both have to
 change together."""
@@ -115,3 +112,48 @@ why = """
 A value is easy to find and changes everywhere at once. A stow has to work even if every file is
 damaged."""
 code = ["pact.flight.drivers.xdc", "pact.flight.motion.deadman_timer.CONTACT_LIMIT"]
+
+[DAT-012]
+title = "Books explain values, and cards made from them are uploaded"
+status = "settled"
+date = 2026-12-27
+decision = """
+A settings book in config/ gives each value its unit, status, source and reason. Code makes a card
+from it that holds only names and numbers. A value that is not settled may be on a test card, but
+never on a flight card, and in orbit the payload refuses test cards."""
+why = """
+Explaining and uploading need opposite things. Decisions then describe the design, and books the
+values."""
+code = ["pact.common.settings_file.make_card", "pact.common.settings_file.read_card"]
+
+[DAT-013]
+title = "Evidence for its exact bytes makes a card ready to fly"
+status = "settled"
+date = 2026-12-27
+decision = """
+CI makes the card again and runs all software tests with it. Hardware tests with the same bytes are
+never skipped; their signed result names the digests of card, software, model and calibration. The
+owner then accepts it with the label `flight-change`."""
+why = """
+A rule that nobody tests proves nothing. Tied to the digest, a result cannot pass for that of
+another card."""
+
+[DAT-014]
+title = "After launch, new cards need the tests on a second Jetson"
+status = "provisional"
+date = 2026-12-27
+decision = """
+Before launch, the hardware tests run with the stage and the cameras (HIL). Afterwards they run on a
+Jetson on the ground with a simulated stage and cameras (PIL)."""
+why = "Probably only a second Jetson stays on the ground."
+revisit = "It is known which hardware stays on the ground."
+
+[DAT-015]
+title = "Each software version that flies has a release branch"
+status = "provisional"
+date = 2026-12-27
+decision = """
+New cards for a payload in orbit are made on the branch of its software, and the change is then
+merged back into `main`."""
+why = "Otherwise a new setting on `main` could block an urgent update."
+revisit = "The first release comes near, and the guards have to learn about these branches."

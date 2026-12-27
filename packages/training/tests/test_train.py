@@ -1,38 +1,37 @@
-"""Unit tests for pact.training.train, with the real config/training.toml."""
+"""Unit tests for pact.training.train, with the real config/training.json."""
 
-import tomllib
+import json
 from pathlib import Path
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from pact.common.settings_file import Purpose, SettingsFile, make_card, read_card
 from pact.training.train import TrainingSettings, read_training_settings
 
-FILE = Path(__file__).parents[3] / "config/training.toml"
-TABLES = tomllib.loads(FILE.read_text(encoding="utf-8"))
+BOOK = (Path(__file__).parents[3] / "config/training.json").read_bytes()
+CARD = make_card(BOOK, read_training_settings, Purpose.TEST)
 COUNTS = st.integers(1, 10**6)
 
 
-def test_the_real_file_works_for_an_experiment() -> None:
-    assert read_training_settings(TABLES, allow_assumed=True).architecture
-    with pytest.raises(ValueError, match="nobody has chosen"):
-        read_training_settings(TABLES, allow_assumed=False)
+def test_the_real_book_works_for_an_experiment() -> None:
+    assert read_card(CARD, read_training_settings, allow_test=True).architecture
 
 
 @given(tile=COUNTS, epochs=COUNTS, batch=COUNTS, rate=st.floats(1e-9, 1), seed=st.integers())
-def test_chosen_values_arrive_where_they_belong(
+def test_values_arrive_where_they_belong(
     tile: int, epochs: int, batch: int, rate: float, seed: int
 ) -> None:
-    tables = {
+    values: dict[str, object] = {
         "architecture": "net",
-        "tile_size_px": tile,
+        "tile_size": tile,
         "epochs": epochs,
         "batch_size": batch,
         "learning_rate": rate,
         "seed": seed,
     }
-    assert read_training_settings(tables, allow_assumed=False) == TrainingSettings(
+    assert read_training_settings(SettingsFile(values)) == TrainingSettings(
         architecture="net",
         tile_size=tile,
         epochs=epochs,
@@ -46,13 +45,12 @@ def test_chosen_values_arrive_where_they_belong(
     "wrong",
     [
         {"architecture": ""},
-        {"tile_size_px": 0},
+        {"tile_size": 0},
         {"epochs": 0},
         {"batch_size": 0},
         {"learning_rate": 0},
-        {"unknown": 1},
     ],
 )
 def test_nonsense_is_refused(wrong: dict[str, object]) -> None:
-    with pytest.raises(ValueError, match=r"nobody can train|no setting"):
-        read_training_settings(TABLES | wrong, allow_assumed=True)
+    with pytest.raises(ValueError, match="nobody can train"):
+        read_training_settings(SettingsFile(json.loads(CARD)["settings"] | wrong))

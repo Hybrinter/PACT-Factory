@@ -1,94 +1,95 @@
-"""Reading settings by name, so that a guess cannot fly and no name is misspelled unnoticed.
+"""Settings books, which explain every value, and the small settings cards made from them.
 
-The files in config/ are TOML. A value there is chosen, or `"assumed 45"`, or `"undecided"`. The end
-of a name is its unit, such as `exit_angle_deg`.
+A book in config/ gives each setting its unit, status, source and reason. A card holds only names
+and values, already in the units that formulas expect, and is all that the payload ever reads. A
+test card may hold values that nobody has settled, but a flight card cannot (DAT-012).
 """
 
+import hashlib
+import json
 import math
+import sys
 from collections.abc import Callable, Mapping
-from typing import cast
+from enum import StrEnum
+from typing import Protocol, cast
 
 from pact.common.contracts.units import Unitless
 
-ASSUMED = "assumed "
-UNDECIDED = "undecided"
 DEEPEST = 3
-IN_DEGREES = ("_deg", "_deg_per_s")
+IN_DEGREES = ("deg", "deg/s")
+SETTLED = "settled"
+CARD = {"purpose", "layout", "not_settled", "settings"}
 
 
-def _flat(tables: Mapping[str, object]) -> dict[str, object]:
-    """Name each value by the tables around it, as in `imaging.visible.gain`."""
-    found = dict(tables)
-    for _ in range(DEEPEST):
-        opened: dict[str, object] = {}
-        for name, value in found.items():
-            if isinstance(value, dict):
-                inner = cast("dict[str, object]", value)
-                opened |= {f"{name}.{key}": inside for key, inside in inner.items()}
-            else:
-                opened[name] = value
-        found = opened
-    return found
+class Purpose(StrEnum):
+    """What a card may be used for."""
+
+    TEST = "test"
+    FLIGHT = "flight"
+
+
+class Unit[Quantity](Protocol):
+    """A type of number, such as `Seconds` or `float`."""
+
+    __name__: str
+
+    def __call__(self, value: Unitless, /) -> Quantity:
+        """Mark a plain number as measured in this unit, without converting it.
+
+        Args:
+            value: Already in this unit.
+
+        Returns:
+            An ordinary float when the program runs; only the type checker sees the unit.
+        """
+        ...
 
 
 class SettingsFile:
-    """The values of one file, each of which has to be read once."""
+    """The values of one card, each of which has to be read once."""
 
-    def __init__(self, tables: Mapping[str, object], *, allow_assumed: bool) -> None:
-        """Refuse a file with values that nobody has chosen.
+    def __init__(self, values: Mapping[str, object]) -> None:
+        """Start with nothing read.
 
         Args:
-            tables: What `tomllib` or `json` made of the file.
-            allow_assumed: Whether guesses will do, as on the bench. Never for flight.
-
-        Raises:
-            ValueError: If a value is undecided, or assumed although that is not allowed. The text
-                names all of them.
+            values: Each under its full name, such as `imaging.visible.gain`.
         """
-        self._unread = _flat(tables)
-        blocked = [
-            name
-            for name, value in self._unread.items()
-            if value == UNDECIDED or (str(value).startswith(ASSUMED) and not allow_assumed)
-        ]
-        if blocked:
-            raise ValueError(f"nobody has chosen a value for {', '.join(blocked)}")
+        self._unread = dict(values)
+        self._layout: list[str] = []
 
-    def _take(self, name: str) -> tuple[object, bool]:
-        """Take out a value, without the mark of a guess, and tell whether it had one."""
+    def _take(self, name: str, kind: str) -> object:
+        """Take out a value, and note how the code understands it."""
         if name not in self._unread:
             raise ValueError(f"the setting `{name}` is missing")
-        value = self._unread.pop(name)
-        if isinstance(value, str) and value.startswith(ASSUMED):
-            return value.removeprefix(ASSUMED), True
-        return value, False
+        self._layout.append(f"{name} {kind}")
+        return self._unread.pop(name)
 
-    def number[Quantity](self, name: str, unit: Callable[[Unitless], Quantity]) -> Quantity:
+    def number[Quantity](self, name: str, unit: Unit[Quantity]) -> Quantity:
         """Read a number and give it its unit.
 
         Args:
-            name: Its place in the file. A value in degrees is converted to radians.
+            name: Its full name.
             unit: The type of the result, such as `Seconds`, or `float` for a ratio.
 
         Returns:
-            The value in the unit that formulas expect.
+            The value as it stands there. An angle has to be in radians already.
 
         Raises:
             ValueError: If it is missing, was read before or is not a finite number.
         """
-        value, is_guess = self._take(name)
-        if type(value) not in ((str,) if is_guess else (int, float)):
+        value = self._take(name, unit.__name__)
+        if type(value) not in (int, float):
             raise ValueError(f"`{name}` has to be a number, not {value!r}")
-        number = float(cast("str | float", value))
-        if not math.isfinite(number):
+        number = cast("float", value)
+        if not abs(number) <= sys.float_info.max:
             raise ValueError(f"`{name}` has to be finite")
-        return unit(math.radians(number) if name.endswith(IN_DEGREES) else number)
+        return unit(float(number))
 
     def whole(self, name: str) -> int:
         """Read a number that counts something.
 
         Args:
-            name: Its place in the file.
+            name: Its full name.
 
         Returns:
             The value as it stands there.
@@ -96,16 +97,16 @@ class SettingsFile:
         Raises:
             ValueError: If it is missing, was read before or is not a whole number.
         """
-        value, is_guess = self._take(name)
-        if type(value) is not (str if is_guess else int):
+        value = self._take(name, "int")
+        if type(value) is not int:
             raise ValueError(f"`{name}` has to be a whole number, not {value!r}")
-        return int(value)
+        return value
 
     def text(self, name: str) -> str:
         """Read a name or a digest.
 
         Args:
-            name: Its place in the file.
+            name: Its full name.
 
         Returns:
             The value as it stands there.
@@ -113,16 +114,128 @@ class SettingsFile:
         Raises:
             ValueError: If it is missing, was read before or is not text.
         """
-        value, _ = self._take(name)
+        value = self._take(name, "str")
         if isinstance(value, str):
             return value
         raise ValueError(f"`{name}` has to be text, not {value!r}")
 
-    def finish(self) -> None:
-        """Make sure that nothing in the file was ignored.
+    def finish(self) -> str:
+        """Make sure that nothing was ignored, and tell how the code understood it all.
+
+        Returns:
+            A short code for all names and units. It changes if one of them does.
 
         Raises:
-            ValueError: If it holds names that nobody has read, for example misspelled ones.
+            ValueError: If there are names that nobody has read, for example misspelled ones.
         """
         if self._unread:
             raise ValueError(f"there is no setting {', '.join(self._unread)}")
+        return hashlib.sha256("\n".join(sorted(self._layout)).encode()).hexdigest()[:12]
+
+
+def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Refuse an object that names something twice, of which Python would drop one."""
+    found = dict(pairs)
+    if len(found) < len(pairs):
+        raise ValueError("a name is there twice")
+    return found
+
+
+def _parse(data: bytes) -> dict[str, object]:
+    """Read one JSON object."""
+    try:
+        found: object = json.loads(data, object_pairs_hook=_unique)
+    except RecursionError as error:
+        raise ValueError("it is nested too deeply") from error
+    if isinstance(found, dict):
+        return cast("dict[str, object]", found)
+    raise ValueError("it has to be one JSON object")
+
+
+def _entries(book: Mapping[str, object]) -> dict[str, Mapping[str, object]]:
+    """Name each setting of a book by the groups around it."""
+    found = {name: cast("Mapping[str, object]", entry) for name, entry in book.items()}
+    for _ in range(DEEPEST):
+        opened: dict[str, Mapping[str, object]] = {}
+        for name, entry in found.items():
+            if "status" in entry:
+                opened[name] = entry
+            else:
+                inner = cast("Mapping[str, Mapping[str, object]]", entry)
+                opened |= {f"{name}.{key}": inside for key, inside in inner.items()}
+        found = opened
+    return found
+
+
+def _exported(entry: Mapping[str, object]) -> object:
+    """Pick the value or its stand-in, in the unit that formulas expect."""
+    value = entry["bench"] if entry["value"] is None else entry["value"]
+    return math.radians(cast("float", value)) if entry["unit"] in IN_DEGREES else value
+
+
+def make_card[Record](
+    book: bytes, read: Callable[[SettingsFile], Record], purpose: Purpose
+) -> bytes:
+    """Make a card from a book that passed the check `settings`.
+
+    Args:
+        book: The content of a file in config/.
+        read: Reads the record that the book explains, such as `read_configuration`.
+        purpose: For flight, every value has to be settled.
+
+    Returns:
+        JSON with one setting on each line. The same book always gives the same bytes.
+
+    Raises:
+        ValueError: If a value may not be used for this purpose, is out of range, or does not
+            belong to the record. The text says which.
+    """
+    entries = _entries(_parse(book))
+    not_settled = sorted(name for name, entry in entries.items() if entry["status"] != SETTLED)
+    if purpose is Purpose.FLIGHT and not_settled:
+        raise ValueError(f"not settled: {', '.join(not_settled)}")
+    empty = [name for name, e in entries.items() if e["value"] is None and "bench" not in e]
+    if empty:
+        raise ValueError(f"nothing to test with: {', '.join(empty)}")
+    values = {name: _exported(entry) for name, entry in sorted(entries.items())}
+    file = SettingsFile(values)
+    read(file)
+    card = {
+        "purpose": purpose,
+        "layout": file.finish(),
+        "not_settled": not_settled,
+        "settings": values,
+    }
+    return (json.dumps(card, indent=2, allow_nan=False) + "\n").encode()
+
+
+def read_card[Record](
+    data: bytes, read: Callable[[SettingsFile], Record], *, allow_test: bool
+) -> Record:
+    """Read a card, and refuse one that is not meant for this software or this use.
+
+    Args:
+        data: The whole card.
+        read: Reads the record that it holds, such as `read_configuration`.
+        allow_test: Whether a test card will do. Only a test may say so, never the installed
+            program.
+
+    Returns:
+        The record, complete and within its ranges.
+
+    Raises:
+        ValueError: If the card is damaged, is a test card although that is not allowed, or was
+            made for software with other names or units.
+    """
+    card = _parse(data)
+    if card.keys() != CARD or not isinstance(card["settings"], dict):
+        raise ValueError("this is not a settings card")
+    if card["purpose"] != Purpose.FLIGHT and not allow_test:
+        raise ValueError("this is not a flight card")
+    if card["purpose"] == Purpose.FLIGHT and card["not_settled"] != []:
+        raise ValueError("a flight card holds values that are not settled")
+    file = SettingsFile(cast("dict[str, object]", card["settings"]))
+    record = read(file)
+    if file.finish() != card["layout"]:
+        raise ValueError("the card was made for software with other units")
+    return record

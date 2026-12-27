@@ -69,7 +69,7 @@ status = "settled"
 date = 2026-12-26
 decision = """
 In safe mode nothing moves, and the payload never leaves it by itself. A command from the ground
-leads either to observing or straight to a stow."""
+leads to observing, straight to a stow, or to standby mode."""
 why = """
 After a power cut the cameras may have to be stowed, for example for an EVA. Observing first
 would allow motion and imaging that nobody wants then."""

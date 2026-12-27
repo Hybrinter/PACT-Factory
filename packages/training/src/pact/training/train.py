@@ -1,6 +1,5 @@
 """Teaching a model from samples. Only this module and `export` use a training framework."""
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 from pact.common.contracts.units import Unitless
@@ -11,7 +10,7 @@ from pact.training.datasets import Sample
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TrainingSettings:
-    """Everything besides the samples that shapes a model. The values are in config/training.toml.
+    """Everything besides the samples that shapes a model. The values are in config/training.json.
 
     Attributes:
         architecture: Which of the known network designs to use.
@@ -41,32 +40,26 @@ class TrainingSettings:
             raise ValueError(f"nobody can train with {self}")
 
 
-def read_training_settings(
-    tables: Mapping[str, object], *, allow_assumed: bool
-) -> TrainingSettings:
-    """Read how to train a model.
+def read_training_settings(file: SettingsFile) -> TrainingSettings:
+    """Read how to train a model. `read_card` and `make_card` call this.
 
     Args:
-        tables: What `tomllib` made of config/training.toml.
-        allow_assumed: Whether guesses will do, as in an experiment.
+        file: The values of a card. Afterwards nothing in it should be left unread.
 
     Returns:
-        Settings that are complete, with positive numbers.
+        Settings that are complete and within their ranges.
 
     Raises:
-        ValueError: If a setting is missing, unknown, undecided or out of range.
+        ValueError: If a setting is missing or out of range.
     """
-    file = SettingsFile(tables, allow_assumed=allow_assumed)
-    settings = TrainingSettings(
+    return TrainingSettings(
         architecture=file.text("architecture"),
-        tile_size=file.whole("tile_size_px"),
+        tile_size=file.whole("tile_size"),
         epochs=file.whole("epochs"),
         batch_size=file.whole("batch_size"),
         learning_rate=file.number("learning_rate", float),
         seed=file.whole("seed"),
     )
-    file.finish()
-    return settings
 
 
 def train(
