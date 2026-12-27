@@ -1,7 +1,7 @@
 """Turning the model's scores into plumes with a place and a size."""
 
 from pact.common.contracts.configuration import DetectionSettings
-from pact.common.contracts.images import ImagePixels, Plume, PlumeMask
+from pact.common.contracts.images import ImagePixels, PlumeMask, PlumeRegion
 from pact.common.contracts.units import Unitless
 from pact.common.vision.model import Model
 
@@ -19,7 +19,9 @@ def make_mask(scores: ImagePixels, threshold: Unitless) -> PlumeMask:
     raise NotImplementedError
 
 
-def find_plumes(scores: ImagePixels, mask: PlumeMask, smallest_plume: int) -> tuple[Plume, ...]:
+def find_plumes(
+    scores: ImagePixels, mask: PlumeMask, smallest_plume: int
+) -> tuple[PlumeRegion, ...]:
     """Group marked pixels that touch, also at corners, and describe each group.
 
     Args:
@@ -36,7 +38,9 @@ def find_plumes(scores: ImagePixels, mask: PlumeMask, smallest_plume: int) -> tu
     raise NotImplementedError
 
 
-def detect(image: ImagePixels, model: Model, settings: DetectionSettings) -> tuple[Plume, ...]:
+def detect(
+    image: ImagePixels, model: Model, settings: DetectionSettings
+) -> tuple[PlumeRegion, ...]:
     """Go all the way from an aligned image to its plumes: tiles, model, mask, groups.
 
     Args:

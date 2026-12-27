@@ -16,9 +16,9 @@ class Encounter:
         encounter_id: Never used twice in the mission.
         started_at: The first detection.
         updated_at: Up to when the two times below are counted.
-        target: The plume being followed.
-        time_visible: How long the plume could have been seen so far.
-        time_tracked: How long it was in fact kept in view so far.
+        target: Where its plumes are.
+        time_visible: How long at least one plume could have been seen so far.
+        time_tracked: How long at least one was in fact kept in view so far.
     """
 
     encounter_id: str
@@ -34,7 +34,7 @@ def begin_encounter(encounter_id: str, target: Target) -> Encounter:
 
     Args:
         encounter_id: One that no other encounter has had.
-        target: From the image that showed the plume first.
+        target: From the image that showed a plume first.
 
     Returns:
         A record with both times at 0.
@@ -49,10 +49,10 @@ def update_encounter(
 
     Args:
         encounter: As it was then.
-        target: The newest estimate of the plume.
+        target: The newest estimate of where the plumes are.
         moment: The present, in UTC.
-        reachable: Whether the gimbal could have shown the plume, from `in_reach`.
-        in_view: Whether the image did show it. Counts only if `reachable`.
+        reachable: Whether the gimbal could have shown a plume, from `in_reach`.
+        in_view: Whether a plume was within the image. Counts only if `reachable`.
 
     Returns:
         The record with longer times and the new target.
@@ -75,24 +75,26 @@ def is_over(
         encounter: Up to date.
         moment: The present, in UTC.
         off_nadir_angle: Where the gimbal points.
-        settings: The exit angle, and how long a plume may stay undetected.
+        settings: The exit angle, how long a first detection may stay unconfirmed, and how long
+            plumes may stay undetected.
 
     Returns:
-        True once the gimbal has reached the exit angle, or if the plume counts as lost.
+        True once the gimbal has reached the exit angle, if no image has confirmed the target in
+        time, or if all plumes count as lost.
     """
     raise NotImplementedError
 
 
 def goes_on(former: Encounter, target: Target, separation: Seconds) -> bool:
-    """Tell whether a newly found plume continues the encounter that ended last (TRK-006).
+    """Tell whether newly found plumes continue the encounter that ended last (TRK-006).
 
     Args:
-        former: As it was when its plume was lost.
+        former: As it was when its plumes were lost.
         target: From the image that shows a plume again.
         separation: The time out of sight that makes a new encounter.
 
     Returns:
-        True if it is the same plume, within the uncertainty of both places, and it was out of sight
+        True if they are in the same place, within the uncertainty of both, and were out of sight
         for less than `separation`. The time in between then counts as visible but not as tracked.
     """
     raise NotImplementedError
@@ -106,11 +108,11 @@ def report_encounter(
     Args:
         encounter: Up to date.
         ended_at: The start of rewind mode.
-        still_visible: How long the plume could have been seen after that, up to the exit angle;
-            0 unless it was lost before.
+        still_visible: How long a plume could have been seen after that, up to the exit angle; 0
+            unless all were lost before.
 
     Returns:
         The final times. `still_visible` adds to the time visible but not to the time tracked, so
-        that losing a plume early cannot improve the result.
+        that losing the plumes early cannot improve the result.
     """
     raise NotImplementedError
