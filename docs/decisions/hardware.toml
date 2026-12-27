@@ -40,13 +40,16 @@ revisit = "Xeryon grants a license and fixes these faults."
 code = ["pact.flight.drivers.xdc"]
 
 [HAR-005]
-title = "Can the gimbal reach its reference mark between the two hard stops?"
-status = "open"
+title = "The reference mark lies at 87 degrees off nadir"
+status = "provisional"
 date = 2026-12-26
-question = """
-The stage has one mark per turn, but our stops allow only a quarter turn. Measure where it is before
-the payload is mounted. Best is a few degrees short of the stop at ram; out of reach, it is never
-found."""
+decision = """
+The mark is fixed on the stage, once per turn. Measure where it is first, then mount the payload so
+that the mark passes 3 degrees before the cameras face ram, between the two hard stops."""
+why = """
+A search towards ram then finds it from almost any angle without contact, and a stowed gimbal finds
+it within 3 degrees. Outside the quarter turn that the stops allow, it could never be found."""
+revisit = "The mounting holes do not allow this angle, or 3 degrees is less than the tolerances."
 
 [HAR-006]
 title = "May the motor run for a whole encounter?"

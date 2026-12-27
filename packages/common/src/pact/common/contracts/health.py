@@ -10,7 +10,8 @@ class Mode(StrEnum):
     """What the payload may do. Only `motion` changes it; the others follow its reports.
 
     `SAFE` is safe mode, `STOWED` keeps the cameras facing ram without imaging, and `OBSERVING`
-    looks for plumes and follows them. Only a command from the ground ends `SAFE` (SAF-008).
+    looks for plumes and follows them. Every fault leads to `SAFE` (SAF-010), and only a command
+    from the ground ends it (SAF-008).
     """
 
     SAFE = "safe"
@@ -34,11 +35,14 @@ class Problem:
         process: The program that noticed it.
         noticed_at: When it noticed this first.
         text: One sentence for the operator.
+        is_fault: Whether it is a fault, which leads to safe mode (SAF-010), or only a disturbance,
+            which the payload handles by itself (SAF-011).
     """
 
     process: Process
     noticed_at: Seconds
     text: str
+    is_fault: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

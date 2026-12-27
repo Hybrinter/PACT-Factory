@@ -15,10 +15,18 @@ means = "Puts the payload in safe mode when no valid ground message has arrived 
 not = "The watchdog, which restarts a process that hangs."
 retired = ["contact_timer", "dead_man_switch"]
 
+[disturbance]
+means = "A failure that the payload gets over by itself, without leaving its mode. The ground hears of it."
+not = "A fault, which always leads to safe mode."
+
 [encounter]
 means = "One continuous attempt to follow one plume, from its first detection to the rewind."
 not = "A station pass, which happens with or without a plume."
 retired = ["plume_visit", "tracking_session"]
+
+[fault]
+means = "A failure after which the payload must not go on by itself. It always leads to safe mode."
+not = "A disturbance, which the payload handles alone."
 
 [matched_pair]
 means = "One visible and one SWIR frame of the same scene, exposed at the same moment."
@@ -48,7 +56,7 @@ means = "Moving the gimbal from the end of an encounter back to where it looks f
 retired = ["slew_back"]
 
 [safe_mode]
-means = "No motion and no imaging until the ground commands it: after every start, and when the deadman timer runs out."
+means = "No motion and no imaging until the ground commands it: after every start or fault, and when the deadman timer runs out."
 retired = ["safe_state", "safing_mode"]
 
 [station_pass]

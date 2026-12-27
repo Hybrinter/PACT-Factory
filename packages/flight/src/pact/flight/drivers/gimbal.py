@@ -44,3 +44,11 @@ class XeryonGimbal(Gimbal):
     @override
     def stop(self) -> None:
         raise NotImplementedError
+
+    @override
+    def fault(self) -> str | None:
+        raise NotImplementedError
+
+    @override
+    def clear_fault(self) -> None:
+        raise NotImplementedError

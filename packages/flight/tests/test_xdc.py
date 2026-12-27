@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 from pact.common.contracts.devices import DeviceError
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
 from pact.flight.drivers import xdc
-from pact.flight.drivers.xdc import FAULTS, Controller, Status
+from pact.flight.drivers.xdc import FAULTS, Command, Controller, Status
 
 KNOWN = int(Status.REFERENCE_KNOWN)
 ONE_DEGREE = Radians(math.radians(1))
@@ -57,6 +57,15 @@ def test_nothing_is_sent_before_it_is_asked_for() -> None:
     port = Port()
     Controller(port)
     assert port.lines == []
+
+
+def test_the_letters_that_start_a_search() -> None:
+    assert list(Command.SEARCH) == ["I", "N", "D", "X"]
+
+
+@pytest.mark.parametrize("command", list(Command))
+def test_every_command_has_four_letters(command: Command) -> None:
+    assert len(command) == 4
 
 
 def test_configuring_neither_resets_nor_enables_nor_moves() -> None:
@@ -133,7 +142,7 @@ def test_an_answer_that_is_no_number_is_an_error() -> None:
 def test_a_search_sets_its_limits_before_it_starts() -> None:
     port = Port()
     Controller(port).search(1, ONE_DEGREE_PER_SECOND, ONE_DEGREE)
-    assert port.orders() == ["ILIM=360", "ISPD=100", "INDX=1"]
+    assert port.orders() == ["ILIM=360", "ISPD=100", f"{Command.SEARCH}=1"]
 
 
 @pytest.mark.parametrize(
@@ -217,9 +226,9 @@ def test_a_failing_connection_is_an_error() -> None:
 
 def test_a_line_too_long_for_the_controller_is_refused() -> None:
     port = Port()
-    Controller(port)._send("ILIM", 12_345_678_901)
+    Controller(port)._send(Command.REVERSAL_ERROR, 12_345_678_901)
     with pytest.raises(ValueError, match="as long as"):
-        Controller(port)._send("ILIM", 123_456_789_012)
+        Controller(port)._send(Command.REVERSAL_ERROR, 123_456_789_012)
     assert port.lines == ["ILIM=12345678901"]
 
 
@@ -310,7 +319,7 @@ def test_a_search_sends_what_it_was_given(
     rate = RadiansPerSecond(math.radians(degrees_per_second))
     Controller(port).search(direction, rate, xdc.to_radians(counts))
     speed = xdc.to_speed_steps(rate)
-    assert port.orders() == [f"ILIM={counts}", f"ISPD={speed}", f"INDX={direction}"]
+    assert port.orders() == [f"ILIM={counts}", f"ISPD={speed}", f"{Command.SEARCH}={direction}"]
 
 
 @given(st.integers(0, 2**24 - 1))

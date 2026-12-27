@@ -121,6 +121,26 @@ class Gimbal(Protocol):
             DeviceError: If the controller does not answer.
         """
 
+    def fault(self) -> str | None:
+        """Ask whether the controller has switched its motor off to protect it (SAF-010).
+
+        Returns:
+            One sentence for the operator, or nothing if all is well.
+
+        Raises:
+            DeviceError: If the controller does not answer.
+        """
+
+    def clear_fault(self) -> None:
+        """Let the motor run again. Only a command from the ground may lead to this.
+
+        It moves nothing and forgets any former target. If the cause is still there, the fault
+        returns.
+
+        Raises:
+            DeviceError: If the controller does not answer.
+        """
+
 
 class Storage(Protocol):
     """A drive that holds named files, with no folders."""

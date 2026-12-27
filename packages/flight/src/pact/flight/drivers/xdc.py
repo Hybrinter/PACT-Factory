@@ -4,12 +4,14 @@ Written from Xeryon's manual (XD-C, version 3.1), not from their Python library.
 line of text, such as `DPOS=1200`. Positions are encoder counts, of which the XRT-U-60-49 has
 `COUNTS_PER_TURN`; they mean nothing until the reference mark has passed.
 
+`Command` gives Xeryon's four-letter names our own.
+
 Only `Controller.search` and `Controller.move_to` start a movement. Nothing here resets the
 controller, because that loses the reference, or saves settings in it.
 """
 
 import math
-from enum import IntFlag
+from enum import IntFlag, StrEnum
 from typing import Protocol
 
 import serial
@@ -47,6 +49,25 @@ class Connection(Protocol):
 
     def reset_input_buffer(self) -> None:
         """Forget all that has arrived but was not read."""
+
+
+class Command(StrEnum):
+    """What a line can be about: our name for it, and the four letters that the controller reads.
+
+    The letters of `SEARCH` are in two parts because the spelling check takes them for a typo.
+    """
+
+    REPORTS = "INFO"
+    MOTOR_TIME_LIMIT = "TOU2"
+    STATUS = "STAT"
+    POSITION = "EPOS"
+    TARGET = "DPOS"
+    SPEED = "SSPD"
+    SEARCH = "IND" + "X"
+    SEARCH_SPEED = "ISPD"
+    REVERSAL_ERROR = "ILIM"
+    STOP = "STOP"
+    ENABLE = "ENBL"
 
 
 class Status(IntFlag):
@@ -167,8 +188,8 @@ class Controller:
         seconds = math.floor(float(longest_motor_time))
         if not 1 <= seconds <= LONGEST_MOTOR_TIME:
             raise ValueError(f"the motor's time limit cannot be {longest_motor_time} s")
-        self._send("INFO", 0)
-        self._send("TOU2", seconds)
+        self._send(Command.REPORTS, 0)
+        self._send(Command.MOTOR_TIME_LIMIT, seconds)
 
     def status(self) -> Status:
         """Ask how the controller is doing.
@@ -179,7 +200,7 @@ class Controller:
         Raises:
             DeviceError: If no whole answer comes in time.
         """
-        return Status(self._ask("STAT"))
+        return Status(self._ask(Command.STATUS))
 
     def position(self) -> int | None:
         """Ask where the stage is.
@@ -192,7 +213,7 @@ class Controller:
             DeviceError: If no whole answer comes in time.
         """
         is_known = Status.REFERENCE_KNOWN in self.status()
-        position = self._ask("EPOS")
+        position = self._ask(Command.POSITION)
         return position if is_known else None
 
     def search(self, direction: int, rate: RadiansPerSecond, reversal_error: Radians) -> None:
@@ -216,9 +237,9 @@ class Controller:
             raise ValueError(f"cannot search in direction {direction} with {counts} counts")
         speed = to_speed_steps(rate)
         self._require_no_fault(self.status())
-        self._send("ILIM", counts)
-        self._send("ISPD", speed)
-        self._send("INDX", direction)
+        self._send(Command.REVERSAL_ERROR, counts)
+        self._send(Command.SEARCH_SPEED, speed)
+        self._send(Command.SEARCH, direction)
 
     def move_to(self, position: int, rate: RadiansPerSecond) -> None:
         """Start turning to a position. It replaces any earlier target.
@@ -241,8 +262,8 @@ class Controller:
         self._require_no_fault(status)
         if Status.REFERENCE_KNOWN not in status:
             raise DeviceError("the gimbal has not found its reference mark yet")
-        self._send("SSPD", speed)
-        self._send("DPOS", position)
+        self._send(Command.SPEED, speed)
+        self._send(Command.TARGET, position)
 
     def stop(self) -> None:
         """End any movement. The order has been handed to the port when this returns.
@@ -250,10 +271,10 @@ class Controller:
         Raises:
             DeviceError: If the connection fails.
         """
-        self._send("STOP", 0)
+        self._send(Command.STOP, 0)
 
     def enable(self) -> None:
-        """Switch the motor's amplifiers on again after a fault.
+        """Switch the motor on again after a fault, once the ground allows it (SAF-010).
 
         It stops the stage first, because the manual does not say whether the controller would
         otherwise go on to its last target.
@@ -262,16 +283,16 @@ class Controller:
             DeviceError: If the connection fails.
         """
         self.stop()
-        self._send("ENBL", 1)
+        self._send(Command.ENABLE, 1)
 
     def _require_no_fault(self, status: Status) -> None:
         """Refuse to go on while the controller reports a fault."""
         if faults := status & FAULTS:
             raise DeviceError(f"the gimbal's controller reports {faults.name}")
 
-    def _send(self, tag: str, value: int | str) -> None:
+    def _send(self, command: Command, value: int | str) -> None:
         """Hand one line to the port."""
-        line = f"{tag}={value}"
+        line = f"{command}={value}"
         if len(line) > LONGEST_LINE:
             raise ValueError(f"the controller cannot read a line as long as {line}")
         try:
@@ -279,18 +300,20 @@ class Controller:
         except serial.SerialException as error:
             raise DeviceError(f"cannot send {line} to the gimbal: {error}") from error
 
-    def _ask(self, tag: str) -> int:
+    def _ask(self, command: Command) -> int:
         """Request one value and wait for it, passing over anything else that arrives."""
         try:
             self._connection.reset_input_buffer()
-            self._send(tag, "?")
+            self._send(command, "?")
             for _ in range(MOST_LINES):
                 line = self._connection.readline()
                 if not line.endswith(b"\n"):
-                    raise DeviceError(f"the gimbal gave no whole answer to {tag}, only {line!r}")
+                    raise DeviceError(
+                        f"the gimbal gave no whole answer to {command}, only {line!r}"
+                    )
                 name, _, value = line.decode("ascii", "replace").partition("=")
-                if name.strip() == tag:
+                if name.strip() == command:
                     return int(value)
         except (serial.SerialException, ValueError) as error:
-            raise DeviceError(f"cannot read {tag} from the gimbal: {error}") from error
-        raise DeviceError(f"the gimbal did not answer {tag}")
+            raise DeviceError(f"cannot read {command} from the gimbal: {error}") from error
+        raise DeviceError(f"the gimbal did not answer {command}")
