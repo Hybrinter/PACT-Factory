@@ -81,6 +81,10 @@ retired = ["safe_state", "safing_mode"]
 [search_mode]
 means = "The gimbal waits at the entry angle and takes images until one shows a plume."
 
+[standby_mode]
+means = "No motion and no imaging because the ground wants it, for example to change settings."
+not = "Safe mode, which means that something may be wrong."
+
 [station_pass]
 means = "The station crossing one region of the ground, with or without a plume in view."
 retired = ["flyover", "overflight"]

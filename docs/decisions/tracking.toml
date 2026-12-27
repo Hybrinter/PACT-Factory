@@ -12,6 +12,7 @@ simulated passes."""
 why = """
 It can be tested before the flight and fits what the payload can do. It replaces the ten encounters
 and the 80% of the proposal."""
+settings = ["ground.success.share_in_view"]
 
 [TRK-002]
 title = "How large may the model be?"

@@ -16,8 +16,6 @@ from dataclasses import dataclass
 from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond, Seconds, Unitless
 from pact.common.settings_file import SettingsFile
 
-MOST_RESERVED_BYTES = 1_000_000_000_000
-
 
 def _require(rule: str, *, holds: bool) -> None:
     """Refuse a record that breaks one of its rules."""
@@ -321,8 +319,9 @@ class StorageSettings:
     """What to keep on the imagery drive and what to send down.
 
     Attributes:
-        reserved_bytes: Space that stored images must leave free for work in progress (DAT-003). At
-            most `MOST_RESERVED_BYTES`, because images are deleted to make this space.
+        drive_bytes: The size of the imagery drive (HAR-002).
+        reserved_bytes: Space that stored images must leave free for work in progress (DAT-003).
+            Less than the drive holds, because images are deleted to make this space.
         stored_without_plumes: The share of stored images without plumes at which a full drive
             stops deleting those first, from 0 to 1 (DAT-005).
         downlinked_without_plumes: The share of downlinked images to pick from those without
@@ -331,6 +330,7 @@ class StorageSettings:
             likely; at 1 the chance grows in proportion to the score (DAT-004).
     """
 
+    drive_bytes: int
     reserved_bytes: int
     stored_without_plumes: Unitless
     downlinked_without_plumes: Unitless
@@ -343,8 +343,8 @@ class StorageSettings:
             ValueError: If a value is outside the range that its description gives.
         """
         _require(
-            "the reserve is a quarter of the drive at most",
-            holds=0 <= self.reserved_bytes <= MOST_RESERVED_BYTES,
+            "the reserve is smaller than the drive",
+            holds=0 <= self.reserved_bytes < self.drive_bytes,
         )
         _require(
             "the share of stored images without plumes lies from 0 to 1",
@@ -494,6 +494,7 @@ def read_configuration(tables: Mapping[str, object], *, allow_assumed: bool) -> 
         estimation=_estimation(file),
         pointing=_pointing(file),
         storage=StorageSettings(
+            drive_bytes=file.whole("storage.drive_bytes"),
             reserved_bytes=file.whole("storage.reserved_bytes"),
             stored_without_plumes=file.number("storage.stored_without_plumes", float),
             downlinked_without_plumes=file.number("storage.downlinked_without_plumes", float),

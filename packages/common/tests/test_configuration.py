@@ -116,6 +116,7 @@ NUMBERS: dict[str, tuple[str, float]] = {
     "pointing__correction_rad_per_s": ("pointing.correction", 7),
     "pointing__largest_correction_rad_per_s": ("pointing.largest_correction", 7),
     "pointing__largest_integral_rad_per_s": ("pointing.largest_integral", 0.001),
+    "storage__drive_bytes": ("storage.drive_bytes", 5 * 10**12),
     "storage__reserved_bytes": ("storage.reserved_bytes", 7),
     "storage__stored_without_plumes": ("storage.stored_without_plumes", 0.25),
     "storage__downlinked_without_plumes": ("storage.downlinked_without_plumes", 0.25),
@@ -206,7 +207,7 @@ def test_a_digest_has_64_digits(digest: str) -> None:
         ("pointing__correction_rad_per_s", (TINY,), (0,)),
         ("pointing__largest_integral_rad_per_s", (TINY, 0.03), (0, 0.031)),
         ("pointing__largest_correction_rad_per_s", (0.003,), (0.002,)),
-        ("storage__reserved_bytes", (0, 10**12), (-1, 10**12 + 1)),
+        ("storage__reserved_bytes", (0, 4 * 10**12 - 1), (-1, 4 * 10**12)),
         ("storage__stored_without_plumes", (0, 1), (-TINY, 1 + TINY)),
         ("storage__downlinked_without_plumes", (0, 1), (-TINY, 1 + TINY)),
         ("storage__quality_preference", (0,), (-TINY,)),
@@ -231,7 +232,7 @@ def test_every_range_ends_where_it_should(
         ("estimation__largest_surprise_rad", 0, "the largest surprise is at least the first"),
         ("pointing__error_rad", 0, "every amount is positive"),
         ("pointing__largest_correction_rad_per_s", 0, "the integral is part of the correction"),
-        ("storage__reserved_bytes", 10**13, "the reserve is a quarter of the drive at most"),
+        ("storage__reserved_bytes", 10**13, "the reserve is smaller than the drive"),
     ],
 )
 def test_the_operator_reads_which_rule_was_broken(name: str, value: object, said: str) -> None:

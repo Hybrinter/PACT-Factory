@@ -9,6 +9,7 @@ decision = """
 Commands, orbit data and models share 5 MB per weekday. An upload of any size is split, checked
 and resumed after an interruption."""
 why = "The proposal gives this limit. The 100 MB in the design review is wrong."
+settings = ["ground.uplink.weekday_bytes"]
 
 [DAT-002]
 title = "An image is downlinked or stored, never both"
@@ -81,13 +82,13 @@ revisit = "Flight software can be updated in orbit."
 code = ["pact.common.contracts.configuration.Configuration"]
 
 [DAT-009]
-title = "Settings change only while nothing moves and no image is taken"
+title = "Settings change only in standby mode"
 status = "provisional"
 date = 2026-12-27
 decision = """
-The payload checks a new set, with its model, before storing it. A refused set changes nothing, and
-the ground hears why. Every process then reports the digest of the set in use, and an order to
-observe names the one it expects."""
+The payload accepts a new set only in standby mode (SAF-015), and checks it, with its model, before
+storing it. A refused set changes nothing, and the ground hears why. Every process then reports the
+digest of the set in use, and an order to observe names the one it expects."""
 why = """
 The model then never changes during an encounter, and the payload cannot observe with settings that
 the ground does not expect. The cost is a pause for every change."""
@@ -101,3 +102,16 @@ decision = """
 Each set that the payload confirmed is added to one file, with its digest, commit and date. The file
 becomes private together with the repository, once that has moved."""
 why = "Images can only be judged if the settings that they were taken with are known."
+
+[DAT-011]
+title = "Only numbers that protect hardware or people stay in code"
+status = "settled"
+date = 2026-12-27
+decision = """
+Every other number is in config/, also one that a decision settled. In code stay the limits of the
+gimbal, the numbers without which it cannot be driven or stowed, and the time without contact before
+safe mode."""
+why = """
+A value is easy to find and changes everywhere at once. A stow has to work even if every file is
+damaged."""
+code = ["pact.flight.drivers.xdc", "pact.flight.motion.deadman_timer.CONTACT_LIMIT"]

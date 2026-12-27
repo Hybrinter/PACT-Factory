@@ -69,6 +69,7 @@ largest_correction_rad_per_s = "assumed 0.03"
 largest_integral_rad_per_s = "assumed 0.003"
 
 [storage]
+drive_bytes = 4000000000000
 reserved_bytes = "assumed 400000000000" # a tenth of the drive; no source
 stored_without_plumes = 0.5
 downlinked_without_plumes = "assumed 0.5" # may be too many: DAT-007

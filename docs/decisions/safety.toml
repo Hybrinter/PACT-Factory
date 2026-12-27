@@ -127,9 +127,12 @@ An order sent before a power cut may still be waiting unread. Carried out afterw
 the cameras when nobody expects it, for example during an EVA."""
 
 [SAF-015]
-title = "Does the payload need a mode for waiting without a fault?"
-status = "open"
+title = "Standby mode is for waiting without a fault"
+status = "provisional"
 date = 2026-12-27
-question = """
-Safe mode now means two things: something is wrong, or the ground is at work, for example changing
-settings. Would a standby mode keep them apart? Decide this with the design of all modes."""
+decision = """
+In standby mode nothing moves and no image is taken, as in safe mode, but because the ground wants
+it, for example to change settings. Only an order leads there. Safe mode then means that something
+may be wrong."""
+why = "Safe mode had come to mean both, so its name no longer told the operator which."
+revisit = "The design of all modes settles which orders lead into standby mode and out of it."

@@ -17,6 +17,7 @@ status = "settled"
 date = 2026-12-26
 decision = "Images go to one drive of 4 TB. The operating system has a drive of its own, of 2 TB."
 why = "The 8 TB drive in the budget of the design review is an older selection."
+settings = ["flight.storage.drive_bytes"]
 
 [HAR-003]
 title = "How long can the cameras run before they overheat?"

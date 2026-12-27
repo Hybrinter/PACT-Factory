@@ -82,14 +82,14 @@ orbit.
 ## Settings
 
 - **Values that may change are in `config/`,** each in one place: `flight.toml` for everything that can
-  change in orbit (DAT-008), and `training.toml` for the next model. The code has no defaults.
+  change in orbit (DAT-008), `ground.toml` for the ground, and `training.toml` for the next model. The code has no defaults.
 - **A value is chosen, `"assumed 45"` or `"undecided"`.** The bench runs with assumed values; flight
   refuses them.
 - **The code that uses a setting takes it as an argument,** in the records of
   `common.contracts.configuration`. Programs read the file. Tests build records of their own, so that
   tuning a value does not break a calculation by hand; one test reads the real files.
-- **Limits that protect hardware or people stay in code,** and so do facts about a device, such as the
-  counts of an encoder.
+- **Only numbers that protect hardware or people stay in code** (DAT-011): the limits of the gimbal,
+  what is needed to drive and stow it, and the time without contact before safe mode.
 - **A decision lists the settings that it fixes.** `config-guard` says so if one of them changes alone.
 
 ## Python version
