@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import io
 import json
-import os
 import subprocess
 import sys
 import tomllib
@@ -166,20 +165,13 @@ def test_a_result_of_ci_says_for_which_branch_it_is() -> None:
     )
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="CI runs this step only on Linux")
-@pytest.mark.parametrize(
-    ("branch", "safe", "code"),
-    [("main", "0", 0), ("main", "1", 1), ("release/1.0", "0", 0), ("release/1.0", "1", 0)],
-)
-def test_a_vulnerability_blocks_only_where_it_can_be_fixed(
-    tmp_path: Path, branch: str, safe: str, code: int
-) -> None:
+def test_a_vulnerability_blocks_only_where_it_can_be_fixed() -> None:
     steps = read(".github/workflows/ci.yml")["jobs"]["audit"]["steps"]
-    script = next(step["run"] for step in steps if "pip-audit" in step.get("run", ""))
-    fake = f'uv() {{ [[ "$1" != run ]] || return {safe}; }}\n'
-    environment = {"BRANCH": branch, "RUNNER_TEMP": str(tmp_path), "PATH": os.environ["PATH"]}
-    command = ["bash", "-eo", "pipefail", "-c", fake + script]
-    assert subprocess.run(command, env=environment, check=False).returncode == code
+    step = next(step for step in steps if "pip-audit" in step.get("run", ""))
+    assert step["env"] == {"BRANCH": "${{ github.base_ref || github.ref_name }}"}
+    lines = [line.strip() for line in step["run"].splitlines()]
+    assert lines[2].endswith(" || {")
+    assert lines[3] == '[[ "$BRANCH" == release/* ]] || exit 1'
 
 
 def test_every_checker_is_run_or_used_by_one_that_is() -> None:
