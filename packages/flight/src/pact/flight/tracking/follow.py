@@ -25,18 +25,26 @@ class Target:
 
 
 def choose_target(
-    plumes: tuple[Plume, ...], station: StationState, off_nadir_angle: Radians, view: View
+    plumes: tuple[Plume, ...],
+    station: StationState,
+    off_nadir_angle: Radians,
+    exit_angle: Radians,
+    view: View,
 ) -> Target | None:
-    """Pick the plume to follow from the first image that shows any.
+    """Pick the plume to follow from an image taken in search or rewind mode.
+
+    How to choose between several plumes is still to be defined by the owner.
 
     Args:
         plumes: All that were found in it.
         station: At the moment of the exposure.
         off_nadir_angle: Of the gimbal at the same moment.
+        exit_angle: Where following ends. A plume that has come this near to nadir is not chosen, so
+            that an encounter that just ended there cannot start again.
         view: Of the image.
 
     Returns:
-        The one that can be followed for longest, or nothing if none can be followed at all.
+        A plume that can still be followed, or nothing if there is none.
     """
     raise NotImplementedError
 

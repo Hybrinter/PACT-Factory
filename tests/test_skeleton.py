@@ -1,4 +1,4 @@
-"""Tests that hold for every module of pact.common, written or not."""
+"""Tests that hold for every module of every package, written or not."""
 
 import dataclasses
 import importlib
@@ -8,12 +8,15 @@ from types import ModuleType
 
 import pytest
 
-from pact import common
+from pact import bench, common, flight, ground, training
 
 
 def modules() -> list[ModuleType]:
-    found = pkgutil.walk_packages(common.__path__, "pact.common.")
-    return [importlib.import_module(one.name) for one in found]
+    return [
+        importlib.import_module(found.name)
+        for package in (bench, common, flight, ground, training)
+        for found in pkgutil.walk_packages(package.__path__, f"{package.__name__}.")
+    ]
 
 
 def records() -> list[type]:
@@ -27,7 +30,13 @@ def records() -> list[type]:
 
 def test_every_part_is_found() -> None:
     names = {module.__name__ for module in modules()}
-    assert {"pact.common.contracts.link", "pact.common.vision.approval"} <= names
+    assert {
+        "pact.bench.world.gimbal",
+        "pact.common.vision.approval",
+        "pact.flight.motion.loop",
+        "pact.ground.session",
+        "pact.training.judge",
+    } <= names
 
 
 @pytest.mark.parametrize("record", records())

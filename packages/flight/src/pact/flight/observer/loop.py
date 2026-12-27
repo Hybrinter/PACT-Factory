@@ -8,6 +8,7 @@ from pact.common.contracts.devices import Cameras, Clock, Storage
 from pact.common.contracts.health import ObserverHealth
 from pact.common.contracts.messages import (
     EncounterReport,
+    FaultNotice,
     ImageSaved,
     MotionReport,
     ObserverCommand,
@@ -17,7 +18,7 @@ from pact.common.vision.model import Model
 from pact.flight.tracking.geometry import View
 
 type ObserverMessage = (
-    PointingRequest | ImageSaved | EncounterReport | ObserverHealth | CommandReply
+    PointingRequest | FaultNotice | ImageSaved | EncounterReport | ObserverHealth | CommandReply
 )
 
 
@@ -59,7 +60,8 @@ class ObserverLoop:
         """Take and examine at most one pair, then ask for the next angle.
 
         A new model has to pass `may_fly` on the examples kept on board; otherwise the former one
-        stays. Devices or a model that fail become a problem in `ObserverHealth`, not an error.
+        stays. Devices or a model that fail become a problem in `ObserverHealth`, not an error;
+        a fault also becomes a `FaultNotice` for `motion` (SAF-010).
 
         Args:
             received: The messages since the last step, oldest first.

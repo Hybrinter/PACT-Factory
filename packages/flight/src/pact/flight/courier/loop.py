@@ -8,6 +8,7 @@ from pact.common.contracts.devices import Clock, Link, Storage
 from pact.common.contracts.health import HealthReport, ObserverHealth
 from pact.common.contracts.messages import (
     EncounterReport,
+    FaultNotice,
     GroundContact,
     ImageSaved,
     ModeRequest,
@@ -16,7 +17,7 @@ from pact.common.contracts.messages import (
 )
 from pact.common.contracts.units import Celsius, Unitless
 
-type CourierMessage = ModeRequest | GroundContact | ObserverCommand
+type CourierMessage = ModeRequest | GroundContact | FaultNotice | ObserverCommand
 type News = MotionReport | ImageSaved | EncounterReport | ObserverHealth | CommandReply
 
 
@@ -67,12 +68,12 @@ class CourierLoop:
         """Read the link, pass commands on, and send as much as the link takes.
 
         A mode request goes out in the same step in which it arrives. Devices that fail become a
-        problem in `HealthReport`, not an error.
+        problem in `HealthReport`, not an error; a fault also becomes a `FaultNotice` (SAF-010).
 
         Args:
             received: The messages since the last step, oldest first.
 
         Returns:
-            Requests for `motion` and commands for the observer, in the order they arrived.
+            Messages for `motion` and commands for the observer, in the order they arrived.
         """
         raise NotImplementedError

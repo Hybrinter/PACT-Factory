@@ -56,9 +56,8 @@ def decide(situation: Situation, limits: Limits) -> Move | Order:
 
     Returns:
         In safe mode, `STOP` while anything moves and `NOTHING` otherwise. In the other modes,
-        `FIND_REFERENCE` while the angle is unknown, until `longest_search` is over; from then on as
-        in safe mode, until the ground asks again. With a known angle a stow, or what the observer
-        wants; `STOP` if its request has expired.
+        `FIND_REFERENCE` while the angle is unknown, and `STOP` once `longest_search` is over. With
+        a known angle a stow, or what the observer wants; `STOP` if its request has expired.
     """
     raise NotImplementedError
 
@@ -83,7 +82,8 @@ class MotionLoop:
 
         A fault, of the gimbal or from a `FaultNotice`, leads to safe mode (SAF-010). Only a
         `ModeRequest` for another mode clears it, and it returns if its cause is still there. A
-        gimbal that fails to answer once is a disturbance; one that stays silent is a fault.
+        gimbal that fails to answer once is a disturbance; one that stays silent is a fault,
+        and so is a search for the reference that takes longer than `longest_search`.
 
         Args:
             received: The messages since the last step, oldest first.

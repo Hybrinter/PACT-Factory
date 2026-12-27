@@ -20,9 +20,20 @@ means = "A failure that the payload gets over by itself, without leaving its mod
 not = "A fault, which always leads to safe mode."
 
 [encounter]
-means = "One continuous attempt to follow one plume, from its first detection to the rewind."
+means = "Following one plume from its first detection until the gimbal reaches the exit angle or the plume is lost."
 not = "A station pass, which happens with or without a plume."
 retired = ["plume_visit", "tracking_session"]
+
+[entry_angle]
+means = "The off-nadir angle, ahead of the station, at which search mode waits. A rewind heads for it."
+unit = "Radians"
+retired = ["search_angle", "tracking_start"]
+
+[exit_angle]
+means = "The off-nadir angle, about 5 degrees, at which every encounter ends at the latest."
+not = "The hard stop at nadir, which lies behind it."
+unit = "Radians"
+retired = ["tracking_end"]
 
 [fault]
 means = "A failure after which the payload must not go on by itself. It always leads to safe mode."
@@ -51,13 +62,16 @@ retired = ["plume_segmentation", "segmentation_mask"]
 means = "The direction in which the station flies: 90 degrees off nadir."
 retired = ["velocity_direction"]
 
-[rewind]
-means = "Moving the gimbal from the end of an encounter back to where it looks for plumes."
+[rewind_mode]
+means = "The gimbal returns to the entry angle after an encounter and takes images. A new plume starts tracking mode at once."
 retired = ["slew_back"]
 
 [safe_mode]
 means = "No motion and no imaging until the ground commands it: after every start or fault, and when the deadman timer runs out."
 retired = ["safe_state", "safing_mode"]
+
+[search_mode]
+means = "The gimbal waits at the entry angle and takes images until one shows a plume."
 
 [station_pass]
 means = "The station crossing one region of the ground, with or without a plume in view."
@@ -69,3 +83,6 @@ not = "Safe mode, which does not move anything."
 
 [tile]
 means = "A square part of an image, which the model judges by itself."
+
+[tracking_mode]
+means = "The observer follows a plume. It lasts exactly as long as an encounter."

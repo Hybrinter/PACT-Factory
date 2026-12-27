@@ -13,6 +13,7 @@ what they share.
 | `common` | `contracts` | Units, records, messages, configuration and device interfaces |
 | | `imaging` | Calibrating, aligning, checking and compressing images |
 | | `vision` | Running the model, and finding plumes in its output |
+| | `folder.py` | Named files in a folder, for the payload's drives and the ground |
 | `flight` | `tracking` | Following a plume and working out where to point |
 | | `observer` | The process that owns the cameras and the model, and obeys the mode |
 | | `motion` | The process that alone commands the gimbal, decides the mode and carries out a stow |
@@ -23,7 +24,8 @@ what they share.
 | `bench` | `world` | The simulated truth |
 | | | The runner for SIL, PIL and HIL tests |
 
-**To export a part,** take its package and `common`. `bench` also needs `flight`, because it runs it.
+**To export a part,** take its package and `common`. `bench` also needs `flight` and
+`ground`, because it runs both.
 For example, `uv build --package pact-flight` and `uv build --package pact-common` build everything
 of ours that flies.
 
@@ -44,9 +46,10 @@ orbit.
   the others alone.
 - `flight.courier` and `flight.motion` do not import `common.vision`, so that a crash in the GPU
   library can neither cut off the ground nor block a stow (SAF-005).
-- Only `flight.motion` changes the mode. It holds the deadman timer and allows no movement in
-  safe mode, so it must know the mode even while the model hangs. The others follow its reports, and
-  the observer stops imaging when these stop. No tool enforces this rule yet.
+- Only `flight.motion` changes the payload's mode: safe, stowed or observing. It holds the deadman
+  timer and allows no movement in safe mode, so it must know the mode even while the model hangs.
+  The others follow its reports, and the observer stops imaging when these stop. While observing,
+  the observer itself switches between search, tracking and rewind mode. No tool enforces this yet.
 - `common`, `bench.world` and `flight`, except `flight.drivers`, do not read clocks or draw random
   numbers. Both are passed in, so that a simulated run can be repeated exactly. This also rules out
   `datetime`, so times are plain numbers there.

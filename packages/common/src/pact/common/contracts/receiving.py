@@ -1,4 +1,4 @@
-"""Collecting the chunks of an upload over days, across interruptions and restarts (DAT-001)."""
+"""Collecting the chunks of a file over days, across interruptions and restarts (DAT-001)."""
 
 from dataclasses import dataclass
 
@@ -7,8 +7,8 @@ from pact.common.contracts.transfers import Announcement, Chunk, Receipt
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class Upload:
-    """A file from the ground that is not complete yet.
+class Incoming:
+    """A file that is not complete yet.
 
     Attributes:
         announcement: What the file will be.
@@ -19,11 +19,11 @@ class Upload:
     received: frozenset[int]
 
 
-def resume_uploads(uploads: Storage) -> tuple[Upload, ...]:
-    """Find out after a start which uploads were under way.
+def resume_receiving(storage: Storage) -> tuple[Incoming, ...]:
+    """Find out after a start which files were on their way.
 
     Args:
-        uploads: Where chunks are kept.
+        storage: Where chunks are kept.
 
     Returns:
         Every announced file that is not complete, by the name of its transfer.
@@ -34,16 +34,16 @@ def resume_uploads(uploads: Storage) -> tuple[Upload, ...]:
     raise NotImplementedError
 
 
-def keep_chunk(upload: Upload, chunk: Chunk, uploads: Storage) -> Upload:
+def keep_chunk(incoming: Incoming, chunk: Chunk, storage: Storage) -> Incoming:
     """Store a chunk before it is acknowledged.
 
     Args:
-        upload: The file it belongs to.
+        incoming: The file it belongs to.
         chunk: New or repeated.
-        uploads: Where chunks are kept.
+        storage: Where chunks are kept.
 
     Returns:
-        The upload with this chunk counted as received.
+        The file with this chunk counted as received.
 
     Raises:
         ValueError: If the chunk belongs to another file or has the wrong length.
@@ -52,12 +52,12 @@ def keep_chunk(upload: Upload, chunk: Chunk, uploads: Storage) -> Upload:
     raise NotImplementedError
 
 
-def finish_upload(upload: Upload, uploads: Storage) -> Receipt:
-    """Put the file together if all chunks are there, and tell the ground how it stands.
+def finish_receiving(incoming: Incoming, storage: Storage) -> Receipt:
+    """Put the file together if all chunks are there, and tell the sender how it stands.
 
     Args:
-        upload: In any state.
-        uploads: Where chunks are kept, and the finished file afterwards.
+        incoming: In any state.
+        storage: Where chunks are kept, and the finished file afterwards.
 
     Returns:
         What is missing. If the digest of the whole file is wrong, that is every chunk.
