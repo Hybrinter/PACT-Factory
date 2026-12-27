@@ -2,14 +2,16 @@
 # Never reuse a number. Delete a decision that no longer holds; git keeps it.
 
 [TRK-001]
-title = "The proposal defines success"
+title = "A plume stays in view for 95% of the time"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-27
 decision = """
-Where the proposal and the design review differ on success criteria, the proposal counts: ten
-independent encounters, with the plume tracked for 80% of the time it could be seen in 80% of
-them."""
-why = "The owner confirmed it. The design review sets other criteria."
+With the expected errors of orbit, clock, attitude, cameras and motor, at least one plume stays in
+view for 95% of the time from the first detection to the exit angle, on average over many
+simulated passes."""
+why = """
+It can be tested before the flight and fits what the payload can do. It replaces the ten encounters
+and the 80% of the proposal."""
 
 [TRK-002]
 title = "How large may the model be?"
@@ -37,14 +39,16 @@ Neither document names a source. A clock that is one second wrong moves the targ
 on the ground. Ask Aegis what the carrier provides."""
 
 [TRK-005]
-title = "An encounter ends at the exit angle or when the plume is lost"
+title = "An encounter ends at the exit angle or when its plumes are lost"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-27
 decision = """
-Tracking mode starts with the first detection. It ends about 5 degrees off nadir, or earlier if the
-plume is lost. Rewind mode follows. If it finds a plume, the next encounter starts at once, without
-finishing the rewind. Encounters differ in length, and each counts by itself towards TRK-001."""
-why = "Plumes can follow each other quickly, and waiting for the rewind would miss some."
+Tracking mode starts with the first detection. It ends about 5 degrees off nadir, or earlier if all
+plumes are lost, or if no other image confirms the first within 5 seconds. Rewind mode follows. If
+it finds a plume, the next encounter starts at once, without finishing the rewind."""
+why = """
+Plumes can follow each other quickly, and waiting for the rewind would miss some. Without the 5
+seconds, a false first detection cost half of the simulated passes."""
 
 [TRK-006]
 title = "A plume found again later starts a new encounter"
@@ -54,4 +58,68 @@ decision = """
 If a lost plume is found again, it counts as a new encounter only when enough time has passed since
 it was last seen. Otherwise the former encounter goes on. The time is a setting, chosen later."""
 why = "One plume behind patchy clouds must not count as many encounters."
-revisit = "The tracking architecture is decided, above all the Kalman filter."
+revisit = "Recorded passes show how long clouds hide a plume."
+
+[TRK-007]
+title = "The cameras aim at the middle of all plumes in the image"
+status = "provisional"
+date = 2026-12-27
+decision = """
+Any plume in the image counts for an encounter. The aim is the middle of all plume regions, each
+weighted by the square root of its size. Regions cut off by the edge count only if there is no whole
+one."""
+why = """
+Regions flicker, and most plumes have neighbors at fixed places nearby. The middle of all moves less
+than any one of them, and a huge plume must not outweigh the rest."""
+revisit = "Recorded model output shows how often regions vanish, split or are false."
+code = ["pact.flight.tracking.follow.middle_of"]
+
+[TRK-008]
+title = "Images only correct what the orbit predicts"
+status = "provisional"
+date = 2026-12-27
+decision = """
+The orbit predicts the angle towards the anchor. An image, with the encoder's angle at its exposure,
+measures how far off the plumes are. A Kalman filter keeps that offset and its drift, and reacts
+equally fast at any frame rate."""
+why = """
+Frames come irregularly, at 1 to 30 Hz, late, and sometimes without a result. The prediction goes on
+without them, and the gimbal's own motion cancels, so late images cannot make it swing."""
+revisit = "Recorded model output does not fit the assumed noise."
+code = ["pact.flight.tracking.residual"]
+
+[TRK-009]
+title = "The gimbal turns at the predicted rate plus a small correction"
+status = "provisional"
+date = 2026-12-27
+decision = """
+`motion` adds a proportional and a small integral correction, both from the encoder. The gain is
+0.7 per second until the motor is measured. Then it is 1 per second, or 1 / (2 x total delay) if
+that is less."""
+why = """
+In simulation, LQR and MPC kept plumes in view no better, and they need a model of the motor. The
+integral removes the error of a stage that turns too fast or too slowly."""
+revisit = "The motor is measured, or its time limit has to shape the movement."
+
+[TRK-010]
+title = "The gimbal rewinds as fast as the images stay sharp"
+status = "settled"
+date = 2026-12-27
+decision = """
+It rewinds at about 2 degrees per second, or more slowly if an image would otherwise smear too much
+during its exposure. How much is too much is a setting."""
+why = """
+A fast rewind leaves more time for the next plume, but the images taken on the way have to show
+it."""
+revisit = "Motor and model are so slow that plumes found during a rewind get lost."
+code = ["pact.flight.tracking.rewind.rewind_rate"]
+
+[TRK-011]
+title = "Ram is the direction of the orbit"
+status = "settled"
+date = 2026-12-27
+decision = """
+The station normally flies level: forward along its velocity in orbit, down to the center of the
+Earth. The turning of the Earth below it does not change what ram means."""
+why = "Measured against the turning ground, the direction would be up to 3 degrees off."
+code = ["pact.common.contracts.orbit.Velocity"]

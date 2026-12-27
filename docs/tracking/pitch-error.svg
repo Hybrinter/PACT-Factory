@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 206" width="680" height="206" role="img">
+<title>Offset and drift caused by one degree of pitch error</title>
+<style>
+:root{--fg:#1f2328;--mu:#59636e;--bo:#d1d9e0;--re:#cf222e;--c1:#2a78d6;--c2:#d9661f;--c3:#1a8f70}
+@media (prefers-color-scheme:dark){:root{--fg:#f0f6fc;--mu:#9198a1;--bo:#3d444d;--re:#f85149;--c1:#4c9bf0;--c2:#e8823f;--c3:#35b592}}
+text{fill:var(--fg);font-family:system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px}
+.ax{fill:var(--mu)}
+.lab{font-size:13px;font-weight:600}
+.row{font-size:12.5px}
+.dt{font-style:italic}
+.lane{fill:none;stroke:var(--bo)}
+.lane-t{font-size:11px;letter-spacing:.04em;fill:var(--mu)}
+.b,.s,.v,.d{fill:none;stroke:var(--fg);stroke-width:1.3}
+.s{stroke:var(--c1);stroke-width:1.8}
+.v{stroke-dasharray:5 3}
+.d{stroke:var(--re)}
+.w,.sl,.thin,.dis{fill:none;stroke:var(--fg);stroke-width:1.5}
+.sl{stroke:var(--c1);stroke-width:1.8;stroke-dasharray:6 4}
+.thin{stroke:var(--mu);stroke-width:1.1}
+.dis{stroke:var(--re);stroke-dasharray:2 3}
+.none{display:none}
+.tip{fill:var(--mu)}
+.grid{stroke:var(--bo)}
+.ref{stroke:var(--mu);stroke-dasharray:3 3}
+.l1,.l2,.l3,.l4{fill:none;stroke-width:2;stroke-linejoin:round}
+.l1{stroke:var(--c1)}
+.l2{stroke:var(--c2)}
+.l3{stroke:var(--c3);stroke-dasharray:5 3}
+.l4{stroke:var(--c1);stroke-width:1.5}
+.band{fill:var(--c1);opacity:.16}
+.shade{fill:var(--mu);opacity:.14}
+</style>
+
+<g transform="translate(-0,0)">
+<line x1="40.0" x2="290.0" y1="168.0" y2="168.0" class="grid"/>
+<text x="34.0" y="172.0" class="ax" text-anchor="end">0</text>
+<line x1="40.0" x2="290.0" y1="133.0" y2="133.0" class="grid"/>
+<text x="34.0" y="137.0" class="ax" text-anchor="end">10</text>
+<line x1="40.0" x2="290.0" y1="98.0" y2="98.0" class="grid"/>
+<text x="34.0" y="102.0" class="ax" text-anchor="end">20</text>
+<line x1="40.0" x2="290.0" y1="63.0" y2="63.0" class="grid"/>
+<text x="34.0" y="67.0" class="ax" text-anchor="end">30</text>
+<line x1="40.0" x2="290.0" y1="28.0" y2="28.0" class="grid"/>
+<text x="34.0" y="32.0" class="ax" text-anchor="end">40</text>
+<text x="40.0" y="184.0" class="ax" text-anchor="middle">45°</text>
+<text x="158.5" y="184.0" class="ax" text-anchor="middle">30°</text>
+<text x="241.3" y="184.0" class="ax" text-anchor="middle">15°</text>
+<text x="289.1" y="184.0" class="ax" text-anchor="middle">5°</text>
+<text x="165.0" y="200.0" class="ax" text-anchor="middle">camera angle</text>
+<line x1="40" x2="290" y1="38.5" y2="38.5" class="ref"/>
+<text x="46" y="38.5" dy="14" class="ax">half image</text>
+<path d="M40.0,168.0L42.2,167.4L44.3,166.9L46.5,166.3L48.6,165.7L50.8,165.2L52.9,164.6L55.1,164.0L57.2,163.4L59.4,162.8L61.6,162.2L63.7,161.6L65.9,161.0L68.0,160.4L70.2,159.7L72.3,159.1L74.5,158.5L76.6,157.8L78.8,157.2L80.9,156.5L83.1,155.9L85.3,155.2L87.4,154.6L89.6,153.9L91.7,153.2L93.9,152.5L96.0,151.9L98.2,151.2L100.3,150.5L102.5,149.8L104.7,149.1L106.8,148.4L109.0,147.6L111.1,146.9L113.3,146.2L115.4,145.5L117.6,144.8L119.7,144.0L121.9,143.3L124.1,142.5L126.2,141.8L128.4,141.0L130.5,140.3L132.7,139.5L134.8,138.8L137.0,138.0L139.1,137.2L141.3,136.5L143.4,135.7L145.6,134.9L147.8,134.2L149.9,133.4L152.1,132.6L154.2,131.8L156.4,131.0L158.5,130.2L160.7,129.4L162.8,128.7L165.0,127.9L167.2,127.1L169.3,126.3L171.5,125.5L173.6,124.7L175.8,123.9L177.9,123.1L180.1,122.3L182.2,121.5L184.4,120.8L186.6,120.0L188.7,119.2L190.9,118.4L193.0,117.6L195.2,116.9L197.3,116.1L199.5,115.3L201.6,114.6L203.8,113.8L205.9,113.1L208.1,112.3L210.3,111.6L212.4,110.8L214.6,110.1L216.7,109.4L218.9,108.7L221.0,108.0L223.2,107.3L225.3,106.6L227.5,105.9L229.7,105.2L231.8,104.5L234.0,103.9L236.1,103.2L238.3,102.6L240.4,102.0L242.6,101.4L244.7,100.8L246.9,100.2L249.1,99.6L251.2,99.0L253.4,98.5L255.5,98.0L257.7,97.4L259.8,96.9L262.0,96.5L264.1,96.0L266.3,95.5L268.4,95.1L270.6,94.7L272.8,94.2L274.9,93.9L277.1,93.5L279.2,93.1L281.4,92.8L283.5,92.5L285.7,92.2L287.8,91.9L290.0,91.6" class="l1"/>
+<text x="10.0" y="14.0" class="row" text-anchor="start">Offset b from 1° pitch, mrad</text>
+<line x1="390.0" x2="640.0" y1="168.0" y2="168.0" class="grid"/>
+<text x="384.0" y="172.0" class="ax" text-anchor="end">0</text>
+<line x1="390.0" x2="640.0" y1="121.3" y2="121.3" class="grid"/>
+<text x="384.0" y="125.3" class="ax" text-anchor="end">0.2</text>
+<line x1="390.0" x2="640.0" y1="74.7" y2="74.7" class="grid"/>
+<text x="384.0" y="78.7" class="ax" text-anchor="end">0.4</text>
+<line x1="390.0" x2="640.0" y1="28.0" y2="28.0" class="grid"/>
+<text x="384.0" y="32.0" class="ax" text-anchor="end">0.6</text>
+<text x="390.0" y="184.0" class="ax" text-anchor="middle">45°</text>
+<text x="508.5" y="184.0" class="ax" text-anchor="middle">30°</text>
+<text x="591.3" y="184.0" class="ax" text-anchor="middle">15°</text>
+<text x="639.1" y="184.0" class="ax" text-anchor="middle">5°</text>
+<text x="515.0" y="200.0" class="ax" text-anchor="middle">camera angle</text>
+<path d="M390.0,94.1L392.2,93.4L394.3,92.7L396.5,92.0L398.6,91.4L400.8,90.7L402.9,90.0L405.1,89.3L407.2,88.6L409.4,87.9L411.6,87.2L413.7,86.6L415.9,85.9L418.0,85.2L420.2,84.5L422.3,83.8L424.5,83.1L426.6,82.4L428.8,81.8L430.9,81.1L433.1,80.4L435.3,79.7L437.4,79.1L439.6,78.4L441.7,77.7L443.9,77.1L446.0,76.4L448.2,75.8L450.3,75.2L452.5,74.5L454.7,73.9L456.8,73.3L459.0,72.7L461.1,72.1L463.3,71.5L465.4,71.0L467.6,70.4L469.7,69.9L471.9,69.3L474.1,68.8L476.2,68.3L478.4,67.8L480.5,67.3L482.7,66.9L484.8,66.4L487.0,66.0L489.1,65.6L491.3,65.2L493.4,64.9L495.6,64.5L497.8,64.2L499.9,63.9L502.1,63.7L504.2,63.4L506.4,63.2L508.5,63.0L510.7,62.9L512.8,62.7L515.0,62.6L517.2,62.6L519.3,62.5L521.5,62.5L523.6,62.6L525.8,62.7L527.9,62.8L530.1,62.9L532.2,63.1L534.4,63.3L536.6,63.6L538.7,63.9L540.9,64.2L543.0,64.6L545.2,65.1L547.3,65.5L549.5,66.1L551.6,66.6L553.8,67.3L555.9,67.9L558.1,68.7L560.3,69.4L562.4,70.2L564.6,71.1L566.7,72.0L568.9,73.0L571.0,74.0L573.2,75.1L575.3,76.3L577.5,77.4L579.7,78.7L581.8,80.0L584.0,81.3L586.1,82.7L588.3,84.2L590.4,85.7L592.6,87.3L594.7,88.9L596.9,90.6L599.1,92.3L601.2,94.1L603.4,95.9L605.5,97.8L607.7,99.7L609.8,101.7L612.0,103.8L614.1,105.9L616.3,108.0L618.4,110.2L620.6,112.4L622.8,114.6L624.9,117.0L627.1,119.3L629.2,121.7L631.4,124.1L633.5,126.6L635.7,129.1L637.8,131.6L640.0,134.1" class="l1"/>
+<text x="360.0" y="14.0" class="row" text-anchor="start">Drift d from 1° pitch, mrad/s</text>
+</g>
+</svg>

@@ -7,7 +7,7 @@ contact after which the payload enters safe mode (SAF-007).
 
 from dataclasses import dataclass
 
-from pact.common.contracts.units import Radians, Seconds, Unitless
+from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond, Seconds, Unitless
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -65,16 +65,23 @@ class TrackingSettings:
         entry_angle: The off-nadir angle at which the gimbal waits for plumes in search mode.
         exit_angle: The off-nadir angle at which an encounter ends at the latest; below
             `entry_angle` (TRK-005).
-        longest_gap: How long a plume may stay undetected before it is given up as lost.
+        confirmation_time: How long after the first detection another image has to confirm it
+            (TRK-005).
+        longest_gap: How long an image may show no plume before all count as lost.
         encounter_separation: How long a plume must have been out of sight to start a new encounter
             when it is found again; at least `longest_gap` (TRK-006).
+        rewind_rate: The highest speed of a rewind; always positive (TRK-010).
+        largest_smear: How far the image may move during an exposure in a rewind.
         oldest_orbit_data: The age at which orbit data is reported as too old (TRK-003).
     """
 
     entry_angle: Radians
     exit_angle: Radians
+    confirmation_time: Seconds
     longest_gap: Seconds
     encounter_separation: Seconds
+    rewind_rate: RadiansPerSecond
+    largest_smear: Pixels
     oldest_orbit_data: Seconds
 
 

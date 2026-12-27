@@ -1,7 +1,8 @@
 # How the repository is organized
 
 This page explains the packages and the rules between them. It covers structure only: how each
-part works is designed when it is built.
+part works is designed when it is built. How the cameras follow plumes is explained in
+`docs/tracking/design.md`.
 
 ## Packages
 
