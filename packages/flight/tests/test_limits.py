@@ -105,7 +105,8 @@ def furthest_stop(
     slowing = 4 * float(limits.braking_time)
     start = float(limits.highest) - float(highest_rate) * slowing - math.radians(1)
     angles, orders = [start] * (stage.reading_age + 1), [0.0] * (stage.dead_time + 1)
-    speed, ordered, furthest, next_step, count = 0.0, 0.0, start, 0, 0
+    speed, ordered, under_way, furthest = 0.0, 0.0, 0.0, start
+    next_step, count = 0, 0
     ticks = round(slowing * 14 / TICK) + 400
     for tick in range(ticks):
         if tick == next_step:
@@ -120,9 +121,10 @@ def furthest_stop(
             next_step += stage.steps[count % len(stage.steps)]
             count += 1
         orders.append(ordered)
-        speed += (orders[-1 - stage.dead_time] - speed) * min(1.0, 1 / max(stage.lag, 1))
+        obeyed = orders[-1 - stage.dead_time]
+        under_way += (ordered - obeyed) * TICK
+        speed += (obeyed - speed) * min(1.0, 1 / max(stage.lag, 1))
         angles.append(angles[-1] + speed * TICK)
-        under_way = sum(orders[len(orders) - stage.dead_time :]) * TICK
         coasting = speed * max(stage.lag - 1, 0) * TICK
         furthest = max(furthest, angles[-1] + coasting + under_way)
     return Radians(furthest), Radians(angles[-1])
@@ -140,7 +142,7 @@ STAGES = st.builds(
 TYPICAL = Stage(steps=(5,), dead_time=4, lag=4, reading_age=10, speed_error=1.13, reversals=0)
 
 
-@settings(max_examples=40)
+@settings(max_examples=40, deadline=None)
 @given(STAGES, st.floats(0.011, 0.49), st.sampled_from([OBSERVING_RATE, STOW_RATE]))
 @example(TYPICAL, 0.1, OBSERVING_RATE)
 @example(replace(TYPICAL, dead_time=50, lag=50), 0.011, OBSERVING_RATE)
