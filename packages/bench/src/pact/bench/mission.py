@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from pact.bench.faults import Fault
+from pact.bench.failures import Failure
 from pact.bench.world.cameras import CameraTruth
 from pact.bench.world.gimbal import Mechanics
 from pact.bench.world.link import Conditions
@@ -45,7 +45,7 @@ class Scenario:
         link: Its quality.
         configuration: The settings on board.
         commands: What the ground will order.
-        faults: What will go wrong.
+        failures: What will go wrong.
     """
 
     name: str
@@ -60,7 +60,7 @@ class Scenario:
     link: Conditions
     configuration: Configuration
     commands: tuple[PlannedCommand, ...]
-    faults: tuple[Fault, ...]
+    failures: tuple[Failure, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -72,7 +72,8 @@ class Observation:
         mode: As `motion` reported it, or nothing while it is not running.
         true_angle: The real off-nadir angle, whatever the encoder said.
         images_taken: How many matched pairs so far.
-        stop_contacts: How often the gimbal hit a mechanical stop so far.
+        stop_contacts: How often the gimbal hit a hard stop so far, except while searching for its
+            reference.
     """
 
     elapsed: Seconds

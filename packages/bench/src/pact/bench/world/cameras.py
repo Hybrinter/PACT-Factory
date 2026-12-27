@@ -1,4 +1,4 @@
-"""Cameras that photograph the simulated scene, with all the faults of real ones."""
+"""Cameras that photograph the simulated scene, with all the flaws of real ones."""
 
 from collections.abc import Callable
 from dataclasses import dataclass

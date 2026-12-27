@@ -33,7 +33,8 @@ def warnings_before(command: Command, health: HealthReport | None) -> tuple[str,
 
     Returns:
         One sentence for each concern, such as a stow that first has to search for the gimbal's
-        reference; empty if there is none. Warnings never keep a command from being sent.
+        reference, or a mode that would clear a fault; empty if there is none. Warnings never
+        keep a command from being sent.
     """
     raise NotImplementedError
 
