@@ -37,11 +37,11 @@ Neither document names a source. A clock that is one second wrong moves the targ
 on the ground. Ask Aegis what the carrier provides."""
 
 [TRK-005]
-title = "A rewind makes two encounters independent"
+title = "An encounter ends at the exit angle or when the plume is lost"
 status = "settled"
 date = 2026-12-26
 decision = """
-An encounter lasts from the first detection of a plume until the gimbal reaches the tracking end,
-about 5 degrees off nadir. The gimbal then rewinds to the search angle, and may take images on the
-way. Every encounter therefore counts by itself towards TRK-001."""
-why = "Each encounter starts afresh, from the same angle and with a new detection."
+Tracking mode starts with the first detection. It ends about 5 degrees off nadir, or earlier if the
+plume is lost. Rewind mode follows. If it finds a plume, the next encounter starts at once, without
+finishing the rewind. Encounters differ in length, and each counts by itself towards TRK-001."""
+why = "Plumes can follow each other quickly, and waiting for the rewind would miss some."

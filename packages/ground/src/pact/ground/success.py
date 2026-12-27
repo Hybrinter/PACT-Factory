@@ -14,8 +14,7 @@ class MissionResult:
     """How far the mission has come.
 
     Attributes:
-        encounters: How many there were. All are independent, because a rewind lies between any
-            two (TRK-005).
+        encounters: How many there were. Each counts by itself, however long it was (TRK-005).
         well_tracked: How many of those kept the plume in view for at least `TRACKED_SHARE` of the
             time that it could be seen.
         successful: Whether there are at least `ENCOUNTERS_NEEDED`, and `WELL_TRACKED_SHARE` of

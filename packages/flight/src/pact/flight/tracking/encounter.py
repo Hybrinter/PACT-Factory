@@ -69,16 +69,16 @@ def is_over(
     off_nadir_angle: Radians,
     settings: TrackingSettings,
 ) -> bool:
-    """Decide when to stop following and rewind.
+    """Decide when to change from tracking mode to rewind mode (TRK-005).
 
     Args:
         encounter: Up to date.
         moment: The present, in UTC.
         off_nadir_angle: Where the gimbal points.
-        settings: The tracking end, and how long a plume may stay undetected.
+        settings: The exit angle, and how long a plume may stay undetected.
 
     Returns:
-        True once the gimbal has reached the tracking end, or if the plume counts as lost.
+        True once the gimbal has reached the exit angle, or if the plume counts as lost.
     """
     raise NotImplementedError
 
@@ -90,8 +90,8 @@ def report_encounter(
 
     Args:
         encounter: Up to date.
-        ended_at: The start of the rewind.
-        still_visible: How long the plume could have been seen after that, up to the tracking end;
+        ended_at: The start of rewind mode.
+        still_visible: How long the plume could have been seen after that, up to the exit angle;
             0 unless it was lost before.
 
     Returns:

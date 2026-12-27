@@ -77,7 +77,7 @@ def in_reach(
     Args:
         place: On the ground.
         station: At the moment in question.
-        lowest: The smallest off-nadir angle to follow to, which is the tracking end.
+        lowest: The smallest off-nadir angle to follow to, which is the exit angle.
         highest: The largest one that the gimbal may take.
         view: Decides how far to the side a place may lie.
 

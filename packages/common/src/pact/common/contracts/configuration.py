@@ -30,9 +30,8 @@ class ImagingSettings:
     Attributes:
         visible: For the color camera.
         swir: For the short-wave infrared camera.
-        search_interval: From one matched pair to the next while no plume is followed, also
-            during a rewind.
-        tracking_interval: From one matched pair to the next during an encounter.
+        search_interval: From one matched pair to the next in search and rewind mode.
+        tracking_interval: From one matched pair to the next in tracking mode.
         largest_duty: The share of time that the cameras may run, from 0 to 1, to limit heat.
     """
 
@@ -63,15 +62,15 @@ class TrackingSettings:
     """Where to look, and when to give up on a plume.
 
     Attributes:
-        search_angle: The off-nadir angle at which the gimbal waits for plumes.
-        tracking_end: The off-nadir angle at which an encounter ends and the rewind begins; below
-            `search_angle` (TRK-005).
+        entry_angle: The off-nadir angle at which the gimbal waits for plumes in search mode.
+        exit_angle: The off-nadir angle at which an encounter ends at the latest; below
+            `entry_angle` (TRK-005).
         longest_gap: How long a plume may stay undetected before it is given up as lost.
         oldest_orbit_data: The age at which orbit data is reported as too old (TRK-003).
     """
 
-    search_angle: Radians
-    tracking_end: Radians
+    entry_angle: Radians
+    exit_angle: Radians
     longest_gap: Seconds
     oldest_orbit_data: Seconds
 

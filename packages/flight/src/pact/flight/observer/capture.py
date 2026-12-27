@@ -8,7 +8,7 @@ from pact.common.contracts.messages import MotionReport
 from pact.common.contracts.units import Radians, Seconds, Unitless
 from pact.common.imaging.calibrate import Calibration
 from pact.common.vision.model import Model
-from pact.flight.observer.activity import Activity
+from pact.flight.observer.modes import ObserverMode
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
@@ -27,18 +27,18 @@ class Examiner:
 
 
 def pair_due(
-    activity: Activity, since_last: Seconds, duty: Unitless, settings: ImagingSettings
+    mode: ObserverMode, since_last: Seconds, duty: Unitless, settings: ImagingSettings
 ) -> bool:
     """Decide whether to take a matched pair now.
 
     Args:
-        activity: The present stage; none are taken while `RESTING`, but some while `REWINDING`.
+        mode: What the observer is doing; no images are taken while `RESTING`.
         since_last: The time since the last pair.
         duty: The share of recent time that the cameras were running, from 0 to 1.
         settings: The intervals, and the largest duty allowed for heat.
 
     Returns:
-        True once the interval of this stage has passed, unless the cameras need to cool.
+        True once the interval of this mode has passed, unless the cameras need to cool.
     """
     raise NotImplementedError
 
@@ -71,7 +71,7 @@ def examine(
         pair: As the cameras delivered it.
         examiner: What to judge it with.
         image_id: One that no other pair has had.
-        encounter_id: The encounter under way, or nothing while searching and rewinding.
+        encounter_id: The encounter under way, or nothing in search and rewind mode.
         off_nadir_angle: From `angle_during`.
 
     Returns:
