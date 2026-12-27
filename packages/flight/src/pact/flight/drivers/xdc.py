@@ -4,6 +4,11 @@ Written from Xeryon's manual (XD-C, version 3.1), not from their Python library.
 line of text, such as `DPOS=1200`. Positions are encoder counts, of which the XRT-U-60-49 has
 `COUNTS_PER_TURN`; they mean nothing until the reference mark has passed.
 
+**No speed above 5 degrees per second leaves this module, whoever asks (HAR-007).** That is
+`HIGHEST_SPEED_STEPS`. Every value goes to the controller through `Controller._send`, which lowers
+a speed to it. The controller's own default is 100 degrees per second, so it has to confirm its
+speed before each movement.
+
 `Command` gives Xeryon's four-letter names our own.
 
 Only `Controller.search` and `Controller.move_to` start a movement. Nothing here resets the
@@ -21,6 +26,7 @@ from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
 
 COUNTS_PER_TURN = 129_600
 SPEED_STEPS_PER_TURN = 36_000
+HIGHEST_SPEED_STEPS = 500
 BAUD_RATE = 115_200
 LONGEST_LINE = 16
 MOST_LINES = 50
@@ -85,6 +91,8 @@ class Status(IntFlag):
     LANDING_TIMEOUT = 1 << 21
 
 
+SPEEDS = (Command.SPEED, Command.SEARCH_SPEED)
+
 FAULTS = (
     Status.OVERLOAD_FIRST_AMPLIFIER
     | Status.OVERLOAD_SECOND_AMPLIFIER
@@ -126,14 +134,29 @@ def to_speed_steps(rate: RadiansPerSecond) -> int:
         rate: Without a direction, so it has to be positive.
 
     Returns:
-        The nearest step, but at least 1, because the manual does not say what a speed of 0 does.
+        The nearest step up to `HIGHEST_SPEED_STEPS`, but at least 1, because the manual does not
+        say what a speed of 0 does.
 
     Raises:
         ValueError: If the rate is not positive.
     """
     if not float(rate) > 0:
         raise ValueError(f"a speed has to be positive, not {rate}")
-    return max(1, round(float(rate) / math.tau * SPEED_STEPS_PER_TURN))
+    steps = float(rate) / math.tau * SPEED_STEPS_PER_TURN
+    return max(1, round(min(steps, HIGHEST_SPEED_STEPS)))
+
+
+def limit_value(command: Command, value: int) -> int:
+    """Lower a speed to the highest one that the hardware may ever turn at (HAR-007).
+
+    Args:
+        command: What the value is for.
+        value: What the caller wants to send.
+
+    Returns:
+        For a speed, the nearest one from 1 to `HIGHEST_SPEED_STEPS`; otherwise the same value.
+    """
+    return min(max(value, 1), HIGHEST_SPEED_STEPS) if command in SPEEDS else value
 
 
 def open_connection(port: str, patience: Seconds) -> Connection:
@@ -224,13 +247,14 @@ class Controller:
 
         Args:
             direction: 0 or 1. The manual does not say which is which, so measure it.
-            rate: How fast to turn; always positive.
+            rate: How fast to turn; always positive. The search is slower if this is too fast.
             reversal_error: The smaller, the shorter the push. Too small, and friction alone
                 reverses the search.
 
         Raises:
             ValueError: If the direction is unknown, or an amount is not positive.
-            DeviceError: If the controller reports a fault, or the connection fails.
+            DeviceError: If the controller reports a fault or another speed, or the connection
+                fails.
         """
         counts = to_counts(reversal_error)
         if direction not in {0, 1} or counts < 1:
@@ -238,7 +262,7 @@ class Controller:
         speed = to_speed_steps(rate)
         self._require_no_fault(self.status())
         self._send(Command.REVERSAL_ERROR, counts)
-        self._send(Command.SEARCH_SPEED, speed)
+        self._set_speed(Command.SEARCH_SPEED, speed)
         self._send(Command.SEARCH, direction)
 
     def move_to(self, position: int, rate: RadiansPerSecond) -> None:
@@ -248,12 +272,13 @@ class Controller:
 
         Args:
             position: Counts from the encoder's zero, at most half a turn away from it.
-            rate: The highest speed on the way; always positive.
+            rate: The highest speed on the way; always positive. The move is slower if this is too
+                fast.
 
         Raises:
             ValueError: If the position is too far, or the rate is not positive.
-            DeviceError: If the reference is unknown, the controller reports a fault, or the
-                connection fails.
+            DeviceError: If the reference is unknown, the controller reports a fault or another
+                speed, or the connection fails.
         """
         if abs(position) > COUNTS_PER_TURN // 2:
             raise ValueError(f"{position} counts are more than half a turn")
@@ -262,7 +287,7 @@ class Controller:
         self._require_no_fault(status)
         if Status.REFERENCE_KNOWN not in status:
             raise DeviceError("the gimbal has not found its reference mark yet")
-        self._send(Command.SPEED, speed)
+        self._set_speed(Command.SPEED, speed)
         self._send(Command.TARGET, position)
 
     def stop(self) -> None:
@@ -290,9 +315,18 @@ class Controller:
         if faults := status & FAULTS:
             raise DeviceError(f"the gimbal's controller reports {faults.name}")
 
-    def _send(self, command: Command, value: int | str) -> None:
+    def _set_speed(self, command: Command, steps: int) -> None:
+        """Set a speed, and make sure that the controller has it before anything moves."""
+        self._send(command, steps)
+        if (speed := self._ask(command)) != limit_value(command, steps):
+            raise DeviceError(f"the gimbal's controller kept {command} at {speed}")
+
+    def _send(self, command: Command, value: int) -> None:
+        """Give the controller a value, but never too high a speed."""
+        self._write(f"{command}={limit_value(command, value)}")
+
+    def _write(self, line: str) -> None:
         """Hand one line to the port."""
-        line = f"{command}={value}"
         if len(line) > LONGEST_LINE:
             raise ValueError(f"the controller cannot read a line as long as {line}")
         try:
@@ -304,7 +338,7 @@ class Controller:
         """Request one value and wait for it, passing over anything else that arrives."""
         try:
             self._connection.reset_input_buffer()
-            self._send(command, "?")
+            self._write(f"{command}=?")
             for _ in range(MOST_LINES):
                 line = self._connection.readline()
                 if not line.endswith(b"\n"):
