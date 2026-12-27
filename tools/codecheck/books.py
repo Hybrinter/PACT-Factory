@@ -1,0 +1,369 @@
+"""Keep the settings books in config/ complete, short and true to the code.
+
+    python tools/codecheck/books.py [ROOT]            Check them.
+    python tools/codecheck/books.py --write [ROOT]    Copy the meanings from the code, and lay out.
+
+A settings book explains every setting of one record in the code: `flight.json` those of
+`Configuration`. It is nested like the record. JSON has no comments, so each remark needs a field.
+
+READ     The file is JSON that names nothing twice, laid out as `--write` does it.
+RECORD   It holds exactly the settings of the record, and the meanings are those of the docstrings.
+SHAPE    Each setting has the fields that its status needs, and no others.
+LONG     No text is longer than its limit. If one is, keep what matters most.
+VALUE    The value fits the type in the code, and the unit is the only one for this setting.
+SOURCE   The source says what kind it is and where to find it. What it names exists.
+
+It cannot tell whether a value is right, or whether a source really says so. The exit code is 0 when
+nothing was found, 1 when something was, and 2 when only some of the books exist. It is also 0 while
+there is no config/.
+"""
+
+from __future__ import annotations
+
+import ast
+import inspect
+import json
+import math
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, cast
+
+# `python -P` leaves out this file's own directory, so that nothing there can hide a library.
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+from codecheck import decisions
+from codecheck.rules import Finding
+from codecheck.scope import is_any
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+FOLDER = "config"
+# The record that each book explains: its file, and the class there.
+RECORDS = {
+    "flight": ("packages/common/src/pact/common/contracts/configuration.py", "Configuration"),
+    "ground": ("packages/ground/src/pact/ground/settings.py", "GroundSettings"),
+    "training": ("packages/training/src/pact/training/train.py", "TrainingSettings"),
+}
+# In this order in the file.
+FIELDS = (
+    *("meaning", "value", "bench", "unit", "status"),
+    *("source", "test", "reason", "revisit", "decision"),
+)
+# The most characters in each text.
+LIMITS = {"meaning": 160, "source": 120, "test": 160, "reason": 240, "revisit": 140}
+ALWAYS = {"meaning", "value", "unit", "status", "reason"}
+NEEDED = {
+    "open": ALWAYS | {"revisit"},
+    "provisional": ALWAYS | {"source", "revisit"},
+    "settled": ALWAYS | {"source"},
+}
+ALLOWED = {
+    "open": {"bench", "decision"},
+    "provisional": {"test", "decision"},
+    "settled": {"test", "revisit", "decision"},
+}
+GUESS = "assumed"
+KINDS = ("owner", "measured", "simulated", "computed", "document", GUESS)
+NO_UNIT = "none"
+UNITS = {
+    "Radians": ("deg",),
+    "RadiansPerSecond": ("deg/s",),
+    "Seconds": ("s",),
+    "Pixels": ("px",),
+    "Unitless": (NO_UNIT,),
+    "str": (NO_UNIT,),
+    "int": ("px", NO_UNIT),  # neither is ever converted
+}
+# Small angles, which their sources give in radians.
+IN_RADIANS = ("flight.estimation.*", "flight.pointing.*", "flight.tracking.confirmation_distance")
+
+type Fields = dict[str, object]
+
+
+@dataclass(frozen=True)
+class Described:
+    """What the code says about one setting."""
+
+    meaning: str
+    kind: str  # the type, as written there
+
+
+def unique(pairs: list[tuple[str, object]]) -> Fields:
+    """Build an object, but refuse names that are there twice or could pass for a nested one."""
+    names = [name for name, _ in pairs]
+    if odd := [name for name in names if not name.isidentifier()]:
+        raise ValueError(f"`{odd[0]}` has to be a name as in Python, without dots")
+    if twice := sorted({name for name in names if names.count(name) > 1}):
+        raise ValueError(f"`{twice[0]}` is there twice")
+    return dict(pairs)
+
+
+def refuse(word: str) -> object:
+    """Refuse the numbers that Python reads although JSON has none like them."""
+    raise ValueError(f"{word} is not a number in JSON")
+
+
+def read(text: str) -> Fields:
+    """Read a book, or raise `ValueError` if it is not one."""
+    found: object = json.loads(text, object_pairs_hook=unique, parse_constant=refuse)
+    if isinstance(found, dict):
+        return cast("Fields", found)
+    raise ValueError("the file has to hold one object")
+
+
+def is_group(value: object) -> bool:
+    """Tell whether something holds settings, instead of being one."""
+    return (
+        isinstance(value, dict)
+        and bool(value)
+        and all(isinstance(inner, dict) for inner in cast("Fields", value).values())
+    )
+
+
+def settings(book: Fields, place: str = "") -> dict[str, object]:
+    """List every setting under its full name, such as `tracking.exit_angle`."""
+    found: dict[str, object] = {}
+    for name, value in book.items():
+        key = f"{place}{name}"
+        found |= settings(cast("Fields", value), f"{key}.") if is_group(value) else {key: value}
+    return found
+
+
+def attributes(node: ast.ClassDef) -> dict[str, str]:
+    """Read what a docstring says about each attribute, each as one line."""
+    _, _, section = inspect.cleandoc(ast.get_docstring(node) or "").partition("\nAttributes:\n")
+    entries = re.findall(r"^ {4}(\w+): (.*(?:\n {5,}.*)*)", section, re.MULTILINE)
+    return {name: " ".join(text.split()) for name, text in entries}
+
+
+def described(
+    classes: dict[str, ast.ClassDef], record: str, place: str = ""
+) -> dict[str, Described]:
+    """List what the code says about every setting of a record, and of the records in it."""
+    meanings = attributes(classes[record])
+    found: dict[str, Described] = {}
+    for node in classes[record].body:
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            name, kind = node.target.id, ast.unparse(node.annotation)
+            if kind in classes:
+                found |= described(classes, kind, f"{place}{name}.")
+            else:
+                found[f"{place}{name}"] = Described(meanings.get(name, ""), kind)
+    return found
+
+
+def in_code(root: Path, book: str) -> dict[str, Described]:
+    """List what the code says about every setting that belongs in a book."""
+    path, record = RECORDS[book]
+    body = ast.parse((root / path).read_text(encoding="utf-8")).body
+    return described({n.name: n for n in body if isinstance(n, ast.ClassDef)}, record)
+
+
+def shape(setting: Fields) -> list[str]:
+    """Say which fields are missing, unknown or of the wrong kind."""
+    status = setting.get("status")
+    if not isinstance(status, str) or status not in NEEDED:
+        return [f"`status` has to be one of {', '.join(NEEDED)}"]
+    missing = NEEDED[status] - setting.keys()
+    extra = setting.keys() - NEEDED[status] - ALLOWED[status]
+    found = [f"a value that is {status} needs `{key}`" for key in sorted(missing)]
+    found += [f"a value that is {status} has no `{key}`" for key in sorted(extra)]
+    texts = [key for key in FIELDS if key in setting and key not in {"value", "bench"}]
+    found += [
+        f"`{key}` has to be text"
+        for key in texts
+        if not isinstance(setting[key], str) or not str(setting[key]).strip()
+    ]
+    if status == "open" and setting.get("value") is not None:
+        found.append("a value that is open has to be null; a number for tests goes in `bench`")
+    return found
+
+
+def lengths(setting: Fields) -> list[str]:
+    """Say which texts are too long."""
+    sizes = {key: len(str(setting.get(key, ""))) for key in LIMITS}
+    return [
+        f"`{key}` has {size} characters; {LIMITS[key]} are allowed"
+        for key, size in sizes.items()
+        if size > LIMITS[key]
+    ]
+
+
+def units(name: str, kind: str) -> tuple[str, ...]:
+    """List the units that a setting may have. Only one that is never converted has a choice."""
+    if kind == "int" and name.endswith("_bytes"):
+        return ("byte",)
+    allowed = UNITS.get(kind, ())
+    if is_any(name, IN_RADIANS):
+        return tuple(unit.replace("deg", "rad") for unit in allowed)
+    return allowed
+
+
+def fits(value: object, kind: str) -> bool:
+    """Tell whether a value has the type that the code expects."""
+    if kind in {"int", "str"}:
+        return type(value).__name__ == kind
+    return type(value) in {int, float} and abs(cast("float", value)) < math.inf
+
+
+def values(name: str, setting: Fields, kind: str) -> list[str]:
+    """Say what is wrong with the value, its stand-in and its unit."""
+    allowed = units(name, kind)
+    if not allowed:
+        return [f"this check knows no unit for the type `{kind}`"]
+    given = [key for key in ("value", "bench") if key in setting]
+    found = [
+        f"`{key}` has to be of the type `{kind}`"
+        for key in given
+        if not fits(setting[key], kind) and not (key == "value" and setting.get("status") == "open")
+    ]
+    if setting.get("unit") not in allowed:
+        found.append(f"`unit` has to be {' or '.join(f'`{unit}`' for unit in allowed)}")
+    return found
+
+
+def sources(root: Path, setting: Fields, known: set[str]) -> list[str]:
+    """Say what is wrong with the source, and which tests, files and decisions do not exist."""
+    kind, _, place = (part.strip() for part in str(setting.get("source", "")).partition(":"))
+    found: list[str] = []
+    if "source" in setting and kind not in KINDS:
+        found.append(f"`source` has to start with one of {', '.join(KINDS)}, then a colon")
+    elif "source" in setting and not place and kind != GUESS:
+        found.append(f"`source` has to say where it was {kind}, after a colon")
+    file = place.split("#")[0].split(" ")[0]
+    if "/" in file and "://" not in file and not (root / file).is_file():
+        found.append(f"there is no file `{file}`")
+    if kind == GUESS and setting.get("status") == "settled" and "test" not in setting:
+        found.append("a guess is settled only by a `test` that shows that it works")
+    if "test" in setting and not decisions.is_test(root, str(setting["test"])):
+        found.append(f"there is no test `{setting['test']}`")
+    if "decision" in setting and setting["decision"] not in known:
+        found.append(f"there is no decision {setting['decision']}")
+    texts = " ".join(str(setting.get(key, "")) for key in LIMITS)
+    mentioned = set(decisions.MENTION.findall(texts))
+    return found + [f"there is no decision {number}" for number in sorted(mentioned - known)]
+
+
+def complete(book: Fields, code: dict[str, Described]) -> Fields:
+    """Copy each meaning from the code, and put the fields in order."""
+
+    def ordered(value: object, name: str) -> object:
+        if not isinstance(value, dict):
+            return value
+        fields = cast("Fields", value)
+        if is_group(fields):
+            return {key: ordered(inner, f"{name}.{key}") for key, inner in fields.items()}
+        if (said := code.get(name.removeprefix("."))) and said.meaning:
+            fields = {**fields, "meaning": said.meaning}
+        first = [key for key in FIELDS if key in fields]
+        return {key: fields[key] for key in [*first, *(fields.keys() - {*first})]}
+
+    return cast("Fields", ordered(book, "")) if book else book
+
+
+def layout(book: Mapping[str, object]) -> str:
+    """Write a book the way every book is laid out."""
+    return json.dumps(book, indent=2, ensure_ascii=False) + "\n"
+
+
+def line_of(text: str, name: str) -> int:
+    """Find the line of a setting. Its groups and its own name stand there one after another."""
+    lines, at = text.splitlines(), 0
+    for depth, part in enumerate(name.split("."), 1):
+        start = f"{'  ' * depth}{json.dumps(part, ensure_ascii=False)}:"
+        at = next((n for n in range(at, len(lines)) if lines[n].startswith(start)), at)
+    return at + 1
+
+
+def check_book(root: Path, book: str, known: set[str]) -> list[Finding]:
+    """Check one book."""
+    path = f"{FOLDER}/{book}.json"
+    text = (root / path).read_text(encoding="utf-8")
+    try:
+        content = read(text)
+    except ValueError as error:
+        return [Finding(path, 1, "READ", f"cannot be read: {error}")]
+    code, there = in_code(root, book), settings(content)
+    found: list[Finding] = []
+    if text != layout(complete(content, {})):
+        found.append(Finding(path, 1, "READ", "run `uv run tools/fix.py` to lay it out"))
+    missing = [name for name in code if name not in there]
+    found += [Finding(path, 1, "RECORD", f"{name}: this setting is missing") for name in missing]
+    for name, setting in there.items():
+        said = code.get(name)
+        problems: list[tuple[str, list[str]]]
+        if said is None:
+            problems = [("RECORD", ["the code has no such setting"])]
+        elif not isinstance(setting, dict):
+            problems = [("SHAPE", ["a setting has fields, such as `value` and `unit`"])]
+        else:
+            fields = cast("Fields", setting)
+            stale = fields.get("meaning") != said.meaning
+            problems = [
+                ("RECORD", ["the docstring does not say what it means"] * (not said.meaning)),
+                ("RECORD", ["run `uv run tools/fix.py` to copy its meaning"] * stale),
+                ("SHAPE", shape(fields)),
+                ("LONG", lengths(fields)),
+                ("VALUE", values(f"{book}.{name}", fields, said.kind)),
+                ("SOURCE", sources(root, fields, known)),
+            ]
+        line = line_of(text, name)
+        found += [
+            Finding(path, line, rule, f"{name}: {p}") for rule, said in problems for p in said
+        ]
+    return found
+
+
+def check(root: Path) -> list[Finding]:
+    """Check everything in config/."""
+    known = decisions.numbers_in(root)
+    found: list[Finding] = []
+    for path in sorted((root / FOLDER).iterdir()):
+        if path.suffix == ".json" and path.stem in RECORDS:
+            found += check_book(root, path.stem, known)
+        else:
+            message = f"only {', '.join(f'{book}.json' for book in RECORDS)} belong here"
+            found.append(Finding(f"{FOLDER}/{path.name}", 1, "READ", message))
+    return sorted(set(found))
+
+
+def write(root: Path) -> None:
+    """Copy the meanings into every book and lay it out. What cannot be read stays as it is."""
+    for book in RECORDS:
+        path = root / FOLDER / f"{book}.json"
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        try:
+            better = layout(complete(read(text), in_code(root, book)))
+        except (ValueError, SyntaxError):
+            continue  # the check says why
+        if better != text:
+            path.write_text(better, encoding="utf-8", newline="\n")
+
+
+def main(arguments: list[str]) -> int:
+    """Write the books or print every finding, and return the exit code."""
+    places = [argument for argument in arguments if argument != "--write"]
+    root = Path(places[0] if places else ".").resolve()
+    if "--write" in arguments:
+        write(root)
+        return 0
+    if not (root / FOLDER).exists():
+        print("there are no settings books yet")
+        return 0
+    if missing := [book for book in RECORDS if not (root / FOLDER / f"{book}.json").is_file()]:
+        print(f"missing in {FOLDER}/: {', '.join(f'{book}.json' for book in missing)}")
+        return 2
+    found = check(root)
+    for finding in found:
+        print(finding)
+    print(f"{len(found)} problems")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

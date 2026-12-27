@@ -3,6 +3,7 @@
 The examples edit this repository's real settings, so they also show that its rules fit them.
 """
 
+import json
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock
@@ -20,7 +21,7 @@ TESTS = "tools/tests/test_rules.py"
 CODE = "packages/flight/src/pact/flight/hello.py"
 PACKAGE = "packages/flight/pyproject.toml"
 UNUSED = "DEP002" + (ROOT / PACKAGE).read_text(encoding="utf-8").partition("DEP002")[2]
-VALUES = "config/flight.toml"
+BOOK = "config/flight.json"
 RECORDS = "packages/common/src/pact/common/contracts/configuration.py"
 APPROVED = "tests/acceptance/test_units_at_run_time.py"
 LOCK = "uv.lock"
@@ -294,9 +295,9 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         (UNIT, "a", "b", ["unit-guard"]),
         (UNIT, "", "import os  # noqa: F401", ["unit-guard", "checker-guard"]),
         ("packages/new/src/pact/new/units.py", None, "", ["checker-guard"]),
-        (VALUES, "a = 1", "a = 2", ["config-guard"]),
-        (VALUES, None, "a = 1", ["config-guard"]),
-        (VALUES, "a = 1", None, ["config-guard"]),
+        (BOOK, '{"a": 1}', '{"a": 2}', ["config-guard"]),
+        (BOOK, None, '{"a": 1}', ["config-guard"]),
+        (BOOK, '{"a": 1}', None, ["config-guard"]),
         ("config/new.json", None, "{}", ["config-guard"]),
         (RECORDS, "a", "b", ["config-guard"]),
         ("packages/common/src/pact/common/settings_file.py", "a", "b", ["config-guard"]),
@@ -328,9 +329,14 @@ def test_every_change_has_the_right_guard(
         (UNIT, "class A: ...", "if x:\n    class B: ...\nclass A: ...", ["B"]),
         (UNIT, "type Unitless = float", "type Unitless = int", ["Unitless"]),
         (RULES, "a = 1", "a = 2", ["rules.py"]),
-        (VALUES, "x.a = 1\nb = 2", "x.a = 2\nb = 2\nc = 3", ["flight.c", "flight.x.a"]),
-        (VALUES, "a = 1", "a = 1 # now measured", ["flight.toml"]),
-        (VALUES, "a = 1", "a = ", ["flight.toml"]),
+        (
+            BOOK,
+            '{"x": {"a": {"value": 1}}, "b": 2}',
+            '{"x": {"a": {"value": 2}}, "b": 2, "c": 3}',
+            ["flight.c", "flight.x.a"],
+        ),
+        (BOOK, '{"a": 1}', '{"a":1}', ["flight.json"]),
+        (BOOK, '{"a": 1}', '{"a": ', ["flight.a"]),
         (RECORDS, "class A: ...", "class A:\n    x = 1", ["A"]),
     ],
 )
@@ -343,20 +349,54 @@ def test_changes_are_named_as_the_owner_knows_them(
     assert guard.summary(found[0].guard, found, before, after) == expected
 
 
+SETTING: dict[str, object] = {
+    "value": 15,
+    "unit": "s",
+    "status": "provisional",
+    "source": "simulated: docs/x.md",
+    "reason": "not recorded",
+}
+
+
+@pytest.mark.parametrize(
+    ("edit", "said"),
+    [
+        (
+            {"value": 18},
+            "changed from `15` s to `18` s, but its source is still `simulated: docs/x.md`",
+        ),
+        ({"value": 18, "source": "measured: y"}, "changed from `15` s to `18` s, has another"),
+        ({"value": 15.0}, "changed from `15` s to `15.0` s"),
+        ({"unit": "deg"}, "changed from `15` s to `15` deg"),
+        (
+            {"status": "settled"},
+            "was provisional and is now settled, with the source `simulated: docs/x.md`",
+        ),
+        ({"status": "open"}, "was provisional and is now open"),
+        ({"bench": 3}, "is tested with `3` s instead of `None` s"),
+        ({"reason": "It worked."}, "has another `reason`"),
+    ],
+)
+def test_a_changed_setting_is_shown_with_what_counts(edit: dict[str, object], said: str) -> None:
+    old, new = {"t": {"a": SETTING, "b": SETTING}}, {"t": {"a": SETTING | edit, "b": SETTING}}
+    found = list(guard.file_changes(BOOK, json.dumps(old), json.dumps(new), set()))
+    assert [change.guard.name for change in found] == ["config-guard"]
+    assert f"`flight.t.a` {said}" in str(found[0])
+
+
 @pytest.mark.parametrize(
     ("old", "new", "said"),
     [
-        ("a = 1", "a = 2", "`a` changed from `1` to `2`"),
-        ("a = 1", "a = true", "`a` changed from `1` to `True`"),
-        ("a = 'assumed 4'", "a = 4", "`a` changed from `assumed 4` to `4`"),
-        ("[t]\na = 1", "[t]\na = 1\nb = 2", "`t b` was added as `2`"),
-        ("[t]\na = 1\nb = 2", "[t]\na = 1", "`t b` was removed"),
-        ("a = 1", "a = 1 # now measured", "changed"),
-        ("a = 1", "a =", "cannot be read"),
+        ({}, {"a": SETTING}, "`flight.a` was added as `15` s, provisional"),
+        ({"a": SETTING}, {}, "`flight.a` was removed"),
+        ({"a": 1}, {"a": True}, "`flight.a` changed from `1` to `True`"),
+        ({"a": SETTING}, {"a": SETTING}, "changed"),
+        ({"a": SETTING}, [], "cannot be read"),
     ],
 )
-def test_a_changed_setting_is_shown_with_both_values(old: str, new: str, said: str) -> None:
-    found = [str(change) for change in guard.file_changes(VALUES, old, new, set())]
+def test_a_setting_that_comes_or_goes_is_shown(old: object, new: object, said: str) -> None:
+    text = json.dumps(new, indent=1)
+    found = [str(change) for change in guard.file_changes(BOOK, json.dumps(old), text, set())]
     assert len(found) == 1
     assert said in found[0]
 
@@ -384,28 +424,6 @@ def test_a_named_number_in_code_is_reported(old: str, new: str, said: list[str])
 @pytest.mark.parametrize("path", ["packages/bench/src/pact/bench/a.py", "tests/test_a.py"])
 def test_numbers_of_the_bench_and_of_tests_are_not_reported(path: str) -> None:
     assert list(guard.file_changes(path, "", "A = 1", set())) == []
-
-
-@pytest.mark.parametrize(
-    ("value", "reason", "told"),
-    [
-        ("3", "old", ["config-guard"]),
-        ("3", "new", []),
-        ("2", "old", []),
-        ("", "old", ["config-guard"]),
-    ],
-)
-def test_a_setting_that_leaves_its_decision_behind_is_reported(
-    value: str, reason: str, told: list[str]
-) -> None:
-    decision = "[DAT-001]\nstatus = 'settled'\nsettings = ['flight.t.a']\nwhy = '{}'\n"
-    old = {VALUES: "[t]\na = 2\nb = 1\n", MIXED: decision.format("old") + "[DAT-002]\n"}
-    text = f"[t]\na = {value}\nb = 5\n" if value else "[t]\nb = 5\n"
-    new = {VALUES: text, MIXED: decision.format(reason) + "[DAT-002]\n"}
-    found = list(guard.left_behind(old, new))
-    assert [change.guard.name for change in found] == told
-    for change in found:
-        assert str(change) == (f"{VALUES}: DAT-001 (settled) fixes `flight.t.a` and did not change")
 
 
 def test_a_file_that_was_skipped_before_is_not_reported_again() -> None:

@@ -42,28 +42,6 @@ def messages(root: Path) -> list[str]:
     return [f"{finding.rule} {finding.message}" for finding in decisions.check(root)]
 
 
-@pytest.mark.parametrize(
-    ("name", "exists"),
-    [
-        ("flight.tracking.exit_angle_deg", True),
-        ("flight.name", True),
-        ("flight.tracking", False),
-        ("flight", False),
-        ("flight.tracking.exit_angle", False),
-        ("flight.name.first", False),
-        ("ground.name", False),
-    ],
-)
-def test_a_setting_that_a_decision_names_has_to_exist(
-    tmp_path: Path, name: str, *, exists: bool
-) -> None:
-    fill(tmp_path, {"settings": f'["{name}"]'})
-    (tmp_path / "config").mkdir()
-    text = 'name = "undecided"\n[tracking]\nexit_angle_deg = 5\n'
-    (tmp_path / "config/flight.toml").write_text(text, encoding="utf-8")
-    assert messages(tmp_path) == ([] if exists else [f"LINK SAF-001: there is no setting `{name}`"])
-
-
 def test_a_good_decision_passes(tmp_path: Path) -> None:
     code = ["", ".motion", ".motion.Gimbal.move", ".motion.LIMIT", ".motion.other"]
     fields: Fields = {

@@ -10,6 +10,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `rules` | No comments, `while` loops, recursion or copied functions |
 | `specs` | Docstrings state inputs, outputs and errors; numbers have a unit type |
 | `decisions` | Decisions are short, complete and name code that exists |
+| `settings` | Every setting in `config/` is explained, with its unit, status and source |
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
 | `guard` | Nothing protected changed since `main`, such as the checks or the decisions |
 | `cui` | No controlled document, and no file that cannot be checked for markings |
