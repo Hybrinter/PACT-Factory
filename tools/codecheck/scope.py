@@ -21,6 +21,9 @@ from codecheck import rules
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+MAIN = "origin/main"
+RELEASES = "refs/remotes/origin/release/"
+NEAREST = "nearest"  # stands for the branch that the work began from
 CHANGED = "FACTORY_CHANGED"  # names a file with a JSON list of changed paths
 SOURCES = "packages/*/src/**/*.py"
 TESTS = ("packages/*/tests/**/*.py", "tests/**/*.py")
@@ -91,22 +94,37 @@ class Imports:
         return {path for path in among if self.behind(path) & wanted}
 
 
+def git(root: Path, *arguments: str) -> str:
+    """Run git and return what it printed."""
+    done = subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True)
+    return done.stdout.decode()
+
+
+def nearest(root: Path) -> str:
+    """Find the branch that the work began from: `origin/main`, or a release branch if nearer.
+
+    It is the one that lacks the fewest commits of the working tree. Work on `main` and on a new
+    release branch can lack equally many; both then share the same base, so either will do.
+    """
+    listed = git(root, "for-each-ref", "--format=%(refname:short)", RELEASES).split()
+    apart = {
+        branch: int(git(root, "rev-list", "--count", f"{branch}..HEAD"))
+        for branch in (MAIN, *listed)
+    }
+    return min(apart, key=lambda branch: apart[branch])
+
+
 def changed_since(root: Path, commit: str) -> set[str] | None:
     """List the paths that differ between the working tree and where it left a commit.
 
     Without the repository's history, for example inside a container, that is not known.
     """
-
-    def git(*arguments: str) -> str:
-        done = subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True)
-        return done.stdout.decode()
-
     try:
-        base = git("merge-base", commit, "HEAD").strip()
+        base = git(root, "merge-base", nearest(root) if commit == NEAREST else commit, "HEAD")
     except (FileNotFoundError, subprocess.CalledProcessError):
         return None
-    listed = git("diff", "--name-only", "--no-renames", "-z", base)
-    listed += git("ls-files", "--others", "--exclude-standard", "-z")
+    listed = git(root, "diff", "--name-only", "--no-renames", "-z", base.strip())
+    listed += git(root, "ls-files", "--others", "--exclude-standard", "-z")
     return set(listed.split("\0")) - {""}
 
 

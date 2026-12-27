@@ -34,7 +34,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 - **`strength-nightly` uses the usual inputs.** With more, the tests would notice more faults, so it would be more lenient than the check on each component. With new ones, a function close to the limit would pass one night and fail the next.
 - A test that sets its own `max_examples` keeps it in all of these runs.
 
-**`guard`: only the owner accepts a protected change.** It compares a pull request with `main` and sorts what it finds under six guards. Each has a label of its own, so the owner can accept a decision and send back a change to a check that came with it.
+**`guard`: only the owner accepts a protected change.** It compares a pull request with its target, `main` or a release branch, and sorts what it finds under six guards. Each has a label of its own, so the owner can accept a decision and send back a change to a check that came with it.
 
 | Guard | Label | Protects |
 | --- | --- | --- |
@@ -52,11 +52,12 @@ A change to the checks counts also if it looks stricter. Until 2026-12-26 additi
 - **What passes:** code, tests, documents, libraries from PyPI, and new files in `tests/acceptance/`. A finished feature brings those, and the owner approved them with its brief.
 - **A check cannot be half added.** Tests require each checker to be in `tools/check.py` and the contract, to have tests of its own, and every CI job to count. CI runs whatever `tools/check.py` lists, so a new checker needs no edit of a workflow. No label switches these off.
 - **To accept a change,** the owner adds the label of its guard, and approves the pull request. The status `guard` sums up the others and is the only one that `main` requires, so a new guard needs just a label.
-- **An acceptance covers exactly what the owner saw.** It holds a fingerprint of the files on `main` and in the pull request. It survives a push that leaves them alone, also a rebase. If one of them changes, or `main` changed it too, the guard fails again and takes its label off.
+- **An acceptance covers exactly what the owner saw.** It holds a fingerprint of the pull request and of the files on both sides. It survives a push that leaves them alone, also a rebase. If one of them changes, or the target changed it too, the guard fails again and takes its label off.
 - **Agents cannot accept anything.** `Quoraxial` can add labels and write statuses, but a label counts only when an approver added it, and a status only when GitHub Actions wrote it. Anyone can take a label off, which withdraws the acceptance.
 - **Two milder labels can loosen a check:** a name that is no longer retired is allowed again, and `specs` relies on the types in `units.py`. The guard says so when it lists the change.
 - **A setting is shown with its old and new value.** `config-guard` also says if the number changed but its source did not, and names the source of a value that becomes settled. It counts the settled values that rest on a guess or a simulation, so that they do not pile up before launch. A setting can name its decision, but a decision lists no settings: it holds the rule, and the settings book holds the number. Only numbers that protect hardware or people stay in code, so the guard also reports a named number there that is new, changed or gone. It cannot see a number written straight into a function.
-- **It judges itself safely.** CI runs the version on `main`, and only reads the pull request.
+- **It judges itself safely.** CI runs the version on the target branch, and only reads the pull request.
+- **A status names its branch.** GitHub attaches a status to a commit, and one commit can be in several pull requests. A success for one branch must not count for another, so a release branch has `guard (release/1.0)` and `CI passed (release/1.0)`. A pull request whose target changes needs a push before it can merge.
 - **It depends on three GitHub settings.** The six labels exist, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
 - **Its limits:** a new library from PyPI can run its own code during the checks, and `guard` does not look inside it. A workflow could report `guard` as passed itself, so agents cannot push workflows (below).
@@ -66,6 +67,7 @@ A change to the checks counts also if it looks stricter. Until 2026-12-26 additi
 - **Two accounts.** `Hybrinter` approves. Every agent uses `Quoraxial`, which can push branches and open pull requests, but is not an administrator or an approver.
 - **To submit a change,** push a branch, open a pull request and turn on auto-merge (`gh pr merge --auto --merge`). GitHub merges it once the owner has approved and the required checks pass.
 - **Workflows are the owner's.** The login of `Quoraxial` has no `workflow` permission, so GitHub refuses its pushes that change `.github/workflows/`. The owner makes such an edit in the browser, on the branch of the pull request, and then approves. A new check does not need one; a new job or a newer action does.
+- **`release/` branches are the owner's** (DAT-015). Only the owner creates one, and gives it the rules of `main` with the names of its own statuses. Work for it starts from it, and the checks then compare with it. A known vulnerability is reported there but blocks nothing, because software in orbit cannot be updated. The daily run covers only `main`.
 - **`feature/` branches are the factory's.** Only its bot can create one, because the factory takes a plan it finds there as approved. Its gate still decides what merges into them. `factory/gate` is not required on `main`; on an ordinary pull request it only says that it is waiting for the owner.
 - **Agents run as a Linux user of their own,** which cannot read the factory, its keys or the owner's browser.
 
