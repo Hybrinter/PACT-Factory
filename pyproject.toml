@@ -168,8 +168,11 @@ unused-type-ignore = "error"
 [tool.codecheck]
 # Functions and methods in packages/ that can do harm, such as moving the gimbal, changing mode or
 # deleting science data. Whatever uses one needs an approved proof in tests/acceptance/proofs/.
-# Write them in full: "pact.flight.gimbal.Gimbal.move". Add each together with its first use.
-powerful = []
+# Write them in full. Add each before its first use, in a pull request of its own.
+powerful = [
+    "pact.common.contracts.devices.Gimbal.find_reference",
+    "pact.common.contracts.devices.Gimbal.move",
+]
 
 # --- Architecture -----------------------------------------------------------------------------
 
