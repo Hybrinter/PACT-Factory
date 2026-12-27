@@ -42,7 +42,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `vocabulary-guard` | `vocabulary-change` | `docs/vocabulary.toml` |
 | `unit-guard` | `unit-change` | An existing `units.py`. A new one belongs to `checker-guard`, because `specs` exempts files of that name |
 | `acceptance-guard` | `acceptance-change` | Approved tests and proofs that are changed or removed |
-| `config-guard` | `config-change` | Every file in `config/`, and the code that says what the settings mean, in which range they may lie and how they are read |
+| `config-guard` | `config-change` | Every file in `config/`, the code that says what the settings mean, in which range they may lie and how they are read, and every number that code gives a name, such as `LIMIT = 5`, in `common`, `flight`, `ground` or `training` |
 
 A change to the checks counts also if it looks stricter. Until 2026-12-26 additions passed. That was wrong: a new file in `tools/codecheck/` could end every checker with a success code, and one line added to a test file could remove the tests above it (tested).
 
@@ -54,7 +54,7 @@ A change to the checks counts also if it looks stricter. Until 2026-12-26 additi
 - **An acceptance covers exactly what the owner saw.** It holds a fingerprint of the files on `main` and in the pull request. It survives a push that leaves them alone, also a rebase. If one of them changes, or `main` changed it too, the guard fails again and takes its label off.
 - **Agents cannot accept anything.** `Quoraxial` can add labels and write statuses, but a label counts only when an approver added it, and a status only when GitHub Actions wrote it. Anyone can take a label off, which withdraws the acceptance.
 - **Two milder labels can loosen a check:** a name that is no longer retired is allowed again, and `specs` relies on the types in `units.py`. The guard says so when it lists the change.
-- **A setting is shown with its old and new value.** A decision can list the settings that it fixes, as in `settings = ["flight.tracking.exit_angle_deg"]`; the check `decisions` tests that they exist. If such a setting changes and the decision does not, `config-guard` says so. It cannot see a value that is written into code instead.
+- **A setting is shown with its old and new value.** A decision can list the settings that it fixes, as in `settings = ["flight.tracking.exit_angle_deg"]`; the check `decisions` tests that they exist. If such a setting changes and the decision does not, `config-guard` says so. Only numbers that protect hardware or people stay in code, so the guard also reports a named number there that is new, changed or gone. It cannot see a number written straight into a function.
 - **It judges itself safely.** CI runs the version on `main`, and only reads the pull request.
 - **It depends on three GitHub settings.** The six labels exist, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
