@@ -98,7 +98,7 @@ class Gimbal(Protocol):
             rate: How fast to turn, and which way first; positive turns towards ram.
 
         Raises:
-            DeviceError: If the controller does not answer.
+            DeviceError: If there is a fault, or the controller does not answer.
         """
 
     def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
@@ -111,7 +111,8 @@ class Gimbal(Protocol):
             rate: The highest speed on the way; always positive.
 
         Raises:
-            DeviceError: If there is no reference yet, or the controller does not answer.
+            DeviceError: If there is no reference yet, there is a fault, or the controller does not
+                answer.
         """
 
     def stop(self) -> None:
