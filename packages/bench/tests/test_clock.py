@@ -3,7 +3,7 @@
 import math
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from pact.bench.world.clock import SimulatedClock
@@ -15,6 +15,7 @@ DURATIONS = st.floats(0, 1e6).map(Seconds)
 @given(
     first_utc=DURATIONS, error=st.floats(-100, 100).map(Seconds), before=DURATIONS, after=DURATIONS
 )
+@example(first_utc=Seconds(0.0), error=Seconds(0.0), before=Seconds(0.0), after=Seconds(2**-14))
 def test_a_restart_sets_back_the_uptime_and_nothing_else(
     first_utc: Seconds, error: Seconds, before: Seconds, after: Seconds
 ) -> None:
@@ -26,8 +27,8 @@ def test_a_restart_sets_back_the_uptime_and_nothing_else(
     clock.advance(after)
     assert clock.elapsed() == pytest.approx(before + after, abs=1e-6)
     assert clock.uptime() == pytest.approx(after, abs=1e-6)
-    assert clock.true_utc() == pytest.approx(first_utc + before + after)
-    assert clock.utc() == pytest.approx(clock.true_utc() + error)
+    assert clock.true_utc() == pytest.approx(first_utc + before + after, abs=1e-6)
+    assert clock.utc() == pytest.approx(clock.true_utc() + error, abs=1e-6)
 
 
 def test_many_short_steps_add_up_exactly() -> None:

@@ -80,20 +80,23 @@ class Quality:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class Plume:
-    """One connected region that the model believes is a plume.
+class PlumeRegion:
+    """Connected pixels that the model believes show a plume, or a part of one.
 
     Attributes:
         row: The center of the region, downwards from the upper edge of the aligned image.
         column: The center of the region, to the right from the left edge of the aligned image.
         pixel_count: The size of the region.
         confidence: The mean score of its pixels, from 0 to 1.
+        is_cut: Whether it touches the upper or lower edge of the image, so that its true center may
+            lie elsewhere.
     """
 
     row: Pixels
     column: Pixels
     pixel_count: int
     confidence: Unitless
+    is_cut: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -116,5 +119,5 @@ class ImageRecord:
     taken_at: Seconds
     off_nadir_angle: Radians | None
     quality: Quality
-    plumes: tuple[Plume, ...]
+    plumes: tuple[PlumeRegion, ...]
     model_name: str
