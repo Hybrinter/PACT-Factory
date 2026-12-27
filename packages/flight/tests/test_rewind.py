@@ -11,7 +11,6 @@ from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond, Secon
 from pact.common.imaging.align import Alignment
 from pact.flight.tracking.geometry import View
 from pact.flight.tracking.rewind import (
-    SPEED_ERROR,
     PlannedFrame,
     expected_smear,
     plan_frames,
@@ -28,12 +27,16 @@ FASTEST = RadiansPerSecond(math.radians(2))
 SETTINGS = TrackingSettings(
     entry_angle=Radians(math.radians(45)),
     exit_angle=Radians(math.radians(5)),
+    earliest_confirmation=Seconds(0.8),
     confirmation_time=Seconds(5.0),
+    confirmation_distance=Radians(0.012),
     longest_gap=Seconds(15.0),
     encounter_separation=Seconds(60.0),
+    request_interval=Seconds(0.2),
     fastest_rewind=FASTEST,
     slowest_rewind=SLOWEST,
     largest_smear=Pixels(1.0),
+    speed_error=0.1,
     oldest_orbit_data=Seconds(1e6),
 )
 AT_5_DEGREES = RadiansPerSecond(-0.0163)
@@ -124,15 +127,16 @@ def test_a_rewind_is_no_slower_than_it_has_to_be(
     ground_rate = RadiansPerSecond(ground)
     rate = rewind_rate(ground_rate, planned, SETTINGS)
     if rate < FASTEST:
-        fast_motor = rate * (1 + SPEED_ERROR)
+        fast_motor = rate * (1 + SETTINGS.speed_error)
         smears = [expected_smear(fast_motor, ground_rate, frame) for frame in planned]
         assert float(max(smears)) >= float(SETTINGS.largest_smear) - 1e-9
 
 
 @pytest.mark.parametrize("exposure", [0.0, -0.001, math.nan])
 def test_an_exposure_has_to_be_positive(exposure: float) -> None:
+    planned = PlannedFrame(exposure=Seconds(exposure), focal_length=Pixels(1e4))
     with pytest.raises(ValueError, match="smear"):
-        rewind_rate(AT_5_DEGREES, frames(0.001, exposure), SETTINGS)
+        rewind_rate(AT_5_DEGREES, (frames(0.001, 0.001)[0], planned), SETTINGS)
 
 
 def test_a_focal_length_has_to_be_positive() -> None:

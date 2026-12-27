@@ -25,6 +25,7 @@ date = 2026-12-26
 question = """
 The design review allows imaging 40% of the time for heat but plans storage for 50%. Measure it,
 and decide what the software reads and does when a camera gets hot."""
+settings = ["flight.imaging.largest_duty"]
 
 [HAR-004]
 title = "We write our own driver for the gimbal's controller"

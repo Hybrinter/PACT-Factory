@@ -39,35 +39,16 @@ class UseOrbitData:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UseConfiguration:
-    """Replace all settings at once and keep them after a restart.
+    """Replace all settings at once, with the model and calibration, and keep them after a restart.
+
+    The files that they name must have been uploaded before. A model that proves too weak on board
+    is refused together with its settings, and the former set stays (DAT-009).
 
     Attributes:
         configuration: The complete new set.
     """
 
     configuration: Configuration
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UseModel:
-    """Switch to a model that has been uploaded, if it proves good enough on board.
-
-    Attributes:
-        name: As in the announcement of its transfer. The former model stays available.
-    """
-
-    name: str
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UseCalibration:
-    """Switch to correction data that has been uploaded.
-
-    Attributes:
-        name: As in the announcement of its transfer.
-    """
-
-    name: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -81,16 +62,7 @@ class SendImages:
     image_ids: tuple[str, ...]
 
 
-type Command = (
-    Observe
-    | Stow
-    | EnterSafeMode
-    | UseOrbitData
-    | UseConfiguration
-    | UseModel
-    | UseCalibration
-    | SendImages
-)
+type Command = Observe | Stow | EnterSafeMode | UseOrbitData | UseConfiguration | SendImages
 
 
 class Outcome(StrEnum):

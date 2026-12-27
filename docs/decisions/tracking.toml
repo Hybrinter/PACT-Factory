@@ -29,6 +29,7 @@ date = 2026-12-26
 question = """
 The ground uploads orbit data weekly; the design review asks for every three days. Find in the
 simulator how much pointing suffers after 7, 14 and 21 days, and what to do then."""
+settings = ["flight.tracking.oldest_orbit_data_s"]
 
 [TRK-004]
 title = "Where do time and the station's attitude come from?"
@@ -49,6 +50,7 @@ it finds a plume, the next encounter starts at once, without finishing the rewin
 why = """
 Plumes can follow each other quickly, and waiting for the rewind would miss some. Without the 5
 seconds, a false first detection cost half of the simulated passes."""
+settings = ["flight.tracking.exit_angle_deg", "flight.tracking.confirmation_time_s"]
 
 [TRK-006]
 title = "A plume found again later starts a new encounter"
@@ -59,6 +61,7 @@ If a lost plume is found again, it counts as a new encounter only when enough ti
 it was last seen. Otherwise the former encounter goes on. The time is a setting, chosen later."""
 why = "One plume behind patchy clouds must not count as many encounters."
 revisit = "Recorded passes show how long clouds hide a plume."
+settings = ["flight.tracking.encounter_separation_s"]
 
 [TRK-007]
 title = "The cameras aim at the middle of all plumes in the image"
@@ -115,6 +118,7 @@ A fast rewind leaves more time for the next plume, but the images taken on the w
 it."""
 revisit = "Motor and model are so slow that plumes found during a rewind get lost."
 code = ["pact.flight.tracking.rewind.rewind_rate"]
+settings = ["flight.tracking.fastest_rewind_deg_per_s", "flight.tracking.largest_smear_px"]
 
 [TRK-011]
 title = "Ram is the direction of the orbit"
@@ -139,6 +143,7 @@ Smear is known before the image is taken. In simulation, feedback on it reacted 
 up to 1.6 pixels at the start; a rewind that caught up its delay reached 1.5."""
 revisit = "The true speed of the motor is measured, or exposures change during a rewind."
 code = ["pact.flight.tracking.rewind.rewind_request"]
+settings = ["flight.tracking.speed_error"]
 
 [TRK-013]
 title = "Smear counts in the pixels of each camera"
@@ -164,6 +169,7 @@ almost stop near nadir and could reach the motor's time limit (HAR-006). At full
 smear about 1.5 times as much."""
 revisit = "The exposures are known, or a test shows how much smear the model can take."
 code = ["pact.flight.tracking.rewind.rewind_rate"]
+settings = ["flight.tracking.slowest_rewind_deg_per_s"]
 
 [TRK-015]
 title = "How late does the stage react?"

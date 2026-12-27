@@ -216,19 +216,20 @@ now an exposure is a setting that only the ground changes.
 
 ## Numbers to start with
 
-| Setting | Value | From |
-| --- | --- | --- |
-| Weights of the LQR | 3.5 mrad, 13 s and 2.2 mrad/s | See above |
-| Limit of the correction | 30 mrad/s; the integral alone 3 mrad/s | Simulated |
-| Noise of the middle of all plumes | 100 pixels, shared by frames within 2 s | Assumed |
-| Drift at the start | 0 ± 1 mrad/s, as from 3° of pitch | Computed |
-| Random change of the drift | 0.1 mrad/s per √s | Computed |
-| Largest surprise | 8 mrad, growing by 2 mrad/s without a fitting image, at most 25 | Simulated |
-| Confirming the first detection | Within 12 mrad, after 0.8 to 5 s | Simulated |
-| Giving up lost plumes | After 15 s | Simulated |
-| Requests | 5 a second | Assumed |
-| Fastest rewind | 2 degrees per second | Decided (TRK-010) |
-| Slowest rewind | 1 degree per second | Proposed (TRK-014) |
+The values are in `config/flight.toml` and only there. This is where they come from:
+
+| Setting | From |
+| --- | --- |
+| `pointing`: weights of the LQR | See above |
+| `pointing`: largest correction and integral | Simulated |
+| `estimation`: noise of the middle of all plumes, and its memory | Assumed |
+| `estimation`: first drift, as from 3° of pitch, and its random change | Computed |
+| `estimation`: the three surprises | Simulated |
+| `tracking`: times and distance of a confirmation | Simulated; the longest time is decided (TRK-005) |
+| `tracking`: longest gap | Simulated |
+| `tracking`: request interval | Assumed |
+| `tracking`: fastest rewind | Decided (TRK-010) |
+| `tracking`: slowest rewind | Proposed (TRK-014) |
 
 Always compare the request with the encoder at the same moment. A reading that is 97 ms old, which
 the controller's manual allows, would cost up to 11 pixels (computed).

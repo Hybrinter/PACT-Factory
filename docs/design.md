@@ -15,6 +15,7 @@ what they share.
 | | `imaging` | Calibrating, aligning, checking and compressing images |
 | | `vision` | Running the model, and finding plumes in its output |
 | | `folder.py` | Named files in a folder, for the payload's drives and the ground |
+| | `settings_file.py` | Reading settings by name, and refusing guesses for flight |
 | `flight` | `tracking` | Following a plume and working out where to point |
 | | `observer` | The process that owns the cameras and the model, and obeys the mode |
 | | `motion` | The process that alone commands the gimbal, decides the mode and carries out a stow |
@@ -77,6 +78,19 @@ orbit.
 - **Device libraries, the model runner and PyTorch** are optional extras, so that a PC or a ground tool
   does not need them. The model runner has not been chosen yet. `uv sync` installs every extra except
   PyTorch, which takes several gigabytes.
+
+## Settings
+
+- **Values that may change are in `config/`,** each in one place: `flight.toml` for everything that can
+  change in orbit (DAT-008), and `training.toml` for the next model. The code has no defaults.
+- **A value is chosen, `"assumed 45"` or `"undecided"`.** The bench runs with assumed values; flight
+  refuses them.
+- **The code that uses a setting takes it as an argument,** in the records of
+  `common.contracts.configuration`. Programs read the file. Tests build records of their own, so that
+  tuning a value does not break a calculation by hand; one test reads the real files.
+- **Limits that protect hardware or people stay in code,** and so do facts about a device, such as the
+  counts of an encoder.
+- **A decision lists the settings that it fixes.** `config-guard` says so if one of them changes alone.
 
 ## Python version
 

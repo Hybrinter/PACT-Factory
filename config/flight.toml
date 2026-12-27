@@ -1,0 +1,75 @@
+# The settings that fly next. Merging a change here sends nothing to the payload.
+# What each one means: packages/common/src/pact/common/contracts/configuration.py
+#
+#   5               chosen
+#   "assumed 45"    a guess: works on the bench, is refused for flight
+#   "undecided"     nobody has a value: refused everywhere
+#
+# The end of a name is its unit. A line marked "no source" holds an invented value, so that the bench
+# has something to run with.
+
+name = "assumed draft" # a new one for each set that is sent
+
+[model] # an uploaded file; none exists yet
+name = "assumed no-model"
+sha256 = "assumed 0000000000000000000000000000000000000000000000000000000000000000"
+
+[calibration] # an uploaded file; none exists yet
+name = "assumed no-calibration"
+sha256 = "assumed 0000000000000000000000000000000000000000000000000000000000000000"
+
+[requirements] # what the model has to reach on board
+least_plumes_found = "assumed 0.9" # no source
+most_false_alarms = "assumed 0.1"  # no source
+time_limit_s = "assumed 1"         # no source
+
+[imaging]
+visible.duration_s = "assumed 0.0012" # sharp in a rewind at full speed: docs/tracking/design.md
+visible.gain = "assumed 1"            # no source
+swir.duration_s = "assumed 0.0017"    # as above; SWIR may expose 1.45 times as long
+swir.gain = "assumed 1"               # no source
+search_interval_s = "assumed 1"       # no source
+tracking_interval_s = "assumed 1"     # the slowest rate that was simulated
+largest_duty = "assumed 0.4"          # design review; to be measured
+
+[detection] # these belong to the model above
+score_threshold = "assumed 0.5" # no source
+smallest_plume_px = "assumed 20" # no source
+tile_overlap_px = "assumed 32"   # no source
+
+[tracking]
+entry_angle_deg = "assumed 45"
+exit_angle_deg = 5
+earliest_confirmation_s = "assumed 0.8"
+confirmation_time_s = 5
+confirmation_distance_rad = "assumed 0.012"
+longest_gap_s = "assumed 15"
+encounter_separation_s = "assumed 60" # no source
+request_interval_s = "assumed 0.2"
+fastest_rewind_deg_per_s = 2
+slowest_rewind_deg_per_s = "assumed 1"
+largest_smear_px = 1
+speed_error = "assumed 0.1"
+oldest_orbit_data_s = "assumed 604800" # one week, as often as the ground sends new data
+
+[estimation]
+position_noise_px = "assumed 100"
+noise_memory_s = "assumed 2"
+first_drift_rad_per_s = "assumed 0.001"
+drift_change_rad_per_s = "assumed 0.0001"
+first_surprise_rad = "assumed 0.008"
+surprise_growth_rad_per_s = "assumed 0.002"
+largest_surprise_rad = "assumed 0.025"
+
+[pointing]
+error_rad = "assumed 0.0035"
+error_duration_s = "assumed 13"
+correction_rad_per_s = "assumed 0.0022"
+largest_correction_rad_per_s = "assumed 0.03"
+largest_integral_rad_per_s = "assumed 0.003"
+
+[storage]
+reserved_bytes = "assumed 400000000000" # a tenth of the drive; no source
+stored_without_plumes = 0.5
+downlinked_without_plumes = "assumed 0.5" # may be too many: DAT-007
+quality_preference = "assumed 1"          # no source

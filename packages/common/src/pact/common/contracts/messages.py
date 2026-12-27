@@ -2,12 +2,7 @@
 
 from dataclasses import dataclass
 
-from pact.common.contracts.commands import (
-    UseCalibration,
-    UseConfiguration,
-    UseModel,
-    UseOrbitData,
-)
+from pact.common.contracts.commands import UseConfiguration, UseOrbitData
 from pact.common.contracts.health import Mode, Problem
 from pact.common.contracts.images import ImageRecord
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
@@ -56,7 +51,7 @@ class ObserverCommand:
     """
 
     number: int
-    command: UseOrbitData | UseConfiguration | UseModel | UseCalibration
+    command: UseOrbitData | UseConfiguration
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

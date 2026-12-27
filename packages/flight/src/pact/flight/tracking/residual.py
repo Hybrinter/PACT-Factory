@@ -5,6 +5,7 @@ It estimates but does not control: nothing that the gimbal does changes the offs
 
 from dataclasses import dataclass
 
+from pact.common.contracts.configuration import EstimationSettings
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds, Unitless
 
 
@@ -27,8 +28,12 @@ class Residual:
     correlation: Unitless
 
 
-def first_residual() -> Residual:
+def first_residual(position_noise: Radians, settings: EstimationSettings) -> Residual:
     """Start at the anchor, about which nothing better is known yet.
+
+    Args:
+        position_noise: That of the settings, as an angle.
+        settings: The uncertainty of the drift.
 
     Returns:
         No offset and no drift, with the uncertainties of a single image and of a normal attitude.
@@ -36,12 +41,15 @@ def first_residual() -> Residual:
     raise NotImplementedError
 
 
-def predict_residual(residual: Residual, duration: Seconds) -> Residual:
+def predict_residual(
+    residual: Residual, duration: Seconds, settings: EstimationSettings
+) -> Residual:
     """Let time pass without an image.
 
     Args:
         residual: As known at the start.
         duration: Not negative.
+        settings: How fast the drift may change.
 
     Returns:
         An offset moved on by the drift, an unchanged drift, and larger uncertainties.

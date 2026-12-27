@@ -125,3 +125,11 @@ report showed it. After any later restart the payload refuses it."""
 why = """
 An order sent before a power cut may still be waiting unread. Carried out afterwards, it would move
 the cameras when nobody expects it, for example during an EVA."""
+
+[SAF-015]
+title = "Does the payload need a mode for waiting without a fault?"
+status = "open"
+date = 2026-12-27
+question = """
+Safe mode now means two things: something is wrong, or the ground is at work, for example changing
+settings. Would a standby mode keep them apart? Decide this with the design of all modes."""

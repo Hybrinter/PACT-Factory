@@ -1,0 +1,10 @@
+# How the model that flies next is trained. The notation is that of flight.toml. None of these values
+# has a source yet.
+# What each one means: packages/training/src/pact/training/train.py
+
+architecture = "assumed unet"
+tile_size_px = "assumed 256"
+epochs = "assumed 100"
+batch_size = "assumed 16"
+learning_rate = "assumed 0.001"
+seed = "assumed 1"

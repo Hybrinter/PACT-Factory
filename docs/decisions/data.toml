@@ -47,6 +47,7 @@ why = """
 The model learns the difference only from both kinds. Four terabytes last about 120 days if images
 shrink to a third, and 80 if only to half."""
 revisit = "Training shows that a share other than half works better."
+settings = ["flight.storage.stored_without_plumes"]
 
 [DAT-006]
 title = "How small do real images get without loss?"
@@ -64,3 +65,39 @@ question = """
 Find the mix, of quality and of images without plumes, with which a retrained model generalizes
 best to scenes it has not seen. Half without plumes may be too many."""
 why = "During the mission, only downlinked images can improve the model."
+settings = ["flight.storage.downlinked_without_plumes"]
+
+[DAT-008]
+title = "One uploaded set holds everything that can change in orbit"
+status = "provisional"
+date = 2026-12-27
+decision = """
+config/flight.toml holds every setting, which model and calibration to use, and what a model has to
+reach. The ground always sends the whole set. A value marked as assumed or undecided cannot fly."""
+why = """
+Nothing else can be changed in orbit. A detection threshold belongs to one model, so both have to
+change together."""
+revisit = "Flight software can be updated in orbit."
+code = ["pact.common.contracts.configuration.Configuration"]
+
+[DAT-009]
+title = "Settings change only while nothing moves and no image is taken"
+status = "provisional"
+date = 2026-12-27
+decision = """
+The payload checks a new set, with its model, before storing it. A refused set changes nothing, and
+the ground hears why. Every process then reports the digest of the set in use, and an order to
+observe names the one it expects."""
+why = """
+The model then never changes during an encounter, and the payload cannot observe with settings that
+the ground does not expect. The cost is a pause for every change."""
+revisit = "Daily changes of the exposure cost too much observing time."
+
+[DAT-010]
+title = "This repository records which settings flew"
+status = "settled"
+date = 2026-12-27
+decision = """
+Each set that the payload confirmed is added to one file, with its digest, commit and date. The file
+becomes private together with the repository, once that has moved."""
+why = "Images can only be judged if the settings that they were taken with are known."
