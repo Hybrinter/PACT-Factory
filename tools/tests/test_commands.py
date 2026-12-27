@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import io
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -16,7 +17,7 @@ import yaml
 
 import check
 import fix
-from codecheck import guard
+from codecheck import accept, guard
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -125,14 +126,23 @@ def test_the_guard_runs_in_its_own_workflow() -> None:
     assert {program(name) for name in ELSEWHERE} == {"tools/codecheck/guard.py"}
     assert "guard" in imports(scripts()["tools/codecheck/accept.py"])
     workflow = read(".github/workflows/guard.yml")
+    assert workflow[True]["pull_request_target"]["branches"] == ["main", "release/**"]
     events = workflow[True]["pull_request_target"]["types"]  # YAML takes the key `on` for true
     assert set(events) == {"opened", "reopened", "synchronize", "labeled", "unlabeled"}
     assert workflow["concurrency"]["queue"] == "max"
     # GitHub refuses to take a label off a pull request with `issues: write` (tried on 2026-12-26).
     expected = {"contents": "read", "statuses": "write", "pull-requests": "write"}
     assert workflow["permissions"] == expected
-    commands = [step.get("run", "") for step in workflow["jobs"]["guard"]["steps"]]
-    assert "-f context=guard" in commands[0]
+    job = workflow["jobs"]["guard"]
+    assert [step["with"]["ref"] for step in job["steps"] if "ref" in step.get("with", {})] == [
+        "${{ github.base_ref }}"
+    ]
+    commands = [step.get("run", "") for step in job["steps"]]
+    assert '-f context="$STATUS"' in commands[0]
+    named = "github.base_ref == 'main' && 'guard' || format('guard ({0})', github.base_ref)"
+    assert job["env"]["STATUS"] == f"${{{{ {named} }}}}"
+    assert accept.title("guard", "main") == "guard"
+    assert accept.title("guard", "release/1.0") == "guard (release/1.0)"
     assert "-f state=pending" in commands[0]
     assert "python -P tools/codecheck/accept.py" in commands[-1]
 
@@ -145,6 +155,31 @@ def test_the_documents_name_every_guard_and_its_label() -> None:
 def test_ci_waits_for_every_job() -> None:
     jobs = read(".github/workflows/ci.yml")["jobs"]
     assert set(jobs["ci"]["needs"]) == set(jobs) - {"ci"}
+
+
+def test_a_result_of_ci_says_for_which_branch_it_is() -> None:
+    workflow = read(".github/workflows/ci.yml")
+    assert workflow[True]["push"]["branches"] == ["main", "release/**"]
+    branch = "github.base_ref || github.ref_name"
+    assert workflow["jobs"]["ci"]["name"] == (
+        f"${{{{ ({branch}) == 'main' && 'CI passed' || format('CI passed ({{0}})', {branch}) }}}}"
+    )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="CI runs this step only on Linux")
+@pytest.mark.parametrize(
+    ("branch", "safe", "code"),
+    [("main", "0", 0), ("main", "1", 1), ("release/1.0", "0", 0), ("release/1.0", "1", 0)],
+)
+def test_a_vulnerability_blocks_only_where_it_can_be_fixed(
+    tmp_path: Path, branch: str, safe: str, code: int
+) -> None:
+    steps = read(".github/workflows/ci.yml")["jobs"]["audit"]["steps"]
+    script = next(step["run"] for step in steps if "pip-audit" in step.get("run", ""))
+    fake = f'uv() {{ [[ "$1" != run ]] || return {safe}; }}\n'
+    environment = {"BRANCH": branch, "RUNNER_TEMP": str(tmp_path), "PATH": os.environ["PATH"]}
+    command = ["bash", "-eo", "pipefail", "-c", fake + script]
+    assert subprocess.run(command, env=environment, check=False).returncode == code
 
 
 def test_every_checker_is_run_or_used_by_one_that_is() -> None:
