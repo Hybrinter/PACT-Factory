@@ -106,8 +106,8 @@ title = "The gimbal rewinds as fast as the images stay sharp"
 status = "settled"
 date = 2026-12-27
 decision = """
-It rewinds at about 2 degrees per second, or more slowly if an image would otherwise smear too much
-during its exposure. How much is too much is a setting."""
+It rewinds at about 2 degrees per second, or more slowly if an image would otherwise smear by more
+than 1 pixel during its exposure."""
 why = """
 A fast rewind leaves more time for the next plume, but the images taken on the way have to show
 it."""

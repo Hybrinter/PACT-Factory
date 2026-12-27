@@ -7,9 +7,10 @@ TRK-007 on. The code is `flight.tracking` for the estimate and `flight.motion` f
 assumed. "Computed" and "simulated" below mean: with these assumptions. The simulation was a
 separate one, made for this design; it is not part of this repository.
 
-## The whole controller
+The diagrams are in the Artifacts tab of
+[pull request 77](https://github.com/Hybrinter/PACT-Factory/pull/77).
 
-![Block diagram of observer, motion, stage and cameras](whole-controller.svg)
+## The whole controller
 
 It is a **proportional and integral controller with a predicted rate**, guided by a **Kalman
 filter** around the orbit's prediction.
@@ -31,8 +32,6 @@ filter** around the orbit's prediction.
 | Td, Tm | Dead time and lag of the stage: how late it starts to react, and how slowly it gets there |
 
 ## Inner loop: turning the camera
-
-![Inner loop with the stage as the plant](inner-loop.svg)
 
 The plant is the stage together with the controller of its maker. It takes a speed.
 
@@ -59,14 +58,10 @@ The dead time and the lag are not added on purpose. They stand for what the real
 the serial link, its own controller, and the mass it turns. Until they are measured, the design has
 to work for anything from 0.04 to 0.5 s each.
 
-![Phase margin of three gains against the delay of the motor](phase-margin.svg)
-
-The total delay is Td + Tm/2 + half a step + the age of the encoder's reading. Below a margin of 45
-degrees (dotted) the camera overshoots clearly. The curves include the integral.
+The total delay is Td + Tm/2 + half a step + the age of the encoder's reading. With a phase
+margin below 45 degrees the camera overshoots clearly.
 
 ### Why a small integral
-
-![Error with and without the integral](integral.svg)
 
 If the stage turns 10% too slowly, a purely proportional controller stays 38 pixels behind at the
 end of a pass, and 4 with the integral (simulated). It is small, because a large one overshoots
@@ -77,10 +72,6 @@ There is no derivative term. The predicted rate does its work without the noise 
 
 ### Why not LQR or MPC
 
-![Error after a jump of the request, for three controllers](comparison.svg)
-
-Error in pixels after a jump of 100. LQR and MPC were designed for the motor on the left.
-
 - For a stage without delay, LQR *is* a proportional controller. With delay it adds small terms.
 - MPC gives the same answer as LQR as long as no limit is reached. While tracking, none is.
 - All three follow the request to within a few pixels. The estimate of where the plumes are can be off
@@ -90,8 +81,6 @@ MPC becomes useful if the time limit of the motor (HAR-006) has to shape the mov
 cameras have to choose between plumes that do not fit into one image.
 
 ## Outer loop: finding the plumes
-
-![Steps of the filter for each frame](filter.svg)
 
 This is an estimator, not a controller: the motor cannot change where the plumes are, so there is no
 input.
@@ -117,8 +106,6 @@ The prediction keeps the curved geometry exactly. Only the small error around it
 b′ = A(t) · (b + pitch error) − pitch rate             A(t) = p″ / p′
 ```
 
-![Offset and drift from one degree of pitch error](pitch-error.svg)
-
 | Camera angle | 45° | 30° | 15° | 5° |
 | --- | --- | --- | --- | --- |
 | Rate of the ground p′, mrad/s | −7.4 | −11.9 | −15.2 | −16.3 |
@@ -131,22 +118,11 @@ Old orbit data and a wrong clock hardly matter, because the anchor is computed w
 
 ### Why the loops do not disturb each other
 
-![Response of the filter and of the encoder loop by frequency](frequencies.svg)
-
 The filter follows changes that take half a minute or more, and the encoder loop is about four times
 faster. The measurement does not depend on the gimbal's movement, so neither can make the other
 swing.
 
-## One pass
-
-![A simulated pass with gaps](one-pass.svg)
-
-Two plumes at first, two more later, a wrong attitude, and long gaps. The band is two standard
-deviations.
-
 ## Modes
-
-![Search, first sighting, tracking, coasting, rewind and safe mode](modes.svg)
 
 "First sighting", "tracking" and "coasting" are all part of tracking mode.
 
