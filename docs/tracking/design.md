@@ -12,8 +12,8 @@ The diagrams are in the Artifacts tab of
 
 ## The whole controller
 
-It is a **proportional and integral controller with a predicted rate**, guided by a **Kalman
-filter** around the orbit's prediction.
+It is an **LQR with an integral on top of a predicted rate**, guided by a **Kalman filter** around the
+orbit's prediction.
 
 - The orbit gives the angle and the rate of the anchor, a fixed point on the ground. The rate does
   most of the work.
@@ -38,57 +38,78 @@ The plant is the stage together with the controller of its maker. It takes a spe
 ```text
 θ′ = w
 w′ = ( u(t − Td) − w ) / Tm                θ/u = e^(−Td·s) / ( s · (Tm·s + 1) )
-
-u = r′ + limit( K·e + Kᵢ·∫e )              e = r − θ
 ```
 
-In the computer, commands that were sent but not yet carried out become extra states. For 20 steps a
-second, Tm = 0.2 s and Td = 0.1 s:
+Its dead time and lag stand for the serial link, its own controller, and the mass it turns. Both are
+probably about 0.04 s (assumed, TRK-015). Our correction takes about 1.4 s, so for it the stage is
+just an integrator: it turns at the speed it is told.
+
+### The controller: LQR
+
+It is a **linear-quadratic regulator (LQR) with an integral**. Its states are the error and the
+integral of the error. The predicted rate r′ is added, so that the LQR only has to correct.
 
 ```text
-x = [ θ, w, last command, the one before ]
+e = r − θ                  u = r′ + limit( v )
 
-    [ 1  0.0442  0  0.0058 ]        [ 0 ]
-A = [ 0  0.7788  0  0.2212 ]    B = [ 0 ]
-    [ 0  0       0  0      ]        [ 1 ]
-    [ 0  0       1  0      ]        [ 0 ]
+x = [ e, ∫e ]              x′ = A·x + B·v              v = K·e + Kᵢ·∫e
+
+A = [ 0  0 ]               B = [ −1 ]
+    [ 1  0 ]                   [  0 ]
+
+It minimizes the sum of    xᵀ·Q·x + R·v²
+
+Q = [ 1/error²                 0             ]              R = 1/correction²
+    [ 0        1/(error · error duration)²   ]
 ```
 
-The dead time and the lag are not added on purpose. They stand for what the real stage will have:
-the serial link, its own controller, and the mass it turns. Until they are measured, the design has
-to work for anything from 0.04 to 0.5 s each.
+**The weights are settings.** Each one is given as the largest amount that is still acceptable
+(Bryson's rule), and all three count as equally bad. Only their ratios matter.
 
-The total delay is Td + Tm/2 + half a step + the age of the encoder's reading. With a phase
-margin below 45 degrees the camera overshoots clearly.
+| Setting | Start with | Why |
+| --- | --- | --- |
+| Error | 3.5 mrad, or 50 pixels | The estimate of where the plumes are can be off by about as much |
+| Duration of such an error | 13 s | Gives the response that was simulated |
+| Correction | 2.2 mrad/s | The same; enough for a stage that turns up to 13% too fast or too slowly |
+
+`motion` solves the Riccati equation once, when it starts. For 20 steps a second this gives K = 0.69
+per second and Kᵢ = 0.048 per second squared (computed). Each step then costs two multiplications.
+
+| Weights | K | Kᵢ |
+| --- | --- | --- |
+| As above | 0.69 | 0.048 |
+| Error 1.75 mrad instead of 3.5 | 1.29 | 0.094 |
+| Correction 1.1 mrad/s instead of 2.2 | 0.38 | 0.024 |
+
+`motion` has to refuse weights that leave less than 45 degrees of phase margin with the slowest stage
+we expect. Below that the camera overshoots clearly, and wrong weights could make it swing.
+
+### How fast the stage has to be
+
+| Dead time and lag | Phase margin | The same if LQR knew both |
+| --- | --- | --- |
+| 0.04 s and 0.04 s | 80° | 83° |
+| 0.1 s and 0.2 s | 71° | 83° |
+| 0.25 s and 0.25 s | 64° | 83° |
+| 0.5 s and 0.5 s | 46° | 81° |
+
+All computed. With a fast stage, a more exact model gains almost nothing. If the bench test shows a
+slow one, the speed and the commands under way become states too, and the weights stay as they are.
 
 ### Why a small integral
 
-If the stage turns 10% too slowly, a purely proportional controller stays 38 pixels behind at the
-end of a pass, and 4 with the integral (simulated). It is small, because a large one overshoots
-after each correction. It is limited, stops while the correction is at its limit, and starts at 0 in
-each encounter.
+If the stage turns 10% too slowly, the camera without an integral stays 38 pixels behind at the end
+of a pass, and 4 with it (simulated). It is small, because a large one overshoots after each
+correction. It is limited, stops while the correction is at its limit, and starts at 0 in each
+encounter.
 
-There is no derivative term. The predicted rate does its work without the noise of the encoder.
+### Why not PI or MPC
 
-### Why not LQR or MPC
-
-They are not really different here. The stage has a fast controller of its own, so to our slow
-correction it is almost an integrator: it turns at the speed it is told, a little late.
-
-- For a pure integrator, LQR with an integral *is* this controller. With K = 0.7 per second and
-  Kᵢ = K² / 10, it is the optimum for weights of 0.392 on the squared error, 0.0024 on the squared
-  integral and 1 on the squared correction (computed).
-- MPC gives the same answer as LQR as long as no limit is reached. While tracking, none is.
-- They differ only if the lag and dead time of the stage become states of their model. That pays off
-  for a correction about as fast as the stage, which tracking does not need.
-- The gain still relies on a rough model: the longest delay we expect. With 0.5 s of dead time and
-  0.5 s of lag the stage is no longer fast. It then takes 39 degrees of the phase margin and leaves
-  45 (computed). A bench test has to show the real delay.
-- All three follow the request to within a few pixels. The estimate of where the plumes are can be off
-  by about 50, and no motor controller can improve that.
-
-MPC becomes useful if the time limit of the motor (HAR-006) has to shape the movement, or if the
-cameras have to choose between plumes that do not fit into one image.
+- **PI is the same law.** Only the way to its two numbers differs: LQR derives them from weights that
+  can be defended.
+- **MPC gives the same answer as LQR** as long as no limit is reached. While tracking, none is. It
+  becomes useful if the time limit of the motor (HAR-006) has to shape the movement, or if the
+  cameras have to choose between plumes that do not fit into one image.
 
 ## Outer loop: finding the plumes
 
@@ -140,8 +161,7 @@ swing.
 
 | Setting | Value | From |
 | --- | --- | --- |
-| K | 0.7 per second; after the bench test min(1, 1 / (2 · total delay)) | Computed |
-| Kᵢ | K² / 10 | Simulated |
+| Weights of the LQR | 3.5 mrad, 13 s and 2.2 mrad/s | See above |
 | Limit of the correction | 30 mrad/s; the integral alone 3 mrad/s | Simulated |
 | Noise of the middle of all plumes | 100 pixels, shared by frames within 2 s | Assumed |
 | Drift at the start | 0 ± 1 mrad/s, as from 3° of pitch | Computed |

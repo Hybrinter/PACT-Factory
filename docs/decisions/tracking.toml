@@ -89,18 +89,19 @@ revisit = "Recorded model output does not fit the assumed noise."
 code = ["pact.flight.tracking.residual"]
 
 [TRK-009]
-title = "The gimbal turns at the predicted rate plus a small correction"
-status = "provisional"
+title = "The gimbal follows requests with an LQR, and its weights are settings"
+status = "settled"
 date = 2026-12-27
 decision = """
-`motion` adds a proportional and a small integral correction, both from the encoder. The gain is
-0.7 per second until the motor is measured. Then it is 1 per second, or 1 / (2 x total delay) if
-that is less."""
+`motion` turns at the predicted rate plus a limited correction. When it starts, LQR computes the
+gains for the error and for its integral from the weights in the settings. The stage counts as an
+integrator: it turns at the speed it is told."""
 why = """
-The stage reacts much faster than this correction, so it is nearly an integrator. For that, LQR
-with an integral is the same law, and so is MPC until a limit is reached. The integral removes the
-error if the stage turns at a wrong speed."""
-revisit = "The motor is measured, or its time limit has to shape the movement."
+A weight has a physical meaning, such as an error that is still acceptable, so it can be defended.
+Gains cannot. The weights also keep their meaning if the model of the stage has to become more
+exact."""
+revisit = "The stage reacts too late to count as an integrator (TRK-015)."
+code = ["pact.common.contracts.configuration.PointingSettings"]
 
 [TRK-010]
 title = "The gimbal rewinds as fast as the images stay sharp"
@@ -124,3 +125,12 @@ The station normally flies level: forward along its velocity in orbit, down to t
 Earth. The turning of the Earth below it does not change what ram means."""
 why = "Measured against the turning ground, the direction would be up to 3 degrees off."
 code = ["pact.common.contracts.orbit.Velocity"]
+
+[TRK-015]
+title = "How late does the stage react?"
+status = "open"
+date = 2026-12-27
+question = """
+Dead time and lag are assumed to be about 0.04 s each. Measure both on the bench with the payload
+mounted, and how old the encoder's readings are. If together they exceed about 0.5 s, they have to
+become states of the LQR."""
