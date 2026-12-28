@@ -16,6 +16,7 @@ what they share.
 | | `vision` | Running the model, and finding plumes in its output |
 | | `folder.py` | Named files in a folder, for the payload's drives and the ground |
 | | `settings_file.py` | Making a settings card from a book, and reading it |
+| | `software.py` | Naming exactly the software that flies |
 | `flight` | `tracking` | Following a plume and working out where to point |
 | | `observer` | The process that owns the cameras and the model, and obeys the mode |
 | | `motion` | The process that alone commands the gimbal, decides the mode and carries out a stow |
