@@ -81,6 +81,36 @@ A limit on speed does not limit the force of a start or stop. The controller has
 acceleration, but its manual contradicts itself about their unit and default. What can the cameras
 take, and what does the stage do on the bench?"""
 
+[HAR-009]
+title = "Each mode has a highest speed of its own"
+status = "settled"
+date = 2026-12-27
+decision = """
+The gimbal turns at most 3 degrees per second while observing, 2 during a stow, and 1 while it
+searches for its reference mark. These limits are in the code, below that of the driver (HAR-007).
+No setting can change them."""
+why = """
+Tracking needs up to 2.65 degrees per second and a rewind 2. A full stow takes about 45 seconds. A
+search may touch a hard stop (SAF-009), so it is the slowest."""
+code = [
+    "pact.flight.motion.limits.OBSERVING_RATE",
+    "pact.flight.motion.limits.STOW_RATE",
+    "pact.flight.motion.limits.SEARCH_RATE",
+]
+
+[HAR-010]
+title = "The gimbal slows down towards both ends of its range"
+status = "provisional"
+date = 2026-12-27
+decision = """
+Every ordered target lies in the range. Near its ends, the gimbal turns at most at a quarter of the
+speed from which a stop would just fit. Only the search for the reference mark is exempt."""
+why = """
+The gimbal obeys late, so it still follows older and faster orders while it slows down. In 4,000
+simulated runs, a quarter was always enough. A third was not."""
+revisit = "A bench test shows that the stage swings or creeps on after a stop."
+code = ["pact.flight.motion.limits.limit_move"]
+
 [HAR-011]
 title = "The boot loader switches to a second copy of the system"
 status = "provisional"

@@ -1,10 +1,10 @@
 """Turning the cameras to face ram, from wherever they are (SAF-003)."""
 
-from pact.common.contracts.units import Radians, RadiansPerSecond
-from pact.flight.motion.limits import Limits, Move
+from pact.common.contracts.units import Radians
+from pact.flight.motion.limits import STOW_RATE, Limits, Move, limit_move
 
 
-def plan_stow(angle: Radians, limits: Limits) -> Move:
+def plan_stow(angle: Radians, limits: Limits) -> Move | None:
     """Choose the movement that brings the cameras to their resting place.
 
     Args:
@@ -12,20 +12,22 @@ def plan_stow(angle: Radians, limits: Limits) -> Move:
         limits: Those of the gimbal. The stow ends at the highest angle.
 
     Returns:
-        A movement that slows down before the end of the range, so that it cannot hit the stop.
+        A movement from `limit_move`, which gets slower towards the end; or nothing if the angle is
+        not finite. The gimbal then has to stop.
     """
-    raise NotImplementedError
+    wanted = Move(off_nadir_angle=limits.highest, rate=STOW_RATE)
+    return limit_move(wanted, angle, STOW_RATE, limits)
 
 
-def is_stowed(angle: Radians, rate: RadiansPerSecond, limits: Limits) -> bool:
-    """Tell whether the cameras have arrived.
+def is_at_stow(angle: Radians, limits: Limits) -> bool:
+    """Tell whether the cameras face ram. They are stowed only if they have also stopped turning.
 
     Args:
         angle: Where the gimbal is now, off nadir.
-        rate: How fast it is turning.
         limits: Those of the gimbal.
 
     Returns:
-        True if the gimbal rests at the highest angle, within the accuracy of its encoder.
+        True if the angle differs from the highest one by at most the tolerance, even while the
+        gimbal still turns.
     """
-    raise NotImplementedError
+    return abs(angle - limits.highest) <= limits.tolerance
