@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Annotated, TypeAliasType, cast, get_args, get_
 from pydantic import ConfigDict, Field, TypeAdapter
 
 from pact.common.contracts.commands import Command, CommandReply
-from pact.common.contracts.health import HealthReport
+from pact.common.contracts.health_report import HealthReport
 from pact.common.contracts.images import ImageRecord
 from pact.common.contracts.messages import EncounterReport
 from pact.common.contracts.transfers import Announcement, Chunk, Receipt

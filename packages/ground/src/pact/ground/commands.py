@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from pact.common.contracts.commands import Command, CommandReply
-from pact.common.contracts.health import HealthReport
+from pact.common.contracts.health_report import HealthReport
 from pact.common.contracts.units import Seconds
 
 

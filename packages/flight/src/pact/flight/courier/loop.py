@@ -5,7 +5,8 @@ from dataclasses import dataclass
 
 from pact.common.contracts.commands import CommandReply
 from pact.common.contracts.devices import Clock, Link, Storage
-from pact.common.contracts.health import HealthReport, ObserverHealth
+from pact.common.contracts.health import ObserverHealth
+from pact.common.contracts.health_report import HealthReport
 from pact.common.contracts.messages import (
     EncounterReport,
     FaultNotice,
