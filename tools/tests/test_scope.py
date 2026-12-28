@@ -72,3 +72,23 @@ def test_the_factory_can_say_what_changed(tmp_path: Path, monkeypatch: pytest.Mo
     assert scope.changed_paths(tmp_path, "") == {"a.py"}
     monkeypatch.delenv(scope.CHANGED)
     assert scope.changed_paths(tmp_path, "") is None
+
+
+def test_the_base_is_the_branch_that_the_work_began_from(tmp_path: Path) -> None:
+    def commit(branch: str) -> None:
+        identity = ("-c", "user.name=x", "-c", "user.email=x@example.org")
+        scope.git(tmp_path, *identity, "commit", "--quiet", "--allow-empty", "--message", "x")
+        if branch:
+            scope.git(tmp_path, "update-ref", f"refs/remotes/origin/{branch}", "HEAD")
+
+    scope.git(tmp_path, "init", "--quiet", "--initial-branch", "main")
+    commit("main")
+    commit("")
+    assert scope.nearest(tmp_path) == "origin/main"
+    commit("release/1.0")
+    commit("")
+    assert scope.nearest(tmp_path) == "origin/release/1.0"
+    (tmp_path / "new.py").touch()
+    assert scope.changed_paths(tmp_path, scope.NEAREST) == {"new.py"}
+    commit("main")
+    assert scope.nearest(tmp_path) == "origin/main"
