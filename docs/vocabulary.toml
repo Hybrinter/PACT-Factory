@@ -50,6 +50,10 @@ retired = ["tracking_end"]
 means = "A failure after which the payload must not go on by itself. It ends every mode that it matters to, and leads to safe mode."
 not = "A disturbance, which the payload handles alone."
 
+[hardware_result]
+means = "The signed file that says which hardware tests a settings card passed, with which software and at which level."
+not = "The detailed report of the tests, which stays outside the repository."
+
 [initialization_mode]
 means = "Checks of devices, drives, files and processes, by order, with a search for the reference mark if the position is not known. It ends in safe mode by itself."
 not = "The start of the payload, which leads to safe mode and waits there."
@@ -99,6 +103,10 @@ not = "A settings card, which is made from it and holds no explanations."
 [settings_card]
 means = "The small file with names and numbers that programs read and the ground uploads. It is a test card or a flight card."
 not = "A settings book, which people edit."
+
+[software_digest]
+means = "The SHA-256 of our code that flies and of the libraries it needs. It names the software of a payload."
+not = "The digest of a settings card, or a commit."
 
 [standby_mode]
 means = "No motion and no imaging because the ground wants it, for example to change settings."

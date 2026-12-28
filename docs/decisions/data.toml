@@ -92,12 +92,13 @@ the ground does not expect. The cost is a pause for every change."""
 revisit = "Daily changes of the exposure cost too much observing time."
 
 [DAT-010]
-title = "This repository records which settings flew"
+title = "Each release branch records which settings flew"
 status = "settled"
 date = 2026-12-27
 decision = """
-Each set that the payload confirmed is added to one file, with its digest, commit and date. The file
-becomes private together with the repository, once that has moved."""
+Each set that the payload confirmed is added to one file on the branch of its software (DAT-015),
+with its digest, commit and date. The file becomes private together with the repository, once that
+has moved."""
 why = "Images can only be judged if the settings that they were taken with are known."
 
 [DAT-011]
@@ -150,10 +151,90 @@ revisit = "It is known which hardware stays on the ground."
 
 [DAT-015]
 title = "Each software version that flies has a release branch"
+status = "settled"
+date = 2026-12-27
+decision = """
+The owner creates `release/1.0` from `main`; it is never deleted. Flight cards, their results and
+their log exist only there. A change made there is copied to `main`, never merged. New features wait
+for the next release."""
+why = """
+A new setting on `main` could otherwise block an urgent update. A merge would bring the cards to
+`main`, where they mean nothing."""
+
+[DAT-016]
+title = "One digest names exactly the software that flies"
+status = "settled"
+date = 2026-12-27
+decision = """
+It covers the code of `common` and `flight` and the versions of the libraries that they need, but no
+tests and no other package. The payload works it out from its own installed files and reports it to
+the bench and the ground."""
+why = """
+A result then counts only for the software that really ran. An update of a tool on the ground must
+not make every card useless."""
+
+[DAT-017]
+title = "Results stay, but whether a card is ready is judged anew"
+status = "settled"
+date = 2026-12-27
+decision = """
+A card can have several hardware results, and none is ever changed. The card is ready while one of
+them fits the software, tests, level and keys of today. A new card cannot arrive withdrawn, and a
+withdrawal is final."""
+why = """
+The same card is tested again after a change of the software or the loss of a key. Old evidence must
+neither block other work nor count for more than it shows."""
+
+[DAT-018]
+title = "The owner signs each hardware result"
+status = "settled"
+date = 2026-12-27
+decision = """
+The key stays on the bench computer, behind a passphrase typed after each run. A second key lies in
+a drawer. The public keys are protected in this repository, and the payload never checks a
+signature."""
+why = """
+No agent can then invent a result, and a lost key can never keep settings from reaching the
+payload."""
+
+[DAT-019]
+title = "A pull request with a flight card changes nothing else"
+status = "settled"
+date = 2026-12-27
+decision = """
+It may change only config/ and cards/. The checks, keys, tests and the level that judge it are those
+of the release branch, never its own."""
+why = "Otherwise a card could bring a new key or a shorter list of tests, and be judged by them."
+
+[DAT-020]
+title = "After launch, cards stay within what the real hardware was tested with"
 status = "provisional"
 date = 2026-12-27
 decision = """
-New cards for a payload in orbit are made on the branch of its software, and the change is then
-merged back into `main`."""
-why = "Otherwise a new setting on `main` could block an urgent update."
-revisit = "The first release comes near, and the guards have to learn about these branches."
+This covers the pointing settings alone and together, as the strength of the correction, and the
+camera duty, imaging intervals, rewind speed and request rate. Only the owner widens a range."""
+why = """
+A simulated stage or camera shows neither heat nor how the real one shakes. Values that are safe
+alone can be unstable together."""
+revisit = "A stage and cameras stay on the ground, or the tests before launch show other limits."
+
+[DAT-021]
+title = "Some values are settled only by a measurement"
+status = "settled"
+date = 2026-12-27
+decision = """
+A protected list names them, first the reserved storage and the camera duty. Their source names the
+report of the measurement, which also covers safer values. More join the list as their modules are
+built."""
+why = "They can delete images or overheat a camera, so a test in simulation proves too little."
+
+[DAT-022]
+title = "The ground sends only cards that are ready"
+status = "settled"
+date = 2026-12-27
+decision = """
+The upload takes a card only from the release branch. Just before sending, it repeats every check of
+the evidence and compares the software digest with that of the payload."""
+why = """
+The payload accepts any complete card marked for flight, so a mistake at the console could otherwise
+send one that nobody approved."""

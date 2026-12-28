@@ -92,8 +92,11 @@ orbit.
 - **A settings card is what programs read.** `make_card` writes names and numbers, with angles in
   radians. `uv run pact-card` makes a test card in `build/` and shows its SHA-256. A short code for
   all names and units makes the payload refuse a card for other software.
-- **A card is ready to fly** once its exact bytes have passed every test (DAT-013). The check for
-  that, the hardware tests and their signed results do not exist yet.
+- **A card is ready to fly** once its exact bytes have passed every test (DAT-013), at the level that
+  is required today, with the software and the keys of today (DAT-017). The check for that, the
+  hardware tests and their signed results do not exist yet.
+- **Going back to an earlier card** needs no new test if it passed with the same software. The book
+  has to go back too, or the next card would bring the bad values back.
 - **The code that uses a setting takes it as an argument,** in the records of
   `common.contracts.configuration`. Tests build records of their own, so that
   tuning a value does not break a calculation by hand; a few tests read the real books.
