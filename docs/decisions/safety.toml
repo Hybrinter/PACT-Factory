@@ -223,3 +223,11 @@ date = 2026-12-27
 question = """
 Which movements and images, how often, and how large a change since the last time is worth a closer
 look?"""
+
+[SAF-024]
+title = "When does a movement count as one that nobody ordered?"
+status = "open"
+date = 2026-12-27
+question = """
+How far or how fast must the gimbal turn without an order, so that noise of the sensor or an
+astronaut's touch is no danger? Measure the noise at rest, then choose a limit clearly above it."""

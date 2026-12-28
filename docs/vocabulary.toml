@@ -15,7 +15,7 @@ not = "The aim, which moves away from it as images show where the plumes really 
 means = "The flight process that owns the link to the ground: commands, uploads and downlink."
 
 [danger]
-means = "A fault that counts as new every time: a movement that nobody ordered, or three weeks without contact."
+means = "The payload may be out of control: a movement that nobody ordered, or three weeks without contact. Such a fault ends every mode but safe mode, every time."
 
 [deadman_timer]
 means = "Puts the payload in safe mode when no valid ground message has arrived for a set time."
