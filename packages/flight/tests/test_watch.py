@@ -15,6 +15,7 @@ from pact.flight.motion.watch import (
     Reading,
     Watch,
     first_watch,
+    forgive,
     has_drifted,
     note_failure,
     note_success,
@@ -154,6 +155,10 @@ def test_the_first_failure_in_a_row_counts(first: Seconds, then: Seconds) -> Non
     assert (again.failed_since, again.failed_for) == (first, then - first)
     assert again.trouble == "no answer"
     assert (again.running, again.stopped_since, again.rest_angle) == (Order.NOTHING, None, None)
+    forgiven = forgive(failed)
+    assert (forgiven.failed_since, forgiven.failed_for, forgiven.trouble) == (None, 0.0, "")
+    assert (forgiven.running, forgiven.rest_angle) == (Order.NOTHING, resting.rest_angle)
+    assert forgive(note_success(calm, MOVE, first)).running is Order.NOTHING
     healed = note_success(again, Order.NOTHING, then)
     assert (healed.failed_since, healed.failed_for, healed.trouble) == (None, 0.0, "")
 

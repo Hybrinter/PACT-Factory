@@ -140,7 +140,8 @@ class MotionReport:
         step: What to do in a diagnosis; nothing in the other modes.
         off_nadir_angle: Where the gimbal pointed then, or nothing if it had no reference yet.
         rate: How fast that changed; positive turns towards ram.
-        is_stowed: Whether the cameras face ram and have stopped turning.
+        is_stowed: Whether the cameras face ram and have stopped turning. False if the gimbal did
+            not answer just now, as nobody can know then.
         is_initialized: Whether an initialization has been completed since the start.
         settings_digest: That of the settings card that `motion` uses, or nothing if it has none.
         contact_time_left: How long until the deadman timer runs out; 0 once it has.

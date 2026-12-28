@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 
 from pact.common.contracts.commands import EnterSafeMode, Knowledge, Stow
 from pact.common.contracts.devices import Clock, DeviceError, Gimbal
-from pact.common.contracts.health import Danger, Mode
+from pact.common.contracts.health import Danger, GimbalFault, Mode
 from pact.common.contracts.messages import ModeRequest, MotionReport
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
 from pact.flight.motion.limits import Limits, Move, limit_move
@@ -50,7 +50,7 @@ class Listener(Gimbal):
     """Writes down what it is told, and refuses what is in `refused`."""
 
     def __init__(self) -> None:
-        self.where = Radians(0.5)
+        self.where: Radians | None = Radians(0.5)
         self.motor: str | None = None
         self.told: list[str] = []
         self.refused: set[str] = set()
@@ -230,7 +230,7 @@ def test_a_lost_order_to_clear_does_not_hide_a_push() -> None:
         pair.step()
     pair.gimbal.refused = {"clear"}
     pair.stow(fault_number=1)
-    pair.gimbal.where += Radians(0.02)
+    pair.gimbal.where = Radians(0.52)
     report = pair.step()
     assert [fault.kind for fault in report.faults] == [Danger.UNORDERED_MOVEMENT]
     assert (report.mode, pair.gimbal.told) == (Mode.SAFE, ["stop"])
@@ -241,8 +241,8 @@ def test_a_gimbal_that_turns_on_in_safe_mode_is_a_danger() -> None:
     pair.stow()
     pair.gimbal.refused = {"stop"}
     pair.step(ModeRequest(number=2, command=EnterSafeMode()))
-    for _ in range(12):
-        pair.gimbal.where += Radians(0.002)
+    for i in range(12):
+        pair.gimbal.where = Radians(0.5 + 0.002 * i)
         report = pair.step()
     assert [fault.kind for fault in report.faults] == [Danger.UNORDERED_MOVEMENT]
 
@@ -270,3 +270,30 @@ def test_a_lost_stop_is_repeated_at_every_step() -> None:
     for _ in range(5):
         assert pair.gimbal.told == ["stop"]
         assert pair.step().mode is Mode.SAFE
+
+
+def test_an_order_begins_a_search_again() -> None:
+    pair = Pair()
+    pair.gimbal.where = None
+    pair.stow()
+    pair.step()
+    assert pair.gimbal.told == []
+    known = Knowledge(start="start", fault_number=0)
+    pair.step(ModeRequest(number=2, command=Stow(known=known)))
+    assert pair.gimbal.told == ["search"]
+
+
+def test_the_time_of_a_search_counts_from_the_first_attempt() -> None:
+    pair = Pair()
+    pair.gimbal.where = None
+    pair.gimbal.refused = {"search"}
+    pair.stow()
+    first = pair.clock.now
+    for _ in range(5):
+        pair.step()
+    pair.gimbal.refused = set()
+    pair.clock.now = first + Seconds(99.9)
+    assert pair.step().faults == ()
+    pair.clock.now = first + Seconds(99.96)
+    (fault,) = pair.step().faults
+    assert fault.kind is GimbalFault.REFERENCE_NOT_FOUND

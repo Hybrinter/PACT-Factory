@@ -336,6 +336,42 @@ def test_a_silent_gimbal_becomes_a_fault_and_can_be_used_again() -> None:
     assert bench.run(100.0).is_stowed
 
 
+def test_a_stow_ordered_during_a_silence_has_time_to_begin() -> None:
+    bench = Bench(30.0)
+    bench.gimbal.is_silent = True
+    bench.run(3.0)
+    assert bench.kinds() == [GimbalFault.GIMBAL_SILENT]
+    assert bench.order(Stow(known=bench.known())) == ""
+    bench.run(0.9)
+    assert (bench.report.mode, bench.report.faults) == (Mode.STOW, ())
+    bench.gimbal.is_silent = False
+    assert bench.run(100.0).is_stowed
+    bench.gimbal.is_silent = True
+    assert not bench.step().is_stowed
+    bench.gimbal.is_silent = False
+    assert bench.step().is_stowed
+
+
+def test_a_lost_answer_does_not_make_a_motor_fail_again() -> None:
+    bench = Bench(87.0)
+    bench.initialize()
+    bench.gimbal.switch_motor_off("overload")
+    for _ in range(3):
+        bench.step()
+        bench.gimbal.is_silent = True
+        bench.step()
+        bench.gimbal.is_silent = False
+    raw = Diagnose(known=bench.known(), step=TakeRawImages(count=2))
+    assert bench.order(raw) == ""
+    bench.run(1.0)
+    (fault,) = bench.report.faults
+    assert (fault.kind, fault.count, bench.gimbal.fault()) == (
+        GimbalFault.MOTOR_OFF,
+        1,
+        "overload",
+    )
+
+
 def test_a_gimbal_that_takes_no_orders_becomes_a_fault() -> None:
     bench = Bench(87.0)
     bench.initialize()
@@ -377,8 +413,15 @@ def test_three_weeks_of_silence_are_one_danger() -> None:
     assert [(fault.kind, fault.count) for fault in bench.report.faults] == [(Danger.NO_CONTACT, 1)]
     assert bench.order(EnterStandby(known=bench.known())) == ""
     assert bench.report.contact_time_left > THREE_WEEKS - Seconds(1.0)
+    bench.number += 1
+    stow = ModeRequest(number=bench.number, command=Stow(known=bench.known()))
     bench.clock.advance(THREE_WEEKS)
-    assert (bench.step().mode, bench.report.last_fault) == (Mode.SAFE, 2)
+    assert (bench.step(stow).mode, bench.report.last_fault) == (Mode.SAFE, 2)
+    stow = ModeRequest(number=bench.number + 1, command=Stow(known=bench.known()))
+    assert bench.step(stow).contact_time_left == THREE_WEEKS
+    assert (bench.run(1.0).mode, bench.report.faults) == (Mode.STOW, ())
+    bench.clock.advance(THREE_WEEKS)
+    assert (bench.step().mode, bench.report.last_fault) == (Mode.SAFE, 4)
 
 
 @pytest.mark.parametrize("received_at", [math.nan, math.inf, -math.inf, -5.0])

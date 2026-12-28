@@ -4,7 +4,7 @@ import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
-from pact.common.contracts.commands import CommandReply
+from pact.common.contracts.commands import CommandReply, Outcome
 from pact.common.contracts.devices import Clock, DeviceError, Gimbal
 from pact.common.contracts.health import (
     Danger,
@@ -50,6 +50,7 @@ from pact.flight.motion.watch import (
     Order,
     Reading,
     first_watch,
+    forgive,
     has_drifted,
     note_failure,
     note_success,
@@ -244,7 +245,10 @@ class MotionLoop:
             must_clear=_lists_motor(before) and not _lists_motor(state),
             settings_digest=None if ready is None else ready.settings_digest,
         )
-        self._watch = replace(self._watch, running=Order.NOTHING)
+        is_ordered = state.mode not in {Mode.SAFE, Mode.STANDBY}
+        self._watch = (
+            forgive(self._watch) if is_ordered else replace(self._watch, running=Order.NOTHING)
+        )
 
     def _hear(self, received: Sequence[MotionInput], uptime: Seconds) -> None:
         """Remember contacts, signs of life and finished parts of the present task.
@@ -278,7 +282,8 @@ class MotionLoop:
             for kind, text in lasting.items()
             if kind not in self._lasting or kind not in listed
         ]
-        self._lasting = frozenset(lasting)
+        unknown = {GimbalFault.MOTOR_OFF} if reading is None else set[FaultKind]()
+        self._lasting = frozenset(lasting) | (self._lasting & unknown)
         if before.angle is not None and self._watch.angle is None:
             found.append((GimbalFault.POSITION_LOST, "the gimbal has forgotten its position"))
         if has_drifted(self._watch, self._fault_limits):
@@ -319,7 +324,7 @@ class MotionLoop:
     def _handle_orders(
         self, received: Sequence[MotionInput], uptime: Seconds
     ) -> tuple[CommandReply, ...]:
-        """Carry out or refuse every order."""
+        """Carry out or refuse every order. One that is carried out is a contact as well."""
         ready = self._fresh_ready(uptime)
         readiness = Readiness(
             knows_position=self._watch.angle is not None,
@@ -329,6 +334,8 @@ class MotionLoop:
         requests = tuple(message for message in received if isinstance(message, ModeRequest))
         state, replies = handle_orders(self._state, requests, readiness, uptime)
         self._become(state, uptime)
+        if any(reply.outcome is Outcome.DONE for reply in replies):
+            self._last_contact = uptime
         return replies
 
     def _clear_motor(self, reading: Reading | None) -> str:
@@ -406,7 +413,8 @@ class MotionLoop:
     def _report(self, uptime: Seconds) -> MotionReport:
         """Sum up the state after this step."""
         state, watch = self._state, self._watch
-        rests_at = None if watch.rest_angle is None else watch.angle
+        is_known = watch.rest_angle is not None and watch.measured_at == uptime
+        rests_at = watch.angle if is_known else None
         return MotionReport(
             start=state.start,
             reported_at_uptime=uptime,

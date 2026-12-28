@@ -192,6 +192,20 @@ def rest_anew(watch: Watch, uptime: Seconds) -> Watch:
     return replace(watch, stopped_since=uptime, rest_angle=None)
 
 
+def forgive(watch: Watch) -> Watch:
+    """Forget what the gimbal ran and which failures it had, because a new mode begins.
+
+    Args:
+        watch: From the mode before.
+
+    Returns:
+        A watch in which a silent gimbal has its whole time again to begin to answer.
+    """
+    return replace(
+        watch, running=Order.NOTHING, failed_since=None, failed_for=Seconds(0.0), trouble=""
+    )
+
+
 def note_success(watch: Watch, order: Move | Order, uptime: Seconds) -> Watch:
     """Remember a step in which the gimbal answered and took its order.
 
