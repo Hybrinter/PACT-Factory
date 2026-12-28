@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 
 from pact.common.contracts.commands import (
-    CommandReply,
     DiagnosisStep,
     ModeCommand,
     UseConfiguration,
@@ -35,6 +34,8 @@ class PointingRequest:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ModeRequest:
     """The courier passes a ground command for another mode straight to `motion`.
+
+    `motion` answers each with one `CommandReply`, also if it refuses it.
 
     Attributes:
         number: That of the ground message. A higher one is a later order.
@@ -75,18 +76,19 @@ class GroundContact:
 class FaultNotice:
     """The observer or the courier tells `motion` of a fault, which ends some modes (SAF-010).
 
-    Send it when the fault begins. While it lasts, send it again whenever a `MotionReport` shows a
-    newer order: `motion` ignores a notice from before the order that cleared its list.
+    While the fault lasts, send one for each new `MotionReport` whose list lacks this kind. So none
+    is missed if a message is lost, `motion` starts again or an order clears the list.
 
     Attributes:
         kind: What failed. Only `motion` itself notices the other kinds of fault.
         text: One sentence for the operator.
-        last_order: As in the newest `MotionReport` that the sender has read, or nothing.
+        noticed_at: When the sender last found the fault. An older result does not count, so test
+            again before sending a second one.
     """
 
     kind: OtherFault
     text: str
-    last_order: int | None
+    noticed_at: Seconds
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -127,28 +129,29 @@ class MotionReport:
     """What `motion` tells the others many times a second.
 
     The observer takes images only while these arrive and allow it. Never follow a report that was
-    measured before the last one of the same start.
+    written before the last one that you have read.
 
     Attributes:
         start: A random identifier of the start of `motion`. Every order has to name it (SAF-013).
-        measured_at_uptime: When the gimbal was read.
+        reported_at_uptime: When `motion` wrote this. If this is long ago, `motion` is silent.
+        measured_at_uptime: When the gimbal was read; earlier than usual if it does not answer.
         mode: What the payload may do now.
         mode_order: The number of the order that began the mode, or nothing if none did.
         step: What to do in a diagnosis; nothing in the other modes.
-        off_nadir_angle: Where the gimbal points, or nothing if it has no reference yet.
-        rate: How fast that changes; positive turns towards ram.
+        off_nadir_angle: Where the gimbal pointed then, or nothing if it had no reference yet.
+        rate: How fast that changed; positive turns towards ram.
         is_stowed: Whether the cameras face ram and have stopped turning.
         is_initialized: Whether an initialization has been completed since the start.
         contact_time_left: How long until the deadman timer runs out; 0 once it has.
         last_order: The highest number of all mode requests so far, or nothing since the start.
-        last_reply: The answer to the mode request handled last, or nothing since the start. A
-            request up to `last_order` that never gets one was overtaken by the order to enter safe
-            mode.
+        last_fault: The highest fault number since the start, which an order has to name. It stays
+            when the list is cleared; 0 if there was no fault.
         faults: The list, lowest number first (SAF-016).
         problems: What disturbs the gimbal at the moment, oldest first.
     """
 
     start: str
+    reported_at_uptime: Seconds
     measured_at_uptime: Seconds
     mode: Mode
     mode_order: int | None
@@ -159,7 +162,7 @@ class MotionReport:
     is_initialized: bool
     contact_time_left: Seconds
     last_order: int | None
-    last_reply: CommandReply | None
+    last_fault: int
     faults: tuple[ListedFault, ...]
     problems: tuple[Problem, ...]
 

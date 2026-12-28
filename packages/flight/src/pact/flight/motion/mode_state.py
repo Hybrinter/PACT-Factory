@@ -3,6 +3,7 @@
 The functions here only work out the next state. They touch no device and read no clock.
 """
 
+import math
 from dataclasses import dataclass, replace
 
 from pact.common.contracts.commands import (
@@ -34,6 +35,8 @@ from pact.common.contracts.units import Seconds
 from pact.flight.motion.limits import Limits
 from pact.flight.motion.modes import FIRST_MODE, Event, next_mode
 
+NEVER = Seconds(-math.inf)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ModeState:
@@ -50,8 +53,7 @@ class ModeState:
         last_fault: The highest number given so far. It never falls, even if the list is cleared.
         last_serious_fault: The same, counting only dangers and faults of the gimbal.
         last_order: The highest number of all orders so far, refused ones included, or nothing.
-        last_observe_order: The number of the last order that began observing, or nothing.
-        last_reply: The answer to the order handled last, or nothing.
+        cleared_at: When observing last began, which clears all faults, or else when `motion` did.
     """
 
     start: str
@@ -64,16 +66,15 @@ class ModeState:
     last_fault: int
     last_serious_fault: int
     last_order: int | None
-    last_observe_order: int | None
-    last_reply: CommandReply | None
+    cleared_at: Seconds
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Readiness:
-    """What some orders need, as just measured.
+    """What some orders need.
 
     Attributes:
-        knows_position: Whether the gimbal has found its reference.
+        knows_position: Whether the gimbal knew its angle when it last answered.
         settings_digest: That of the observer, or nothing if the observer is silent.
         limits: Those of the gimbal.
     """
@@ -104,8 +105,7 @@ def first_state(start: str, uptime: Seconds) -> ModeState:
         last_fault=0,
         last_serious_fault=0,
         last_order=None,
-        last_observe_order=None,
-        last_reply=None,
+        cleared_at=uptime,
     )
 
 
@@ -119,7 +119,8 @@ def _follow(state: ModeState, event: Event, uptime: Seconds) -> ModeState:
 def note_fault(state: ModeState, kind: FaultKind, text: str, uptime: Seconds) -> ModeState:
     """Put a fault on the list and end the mode if it matters to it (SAF-010).
 
-    Call it once each time a fault begins, and not again while it lasts.
+    Call it once each time a fault begins. While it lasts, call it again only if an order has
+    cleared it from the list.
 
     Args:
         state: Before the fault.
@@ -154,7 +155,7 @@ def note_fault(state: ModeState, kind: FaultKind, text: str, uptime: Seconds) ->
     noted = replace(
         state,
         faults=tuple(sorted((*others, entry), key=lambda fault: fault.number)),
-        last_fault=max(state.last_fault, number),
+        last_fault=number if is_new else state.last_fault,
         last_serious_fault=number if is_serious else state.last_serious_fault,
     )
     return _follow(noted, event if is_new else Event.LISTED_FAULT, uptime)
@@ -169,11 +170,12 @@ def hear_notice(state: ModeState, notice: FaultNotice, uptime: Seconds) -> ModeS
         uptime: The present, since the computer started.
 
     Returns:
-        The same state if the sender did not know the order that last cleared such faults. If the
-        fault is still there, it sends another notice.
+        The same state if the notice is older than the list, or tells of a fault that is on the
+        list already and has not happened again. If a fault that was cleared is still there, the
+        sender finds it again and sends another notice.
     """
-    cleared_by = state.last_observe_order
-    if cleared_by is not None and (notice.last_order is None or notice.last_order < cleared_by):
+    listed = (fault.last_noticed for fault in state.faults if fault.kind == notice.kind)
+    if notice.noticed_at < state.cleared_at or notice.noticed_at <= max(listed, default=NEVER):
         return state
     return note_fault(state, notice.kind, notice.text, uptime)
 
@@ -216,7 +218,7 @@ def _doubt(state: ModeState, number: int, known: Knowledge, newest_fault: int) -
     if known.start != state.start:
         return "the order is meant for another start of the payload"
     if state.last_order is not None and number <= state.last_order:
-        return "a later order has come before this one"
+        return "this order or a later one has come before"
     if known.fault_number > state.last_fault:
         return "the order names a fault that has not happened"
     if known.fault_number < newest_fault:
@@ -283,55 +285,53 @@ def _outdate(state: ModeState, number: int) -> ModeState:
     return replace(state, last_order=newest)
 
 
-def _answer(state: ModeState, number: int, refusal: str) -> ModeState:
-    """Remember an order and its reply."""
+def _reply(number: int, refusal: str) -> CommandReply:
+    """Answer an order; an empty refusal means that it was carried out."""
     outcome = Outcome.REFUSED if refusal else Outcome.DONE
-    return replace(
-        _outdate(state, number),
-        last_reply=CommandReply(number=number, outcome=outcome, reason=refusal),
-    )
+    return CommandReply(number=number, outcome=outcome, reason=refusal)
 
 
 def handle_order(
     state: ModeState, request: ModeRequest, readiness: Readiness, uptime: Seconds
-) -> ModeState:
+) -> tuple[ModeState, CommandReply]:
     """Carry out one order for a mode, or refuse it.
 
     Args:
         state: Before the order, with every fault noted that is known by now.
         request: From the courier.
-        readiness: As just measured.
+        readiness: What orders may need.
         uptime: The present, since the computer started.
 
     Returns:
-        A state whose `last_reply` answers the order. The order for safe mode is never refused. An
-        order for the present mode changes nothing else, except that a stow begins anew.
+        The state after the order, and the reply. The order for safe mode is never refused. A
+        refused order, or one for the present mode, changes nothing but `last_order`, except that a
+        stow ordered during a stow begins anew.
     """
+    known = _outdate(state, request.number)
     objection = _objection(state, request, readiness)
     event = Event.ORDER_NOT_VALID if objection else _event_of(request.command)
     goal = next_mode(state.mode, event)
     if goal is None:
         why = objection or f"the order is not possible in this mode: {state.mode}"
-        return _answer(state, request.number, why)
-    answered = _answer(state, request.number, "")
+        return known, _reply(request.number, why)
     if goal is state.mode and goal is not Mode.STOW:
-        return answered
+        return known, _reply(request.number, "")
     command = request.command
-    is_observing = goal is Mode.OBSERVING
-    return replace(
-        answered,
+    begun = replace(
+        known,
         mode=goal,
         mode_since=uptime,
         mode_order=request.number,
         step=command.step if isinstance(command, Diagnose) else None,
         faults=_left_by(command, state.faults),
-        last_observe_order=request.number if is_observing else state.last_observe_order,
+        cleared_at=uptime if goal is Mode.OBSERVING else state.cleared_at,
     )
+    return begun, _reply(request.number, "")
 
 
 def handle_orders(
     state: ModeState, requests: tuple[ModeRequest, ...], readiness: Readiness, uptime: Seconds
-) -> ModeState:
+) -> tuple[ModeState, tuple[CommandReply, ...]]:
     """Handle all orders of one step. One for safe mode wins against all others.
 
     The gimbal is then told to stop before anything else can begin.
@@ -339,16 +339,20 @@ def handle_orders(
     Args:
         state: Before the orders, with every fault noted that is known by now.
         requests: Oldest first; often none.
-        readiness: As just measured.
+        readiness: What orders may need.
         uptime: The present, since the computer started.
 
     Returns:
-        The state after them. If there was an order for safe mode, the others changed nothing and
-        are outdated, whatever their numbers. `last_reply` answers only the order handled last.
+        The state after them, and one reply for each. If there was an order for safe mode, all
+        others are refused, whatever their numbers.
     """
-    stops = tuple(item for item in requests if isinstance(item.command, EnterSafeMode))
-    for request in stops or requests:
-        state = handle_order(state, request, readiness, uptime)
+    has_stop = any(isinstance(request.command, EnterSafeMode) for request in requests)
+    replies: list[CommandReply] = []
     for request in requests:
-        state = _outdate(state, request.number)
-    return state
+        if has_stop and not isinstance(request.command, EnterSafeMode):
+            state = _outdate(state, request.number)
+            reply = _reply(request.number, "an order for safe mode came at the same time")
+        else:
+            state, reply = handle_order(state, request, readiness, uptime)
+        replies.append(reply)
+    return state, tuple(replies)

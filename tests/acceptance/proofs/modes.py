@@ -5,12 +5,14 @@ The other claims are about the list of faults and about which orders count (SAF-
 
 import math
 import tomllib
+from collections import Counter
 from dataclasses import replace
 from enum import Enum
 from itertools import product
 from pathlib import Path
 
 from pact.common.contracts.commands import (
+    CommandReply,
     Diagnose,
     EnterSafeMode,
     EnterStandby,
@@ -47,6 +49,7 @@ BEGAN, NOW = Seconds(100.0), Seconds(200.0)
 LAST_ORDER, NEXT_ORDER = 7, 8
 BOTH = (False, True)
 KINDS: tuple[FaultKind, ...] = (*Danger, *GimbalFault, *OtherFault)
+STOP = EnterSafeMode()
 LIMITS = Limits(
     lowest=Radians(math.radians(2)),
     highest=Radians(math.radians(90)),
@@ -74,6 +77,7 @@ GOALS = {
     Order.STOW: Mode.STOW,
     Order.OBSERVE: Mode.OBSERVING,
 }
+HARMLESS = {GimbalFault.MOTOR_OFF, *OtherFault}
 CLEARS_THE_GIMBAL = {Order.INITIALIZE, Order.STOW, Order.MOVE, Order.SEARCH}
 
 
@@ -92,9 +96,14 @@ def command_for(order: Order, known: Knowledge) -> ModeCommand:
 
 
 def request_for(
-    order: Order, state: ModeState, *, start: str = START, number: int = NEXT_ORDER, seen: int = -1
+    order: Order,
+    state: ModeState,
+    *,
+    start: str = START,
+    number: int = NEXT_ORDER,
+    seen: int | None = None,
 ) -> ModeRequest:
-    fault_number = state.last_fault if seen < 0 else seen
+    fault_number = state.last_fault if seen is None else seen
     known = Knowledge(start=start, fault_number=fault_number)
     return ModeRequest(number=number, command=command_for(order, known))
 
@@ -106,7 +115,7 @@ def ready_for(order: Order) -> Readiness:
 
 def state_in(mode: Mode) -> ModeState:
     fresh = first_state(START, BEGAN)
-    return replace(fresh, mode=mode, is_initialized=True, last_order=LAST_ORDER)
+    return replace(fresh, mode=mode, is_initialized=True, last_order=LAST_ORDER, mode_order=1)
 
 
 def with_faults(state: ModeState, *kinds: FaultKind) -> ModeState:
@@ -116,10 +125,17 @@ def with_faults(state: ModeState, *kinds: FaultKind) -> ModeState:
     return replace(state, mode=mode)
 
 
-def is_refused(state: ModeState) -> bool:
-    reply = state.last_reply
-    assert reply is not None
-    return reply.outcome is Outcome.REFUSED and reply.reason != ""
+def notice_of(kind: OtherFault, noticed_at: Seconds) -> FaultNotice:
+    return FaultNotice(kind=kind, text="it failed", noticed_at=noticed_at)
+
+
+def is_refused(reply: CommandReply) -> bool:
+    assert (reply.outcome is Outcome.REFUSED) == (reply.reason != "")
+    return reply.outcome is Outcome.REFUSED
+
+
+def is_unchanged(before: ModeState, after: ModeState) -> bool:
+    return replace(after, last_order=before.last_order) == before
 
 
 def prove_the_code_follows_every_cell_of_the_table(mode: Mode, event: Event) -> None:
@@ -132,22 +148,27 @@ def prove_the_code_follows_every_cell_of_the_table(mode: Mode, event: Event) -> 
 
 def prove_every_start_leads_to_safe_mode() -> None:
     state = first_state(START, NOW)
+    assert state.start == START
     assert state.mode is FIRST_MODE is Mode.SAFE
     assert not state.is_initialized
-    assert state.faults == ()
+    assert (state.faults, state.last_fault, state.last_serious_fault) == ((), 0, 0)
+    assert (state.mode_since, state.cleared_at) == (NOW, NOW)
 
 
 def prove_a_fault_ends_what_the_table_says(mode: Mode) -> None:
-    for kind in KINDS:
+    for kind, is_initialized in product(KINDS, BOTH):
         new, again = (Event.NEW_OTHER_FAULT, Event.LISTED_FAULT)
         if isinstance(kind, Danger):
             new, again = (Event.DANGER, Event.DANGER)
         elif isinstance(kind, GimbalFault):
             new = Event.NEW_GIMBAL_FAULT
-        state = state_in(mode)
-        assert note_fault(state, kind, "it failed", NOW).mode is next_mode(mode, new)
+        state = replace(state_in(mode), is_initialized=is_initialized)
         listed = with_faults(state, kind)
-        assert note_fault(listed, kind, "it failed", NOW).mode is next_mode(mode, again)
+        for before, event in ((state, new), (listed, again)):
+            after = note_fault(before, kind, "it failed", NOW)
+            assert after.mode is next_mode(mode, event)
+            assert after.is_initialized == is_initialized
+            assert after.mode is mode or (after.mode_order, after.step) == (None, None)
 
 
 def prove_a_finished_task_leads_to_safe_mode(mode: Mode) -> None:
@@ -160,23 +181,27 @@ def prove_a_finished_task_leads_to_safe_mode(mode: Mode) -> None:
 
 
 def prove_a_kind_is_listed_once_and_only_a_danger_gets_a_new_number() -> None:
-    for first in KINDS:
-        for second in KINDS:
-            state = with_faults(state_in(Mode.SAFE), first, second, first)
-            numbers = [fault.number for fault in state.faults]
-            assert numbers == sorted(set(numbers))
-            assert {fault.kind for fault in state.faults} == {first, second}
-            assert len(numbers) == len({first, second})
-            assert state.last_fault == max(numbers)
-            entry = next(fault for fault in state.faults if fault.kind == first)
-            assert entry.count == (2 if first != second else 3)
-            is_danger = isinstance(first, Danger)
-            assert (entry.number == 1) == (not is_danger)
+    for kinds in product(KINDS, repeat=3):
+        state = state_in(Mode.SAFE)
+        for kind in kinds:
+            before = state
+            state = note_fault(before, kind, "it failed", NOW)
+            is_new = isinstance(kind, Danger) or kind not in {f.kind for f in before.faults}
+            is_serious = is_new and not isinstance(kind, OtherFault)
+            assert state.last_fault == before.last_fault + (1 if is_new else 0)
+            newest_serious = state.last_fault if is_serious else before.last_serious_fault
+            assert state.last_serious_fault == newest_serious
+            assert not is_new or state.faults[-1].kind == kind
+            assert not is_new or state.faults[-1].number == state.last_fault
+        numbers = [fault.number for fault in state.faults]
+        assert numbers == sorted(set(numbers))
+        assert {fault.kind: fault.count for fault in state.faults} == Counter(kinds)
 
 
 def prove_a_valid_order_begins_what_the_table_says(mode: Mode, order: Order) -> None:
     before = with_faults(state_in(mode), *KINDS)
-    after = handle_order(before, request_for(order, before), ready_for(order), NOW)
+    request = request_for(order, before)
+    after, reply = handle_order(before, request, ready_for(order), NOW)
     goal = GOALS.get(order, Mode.DIAGNOSIS)
     events = {
         Mode.INITIALIZATION: Event.ORDER_INITIALIZATION,
@@ -186,86 +211,108 @@ def prove_a_valid_order_begins_what_the_table_says(mode: Mode, order: Order) -> 
         Mode.DIAGNOSIS: Event.ORDER_DIAGNOSIS,
     }
     wanted = next_mode(mode, events[goal])
-    assert after.last_order == NEXT_ORDER
-    assert is_refused(after) == (wanted is None)
-    assert after.mode is (mode if wanted is None else wanted)
-    has_begun = after.mode_order == NEXT_ORDER
-    assert has_begun == (wanted is not None and (mode is not goal or goal is Mode.STOW))
-    kept = {fault.kind for fault in after.faults}
-    if has_begun and order is Order.OBSERVE:
-        assert kept == set[FaultKind]()
-    elif has_begun and order in CLEARS_THE_GIMBAL:
-        assert kept == set(OtherFault)
-    else:
-        assert kept == set(KINDS)
+    assert reply.number == after.last_order == NEXT_ORDER
+    assert is_refused(reply) == (wanted is None)
+    if wanted is None or (mode is goal and goal is not Mode.STOW):
+        assert is_unchanged(before, after)
+        return
+    kept = set(KINDS)
+    if order is Order.OBSERVE:
+        kept = set[FaultKind]()
+    elif order in CLEARS_THE_GIMBAL:
+        kept = set(OtherFault)
+    assert {fault.kind for fault in after.faults} == kept
+    command = request.command
+    expected = replace(
+        before,
+        mode=wanted,
+        mode_since=NOW,
+        mode_order=NEXT_ORDER,
+        step=command.step if isinstance(command, Diagnose) else None,
+        faults=after.faults,
+        cleared_at=NOW if order is Order.OBSERVE else BEGAN,
+    )
+    assert is_unchanged(expected, after)
 
 
 def prove_the_order_for_safe_mode_always_works(mode: Mode, number: int) -> None:
-    before = with_faults(state_in(mode), *KINDS)
-    readiness = Readiness(knows_position=False, settings_digest=None, limits=LIMITS)
-    stop = ModeRequest(number=number, command=EnterSafeMode())
-    after = handle_order(before, stop, readiness, NOW)
-    assert after.mode is Mode.SAFE
-    assert not is_refused(after)
-    assert after.last_order == max(number, LAST_ORDER)
-    assert after.faults == before.faults
+    for is_initialized in BOTH:
+        before = replace(with_faults(state_in(mode), *KINDS), is_initialized=is_initialized)
+        readiness = Readiness(knows_position=False, settings_digest=None, limits=LIMITS)
+        stop = ModeRequest(number=number, command=STOP)
+        after, reply = handle_order(before, stop, readiness, NOW)
+        assert after.mode is Mode.SAFE
+        assert not is_refused(reply)
+        assert after.last_order == max(number, LAST_ORDER)
+        assert after.faults == before.faults
+        assert after.is_initialized == is_initialized
 
 
 def prove_the_order_for_safe_mode_wins_its_step(mode: Mode, order: Order) -> None:
     for comes_first in BOTH:
-        before = state_in(mode)
+        before = with_faults(state_in(mode), *KINDS)
         other = request_for(order, before, number=NEXT_ORDER + (1 if comes_first else 0))
-        stop = ModeRequest(number=NEXT_ORDER + (0 if comes_first else 1), command=EnterSafeMode())
+        stop = ModeRequest(number=NEXT_ORDER + (0 if comes_first else 1), command=STOP)
         requests = (stop, other) if comes_first else (other, stop)
-        after = handle_orders(before, requests, ready_for(order), NOW)
+        after, replies = handle_orders(before, requests, ready_for(order), NOW)
+        alone, _ = handle_order(before, stop, ready_for(order), NOW)
+        assert replace(after, last_order=alone.last_order) == alone
         assert after.mode is Mode.SAFE
         assert after.last_order == NEXT_ORDER + 1
-        assert after.last_reply is not None
-        assert after.last_reply.number == stop.number
-        assert after.last_reply.outcome is Outcome.DONE
+        assert [reply.number for reply in replies] == [item.number for item in requests]
+        assert [is_refused(reply) for reply in replies] == [item is other for item in requests]
 
 
-def prove_an_order_for_another_start_changes_no_mode(mode: Mode, order: Order) -> None:
-    before = state_in(mode)
-    request = request_for(order, before, start=OTHER_START)
-    after = handle_order(before, request, ready_for(order), NOW)
-    assert after.mode is mode
-    assert is_refused(after)
+def prove_other_orders_of_a_step_are_handled_in_turn(first: Order, second: Order) -> None:
+    before = state_in(Mode.SAFE)
+    requests = (request_for(first, before), request_for(second, before, number=NEXT_ORDER + 1))
+    readiness = ready_for(first)
+    between, one = handle_order(before, requests[0], readiness, NOW)
+    after, other = handle_order(between, requests[1], readiness, NOW)
+    assert handle_orders(before, requests, readiness, NOW) == (after, (one, other))
+    assert handle_orders(before, (), readiness, NOW) == (before, ())
+
+
+def prove_an_order_for_another_start_changes_nothing(mode: Mode, order: Order) -> None:
+    for last_order in (None, LAST_ORDER):
+        before = with_faults(replace(state_in(mode), last_order=last_order), *KINDS)
+        request = request_for(order, before, start=OTHER_START)
+        after, reply = handle_order(before, request, ready_for(order), NOW)
+        assert is_refused(reply)
+        assert is_unchanged(before, after)
+        assert after.last_order == NEXT_ORDER
 
 
 def prove_an_order_counts_only_if_none_came_later(order: Order, number: int, last: int) -> None:
-    before = replace(state_in(Mode.SAFE), last_order=last)
+    before = with_faults(replace(state_in(Mode.SAFE), last_order=last), GimbalFault.MOTOR_OFF)
     request = request_for(order, before, number=number)
-    after = handle_order(before, request, ready_for(order), NOW)
-    assert is_refused(after) == (number <= last)
-    assert (after.mode is Mode.SAFE) == (number <= last)
+    after, reply = handle_order(before, request, ready_for(order), NOW)
+    assert is_refused(reply) == is_unchanged(before, after) == (number <= last)
     assert after.last_order == max(number, last)
 
 
 def prove_an_order_counts_only_if_its_sender_knew_the_faults(order: Order, seen: int) -> None:
-    if seen < 0:
-        return
     for kind in KINDS:
         before = with_faults(state_in(Mode.SAFE), OtherFault.CAMERA, GimbalFault.MOTOR_OFF, kind)
         matters = before.last_fault
         if order is Order.STOW:
-            serious = (f.number for f in before.faults if not isinstance(f.kind, OtherFault))
-            matters = max(serious)
+            matters = 2 if kind in HARMLESS else 3
         request = request_for(order, before, seen=seen)
-        after = handle_order(before, request, ready_for(order), NOW)
-        assert is_refused(after) == (not matters <= seen <= before.last_fault)
+        after, reply = handle_order(before, request, ready_for(order), NOW)
+        is_known = matters <= seen <= before.last_fault
+        assert is_refused(reply) == is_unchanged(before, after) == (not is_known)
 
 
-def prove_a_cleared_list_hides_no_fault(kind: OtherFault, order: Order) -> None:
-    for serious in (*Danger, *GimbalFault):
-        noted = with_faults(state_in(Mode.SAFE), kind, serious)
-        observe = request_for(Order.OBSERVE, noted)
-        cleared = replace(
-            handle_order(noted, observe, ready_for(Order.OBSERVE), NOW), mode=Mode.SAFE
-        )
-        assert cleared.faults == ()
-        late = request_for(order, cleared, number=NEXT_ORDER + 1, seen=1)
-        assert is_refused(handle_order(cleared, late, ready_for(order), NOW))
+def prove_a_cleared_list_hides_no_fault(clearing: Order, order: Order) -> None:
+    for harmless, serious in product(OtherFault, (*Danger, *GimbalFault)):
+        noted = with_faults(state_in(Mode.SAFE), harmless, serious)
+        begun, _ = handle_order(noted, request_for(clearing, noted), ready_for(clearing), NOW)
+        assert (begun.last_fault, begun.last_serious_fault) == (2, 2)
+        cleared = replace(begun, mode=Mode.SAFE)
+        for seen in range(4):
+            late = request_for(order, cleared, number=NEXT_ORDER + 1, seen=seen)
+            _, reply = handle_order(cleared, late, ready_for(order), NOW)
+            assert is_refused(reply) == (seen != 2)
 
 
 def prove_observing_needs_a_position_and_the_named_settings() -> None:
@@ -277,9 +324,9 @@ def prove_observing_needs_a_position_and_the_named_settings() -> None:
             settings_digest=digest if is_alive else None,
             limits=LIMITS,
         )
-        after = handle_order(before, request_for(Order.OBSERVE, before), readiness, NOW)
+        after, reply = handle_order(before, request_for(Order.OBSERVE, before), readiness, NOW)
         has_all = is_initialized and knows_position and is_alive and has_named_settings
-        assert is_refused(after) == (not has_all)
+        assert is_refused(reply) == (not has_all)
         assert after.mode is (Mode.OBSERVING if has_all else Mode.SAFE)
 
 
@@ -287,30 +334,52 @@ def prove_a_diagnosis_needs_an_initialization(order: Order) -> None:
     for is_initialized, knows_position in product(BOTH, repeat=2):
         before = replace(state_in(Mode.SAFE), is_initialized=is_initialized)
         readiness = replace(ready_for(order), knows_position=knows_position, settings_digest=None)
-        after = handle_order(before, request_for(order, before), readiness, NOW)
+        _, reply = handle_order(before, request_for(order, before), readiness, NOW)
         has_position = {Order.MOVE: knows_position, Order.SEARCH: not knows_position}
         if order in {Order.MOVE, Order.SEARCH, Order.IMAGES}:
-            assert is_refused(after) == (not (is_initialized and has_position.get(order, True)))
+            assert is_refused(reply) == (not (is_initialized and has_position.get(order, True)))
         elif order is not Order.OBSERVE:
-            assert not is_refused(after)
+            assert not is_refused(reply)
 
 
 def prove_a_slow_movement_ends_within_the_range(angle: Radians) -> None:
     before = state_in(Mode.SAFE)
-    known = Knowledge(start=START, fault_number=0)
-    command = Diagnose(known=known, step=SlowMove(off_nadir_angle=angle))
+    step = SlowMove(off_nadir_angle=angle)
+    command = Diagnose(known=Knowledge(start=START, fault_number=0), step=step)
     request = ModeRequest(number=NEXT_ORDER, command=command)
-    after = handle_order(before, request, ready_for(Order.MOVE), NOW)
-    assert is_refused(after) == (not LIMITS.lowest <= angle <= LIMITS.highest)
+    after, reply = handle_order(before, request, ready_for(Order.MOVE), NOW)
+    assert is_refused(reply) == (not LIMITS.lowest <= angle <= LIMITS.highest)
+    assert after.mode is (Mode.SAFE if is_refused(reply) else Mode.DIAGNOSIS)
 
 
-def prove_an_outdated_notice_changes_nothing(kind: OtherFault, seen: int, cleared_by: int) -> None:
-    before = replace(state_in(Mode.OBSERVING), last_observe_order=cleared_by)
-    after = hear_notice(before, FaultNotice(kind=kind, text="", last_order=seen), NOW)
-    if seen < cleared_by:
-        assert after == before
-    else:
-        assert after.mode is Mode.SAFE
-        assert [fault.kind for fault in after.faults] == [kind]
-    unaware = hear_notice(before, FaultNotice(kind=kind, text="", last_order=None), NOW)
-    assert unaware == before
+def prove_a_diagnosis_takes_at_least_one_image(count: int) -> None:
+    before = state_in(Mode.SAFE)
+    known = Knowledge(start=START, fault_number=0)
+    command = Diagnose(known=known, step=TakeRawImages(count=count))
+    request = ModeRequest(number=NEXT_ORDER, command=command)
+    _, reply = handle_order(before, request, ready_for(Order.IMAGES), NOW)
+    assert is_refused(reply) == (count < 1)
+
+
+def prove_a_notice_from_before_observing_changes_nothing(kind: OtherFault) -> None:
+    waiting = state_in(Mode.SAFE)
+    order = request_for(Order.OBSERVE, waiting)
+    observing, _ = handle_order(waiting, order, ready_for(Order.OBSERVE), NOW)
+    late, later = Seconds(1.0), Seconds(300.0)
+    for noticed_at in (BEGAN, NOW - late, NOW, NOW + late):
+        after = hear_notice(observing, notice_of(kind, noticed_at), later)
+        if noticed_at < NOW:
+            assert after == observing
+        else:
+            assert after == note_fault(observing, kind, "it failed", later)
+            assert after.mode is Mode.SAFE
+
+
+def prove_a_notice_that_comes_twice_counts_once(mode: Mode, kind: OtherFault) -> None:
+    before = replace(state_in(mode), cleared_at=BEGAN)
+    assert hear_notice(before, notice_of(kind, BEGAN - Seconds(1.0)), NOW) == before
+    listed = hear_notice(before, notice_of(kind, BEGAN), NOW)
+    assert [(fault.kind, fault.count) for fault in listed.faults] == [(kind, 1)]
+    assert hear_notice(listed, notice_of(kind, BEGAN), NOW) == listed
+    again = hear_notice(listed, notice_of(kind, NOW + Seconds(1.0)), NOW + Seconds(2.0))
+    assert [(fault.kind, fault.count) for fault in again.faults] == [(kind, 2)]
