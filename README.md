@@ -42,8 +42,8 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 Linux x86, Linux ARM and Windows. It also installs each built package by itself. The comparison with
 `main` has [its own workflow](.github/workflows/guard.yml). It fails if a pull request changes
 something protected, until you add the label for it: `checker-change`, `decision-change`,
-`vocabulary-change`, `unit-change` or `acceptance-change`. The status `guard` says which ones are
-missing. A label holds until that part changes again. You still have to approve the pull request.
+`vocabulary-change`, `unit-change`, `acceptance-change`, `config-change` or `flight-change`. The
+status `guard` says which ones are missing. A label holds until that part changes again. You still have to approve the pull request.
 
 To submit a change, push a branch, open a pull request and run `gh pr merge --auto --merge`. It merges
 once Hybrinter has approved it and the checks pass. Agents do this as `Quoraxial`, which cannot

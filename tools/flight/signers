@@ -1,0 +1,3 @@
+# The public keys that may sign hardware results (DAT-018), for `ssh-keygen -Y verify`.
+# Each stands on a line of its own: pact-bench ssh-ed25519 AAAA...
+# There is none yet, so no card can be ready to fly.

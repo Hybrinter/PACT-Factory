@@ -147,7 +147,7 @@ convention = "google"
 exclude = ["specs/**"]
 
 [tool.codespell]
-skip = "uv.lock,.git,.venv"
+skip = "uv.lock,.git,.venv,./cards"
 
 # --- Types ------------------------------------------------------------------------------------
 
