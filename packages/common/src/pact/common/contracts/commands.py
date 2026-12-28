@@ -5,25 +5,121 @@ from enum import StrEnum
 
 from pact.common.contracts.configuration import Configuration
 from pact.common.contracts.orbit import OrbitData
+from pact.common.contracts.units import Radians
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class Observe:
-    """Leave safe mode or stow, and look for plumes. Nothing on board does this by itself."""
+class Knowledge:
+    """Proves that the sender of an order knew the situation on board (SAF-013).
+
+    Attributes:
+        start: The identifier of the start of `motion`, as last reported.
+        fault_number: The highest that the ground has seen since that start; 0 if there was none.
+    """
+
+    start: str
+    fault_number: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EnterSafeMode:
+    """Stop imaging and all movement at once, wherever the cameras point. This always works."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Initialize:
+    """Check the whole payload, and search for the gimbal's position if it is not known (SAF-018).
+
+    Attributes:
+        known: What the ground knew.
+    """
+
+    known: Knowledge
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EnterStandby:
+    """Keep still, so that the settings can be changed (SAF-015).
+
+    Attributes:
+        known: What the ground knew.
+    """
+
+    known: Knowledge
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Stow:
     """Stop imaging, turn the cameras to face ram and keep them there (SAF-003).
 
-    It overrules tracking (SAF-005) and leads straight from safe mode to stow, without observing
-    in between (SAF-008).
+    It overrules tracking (SAF-005) and needs no initialization. Given again during a stow, it
+    begins that stow anew.
+
+    Attributes:
+        known: What the ground knew. Only dangers and faults of the gimbal matter.
     """
+
+    known: Knowledge
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class EnterSafeMode:
-    """Stop imaging and all movement at once, wherever the cameras point."""
+class Observe:
+    """Look for plumes and follow them. Nothing on board does this by itself.
+
+    Attributes:
+        known: What the ground knew.
+        settings_digest: That of the settings card with which to observe (DAT-009). Any other set
+            on board leads to a refusal.
+    """
+
+    known: Knowledge
+    settings_digest: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SlowMove:
+    """Turn the cameras slowly to one angle.
+
+    Attributes:
+        off_nadir_angle: Has to be within the range of the gimbal.
+    """
+
+    off_nadir_angle: Radians
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FindReference:
+    """Search for the reference mark once. Refused if the position is known already."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TakeRawImages:
+    """Take a few matched pairs and store them, without the model.
+
+    Attributes:
+        count: At least 1.
+    """
+
+    count: int
+
+
+type DiagnosisStep = SlowMove | FindReference | TakeRawImages
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Diagnose:
+    """Do one small thing, and then return to safe mode (SAF-019).
+
+    Attributes:
+        known: What the ground knew.
+        step: What to do.
+    """
+
+    known: Knowledge
+    step: DiagnosisStep
+
+
+type ModeCommand = EnterSafeMode | Initialize | EnterStandby | Stow | Observe | Diagnose
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -62,7 +158,7 @@ class SendImages:
     image_ids: tuple[str, ...]
 
 
-type Command = Observe | Stow | EnterSafeMode | UseOrbitData | UseConfiguration | SendImages
+type Command = ModeCommand | UseOrbitData | UseConfiguration | SendImages
 
 
 class Outcome(StrEnum):
