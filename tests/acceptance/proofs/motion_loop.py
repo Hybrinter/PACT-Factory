@@ -22,7 +22,7 @@ from pact.common.contracts.commands import (
     TakeRawImages,
 )
 from pact.common.contracts.devices import Clock, DeviceError, Gimbal
-from pact.common.contracts.health import GimbalFault, Mode, OtherFault, Process
+from pact.common.contracts.health import Danger, GimbalFault, Mode, OtherFault, Process
 from pact.common.contracts.messages import (
     FaultNotice,
     GroundContact,
@@ -198,7 +198,9 @@ def prove_the_gimbal_is_left_alone_only_during_a_search_or_after_one_lost_answer
         if decide(situation, LIMITS) is Order.NOTHING:
             assert mode in TURNING
             assert not situation.has_arrived
-            is_searching = situation.running is Order.FIND_REFERENCE and situation.may_search
+            is_lost = situation.angle is None or not situation.has_answer
+            is_ordered = situation.running is Order.FIND_REFERENCE and situation.may_search
+            is_searching = is_lost and is_ordered
             is_moving = isinstance(situation.running, Move)
             is_first_loss = not situation.has_answer and not situation.has_failed
             assert is_searching or (is_moving and is_first_loss)
@@ -300,6 +302,35 @@ def prove_a_motor_fault_that_the_ground_cannot_know_is_not_cleared() -> None:
         assert trial.gimbal.orders == [Order.STOP]
 
 
+def prove_nothing_turns_before_the_motor_fault_is_cleared() -> None:
+    for angle, answers in product((None, MIDDLE), BOTH):
+        trial = Trial(angle, "overload")
+        trial.gimbal.answers, trial.gimbal.refuses = answers, answers
+        trial.begin(Mode.STOW)
+        assert set(trial.gimbal.orders) == {Order.STOP}
+        trial.gimbal.answers, trial.gimbal.refuses = True, False
+        trial.step()
+        stop, clear, order = trial.gimbal.orders
+        assert (stop, clear) == (Order.STOP, Order.NOTHING)
+        assert order not in {Order.STOP, Order.NOTHING}
+
+
+def prove_a_movement_that_nobody_ordered_is_a_danger() -> None:
+    for mode, refuses in product((Mode.STANDBY, Mode.STOW), BOTH):
+        trial = Trial(HIGHEST)
+        known = Knowledge(start=START, fault_number=0)
+        command = Stow(known=known) if mode is Mode.STOW else EnterStandby(known=known)
+        trial.step(ModeRequest(number=5, command=command))
+        trial.gimbal.refuses = refuses
+        for _ in range(10):
+            assert trial.step().mode is mode
+        trial.gimbal.where = MIDDLE
+        report = trial.step()
+        assert [fault.kind for fault in report.faults] == [Danger.UNORDERED_MOVEMENT]
+        assert report.mode is Mode.SAFE
+        assert trial.gimbal.orders == [Order.STOP]
+
+
 def prove_an_initialization_never_moves_a_gimbal_that_knows_its_position() -> None:
     trial = Trial(MIDDLE)
     trial.begin(Mode.INITIALIZATION)
@@ -325,6 +356,16 @@ def prove_a_search_is_ordered_once_and_stopped_when_its_time_is_up() -> None:
             trial.step(after=2.0)
             assert trial.gimbal.orders == [Order.STOP]
             assert trial.report.faults[0].kind is GimbalFault.REFERENCE_NOT_FOUND
+
+
+def prove_another_order_begins_a_search_again() -> None:
+    trial = Trial(None)
+    trial.begin(Mode.STOW)
+    trial.step()
+    assert trial.gimbal.orders == []
+    known = Knowledge(start=START, fault_number=0)
+    trial.step(ModeRequest(number=6, command=Stow(known=known)))
+    assert trial.gimbal.orders == [Order.FIND_REFERENCE]
 
 
 def prove_a_gimbal_that_refuses_to_move_is_told_to_stop() -> None:

@@ -7,6 +7,7 @@ import math
 from dataclasses import replace
 from typing import override
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -260,6 +261,19 @@ def test_the_gimbal_is_stopped_after_the_second_lost_order() -> None:
     pair.gimbal.refused = set()
     pair.step()
     assert pair.gimbal.told == ["move"]
+
+
+@pytest.mark.parametrize("uptime", [math.nan, math.inf, -math.inf, 9.9])
+@pytest.mark.parametrize("refused", [set[str](), {"stop"}])
+def test_the_gimbal_is_stopped_if_the_clock_fails(uptime: float, refused: set[str]) -> None:
+    pair = Pair()
+    pair.stow()
+    pair.gimbal.refused = refused
+    pair.gimbal.told.clear()
+    pair.clock.now = Seconds(uptime)
+    with pytest.raises(ValueError, match="the clock went from"):
+        pair.loop.step([])
+    assert pair.gimbal.told == ["stop"]
 
 
 def test_a_lost_stop_is_repeated_at_every_step() -> None:

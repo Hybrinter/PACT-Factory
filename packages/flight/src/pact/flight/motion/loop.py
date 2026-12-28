@@ -187,6 +187,7 @@ class MotionLoop:
         self._task = new_task(must_clear=False, settings_digest=None)
         self._watch = first_watch(uptime)
         self._last_contact = uptime
+        self._last_step = uptime
         self._ready: ObserverReady | None = None
         self._lasting: frozenset[FaultKind] = frozenset()
 
@@ -204,8 +205,17 @@ class MotionLoop:
 
         Returns:
             One reply for each `ModeRequest`, and then the report for the observer and the courier.
+
+        Raises:
+            ValueError: If the clock runs backwards or gives no finite time, after telling the
+                gimbal to stop. No time limit could be trusted any more, so `motion` has to start
+                anew, which begins in safe mode.
         """
         uptime = self._clock.uptime()
+        if not float(self._last_step) <= float(uptime) < math.inf:
+            self._try(Order.STOP)
+            raise ValueError(f"the clock went from {self._last_step} to {uptime}")
+        self._last_step = uptime
         reading, trouble = self._read()
         self._hear(received, uptime)
         self._note_faults(reading, uptime)
