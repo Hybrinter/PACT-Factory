@@ -13,6 +13,7 @@ An envelope as bytes has four parts:
 Each envelope has exactly one form. A reader refuses every other, even if its meaning seems clear.
 """
 
+import functools
 import hashlib
 from dataclasses import dataclass, fields, replace
 from typing import TYPE_CHECKING, Annotated, TypeAliasType, cast, get_args, get_type_hints
@@ -67,7 +68,7 @@ if TYPE_CHECKING:
 type Head = tuple[str, Annotated[int, Field(ge=0)], Seconds, str]
 
 DIGEST_LENGTH = 8
-DEEPEST = 4
+DEEPEST = 10
 
 
 def _parts(hint: object) -> tuple[object, ...]:
@@ -150,8 +151,16 @@ class _Format[Message: (GroundMessage, PayloadMessage)]:
         return message
 
 
-_GROUND = _Format(GroundMessage, allow_inf_nan=False)
-_PAYLOAD = _Format(PayloadMessage, allow_inf_nan=True)
+@functools.cache
+def _upwards() -> _Format[GroundMessage]:
+    """Prepare the format of what goes up, once."""
+    return _Format(GroundMessage, allow_inf_nan=False)
+
+
+@functools.cache
+def _downwards() -> _Format[PayloadMessage]:
+    """Prepare the format of what comes down, once."""
+    return _Format(PayloadMessage, allow_inf_nan=True)
 
 
 def write_message(message: GroundMessage | PayloadMessage) -> bytes:
@@ -168,8 +177,8 @@ def write_message(message: GroundMessage | PayloadMessage) -> bytes:
             number that goes up is not finite.
     """
     if isinstance(message, GroundMessage):
-        return _GROUND.write(message)
-    return _PAYLOAD.write(message)
+        return _upwards().write(message)
+    return _downwards().write(message)
 
 
 def read_ground_message(data: bytes) -> GroundMessage:
@@ -185,7 +194,7 @@ def read_ground_message(data: bytes) -> GroundMessage:
         ValueError: If the checksum is wrong, the content is unknown, it is meant for the ground or
             `write_message` would have written it differently.
     """
-    return _GROUND.read(data)
+    return _upwards().read(data)
 
 
 def read_payload_message(data: bytes) -> PayloadMessage:
@@ -202,4 +211,4 @@ def read_payload_message(data: bytes) -> PayloadMessage:
         ValueError: If the checksum is wrong, the content is unknown, it is meant for the payload
             or `write_message` would have written it differently.
     """
-    return _PAYLOAD.read(data)
+    return _downwards().read(data)
