@@ -49,8 +49,9 @@ orbit.
   the others alone.
 - `flight.courier` and `flight.motion` do not import `common.vision`, so that a crash in the GPU
   library can neither cut off the ground nor block a stow (SAF-005).
-- Only `flight.motion` changes the payload's mode: safe, stowed or observing. It holds the deadman
-  timer and allows no movement in safe mode, so it must know the mode even while the model hangs.
+- Only `flight.motion` changes the payload's mode. `tests/acceptance/proofs/modes.toml` says what
+  follows from every event in every mode. `motion` also holds the deadman timer and allows no
+  movement in safe mode, so it must know the mode even while the model hangs.
   The others follow its reports, and the observer stops imaging when these stop. While observing,
   the observer itself switches between search, tracking and rewind mode. No tool enforces this yet.
 - `common`, `bench.world` and `flight`, except `flight.drivers`, do not read clocks or draw random
