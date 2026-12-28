@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
   schedule:
     - cron: "0 6 * * *" # daily, to catch newly published vulnerabilities
   workflow_dispatch:
@@ -43,7 +43,7 @@ jobs:
         env:
           RUFF_OUTPUT_FORMAT: github # shows problems next to the lines of the pull request
         run: uv run python -P tools/check.py --static
-        
+
   test:
     name: Tests (${{ matrix.os }})
     strategy:
@@ -113,14 +113,21 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
+      # Software in orbit cannot be updated, so on a release branch a vulnerability found later must
+      # not block an urgent settings card.
       - name: Audit every locked dependency
+        env:
+          BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           uv export --quiet --all-packages --all-extras --no-emit-workspace \
             --output-file "$RUNNER_TEMP/audit.txt"
-          uv run pip-audit --disable-pip -r "$RUNNER_TEMP/audit.txt"
+          uv run pip-audit --disable-pip -r "$RUNNER_TEMP/audit.txt" || {
+            [[ "$BRANCH" == release/* ]] || exit 1
+            echo "::warning::A locked library has a known vulnerability. It does not block a release."
+          }
 
   # A pull request checks what it affects, and a stuck run must not hold it up for hours. The daily
-  # run checks everything, so a push to `main` does not run this.
+  # run checks everything, so a push does not run this.
   strength:
     name: Strength of the tests
     if: ${{ github.event_name != 'push' }}
@@ -141,9 +148,12 @@ jobs:
           SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: uv run python -P tools/codecheck/strength.py --verbose --jobs 4 --since "$SINCE"
 
-  # The one check to require in branch protection. Add every new job to `needs`.
+  # The one check to require in branch protection. Add every new job to `needs`. Its result belongs
+  # to a commit, which can be in several pull requests, so for any branch but `main` it says which.
   ci:
-    name: CI passed
+    name: >-
+      ${{ (github.base_ref || github.ref_name) == 'main' && 'CI passed'
+      || format('CI passed ({0})', github.base_ref || github.ref_name) }}
     if: ${{ always() }}
     needs: [static, test, package, audit, strength]
     runs-on: ubuntu-24.04
@@ -152,7 +162,7 @@ jobs:
       - name: Require every job to succeed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-          # Only a push to `main` may skip a job, which is `strength`.
+          # Only a push may skip a job, which is `strength`.
           ALLOWED: ${{ github.event_name == 'push' && 'success skipped' || 'success' }}
         run: |
           echo "$RESULTS"
