@@ -1,4 +1,8 @@
-"""Unit tests for pact.common.contracts.configuration, with the real config/flight.json."""
+"""Unit tests for pact.common.contracts.configuration.
+
+They use values of their own, so that tuning config/flight.json breaks none of them. Only the first
+two tests read the real book, and they hold whatever its values and statuses are.
+"""
 
 import json
 import math
@@ -12,12 +16,60 @@ from pact.common.contracts.configuration import Configuration, read_configuratio
 from pact.common.settings_file import Purpose, SettingsFile, make_card, read_card
 
 BOOK = (Path(__file__).parents[3] / "config/flight.json").read_bytes()
-CARD = make_card(BOOK, read_configuration, Purpose.TEST)
-VALUES: dict[str, object] = json.loads(CARD)["settings"]
 TINY = 1e-9
 RIGHT_ANGLE = math.pi / 2
 EXIT, ENTRY = math.radians(5), math.radians(45)
 SLOWEST, FASTEST = math.radians(1), math.radians(2)
+VALUES: dict[str, object] = {
+    "calibration.name": "no-calibration",
+    "calibration.sha256": "0" * 64,
+    "detection.score_threshold": 0.5,
+    "detection.smallest_plume": 20,
+    "detection.tile_overlap": 32,
+    "estimation.drift_change": 0.0001,
+    "estimation.first_drift": 0.001,
+    "estimation.first_surprise": 0.008,
+    "estimation.largest_surprise": 0.025,
+    "estimation.noise_memory": 2,
+    "estimation.position_noise": 100,
+    "estimation.surprise_growth": 0.002,
+    "imaging.largest_duty": 0.4,
+    "imaging.search_interval": 1,
+    "imaging.swir.duration": 0.0017,
+    "imaging.swir.gain": 1,
+    "imaging.tracking_interval": 1,
+    "imaging.visible.duration": 0.0012,
+    "imaging.visible.gain": 1,
+    "model.name": "no-model",
+    "model.sha256": "0" * 64,
+    "name": "draft",
+    "pointing.correction": 0.0022,
+    "pointing.error": 0.0035,
+    "pointing.error_duration": 13,
+    "pointing.largest_correction": 0.03,
+    "pointing.largest_integral": 0.003,
+    "requirements.least_plumes_found": 0.9,
+    "requirements.most_false_alarms": 0.1,
+    "requirements.time_limit": 1,
+    "storage.downlinked_without_plumes": 0.5,
+    "storage.drive_bytes": 4 * 10**12,
+    "storage.quality_preference": 1,
+    "storage.reserved_bytes": 4 * 10**11,
+    "storage.stored_without_plumes": 0.5,
+    "tracking.confirmation_distance": 0.012,
+    "tracking.confirmation_time": 5,
+    "tracking.earliest_confirmation": 0.8,
+    "tracking.encounter_separation": 60,
+    "tracking.entry_angle": ENTRY,
+    "tracking.exit_angle": EXIT,
+    "tracking.fastest_rewind": FASTEST,
+    "tracking.largest_smear": 1,
+    "tracking.longest_gap": 15,
+    "tracking.oldest_orbit_data": 604800,
+    "tracking.request_interval": 0.2,
+    "tracking.slowest_rewind": SLOWEST,
+    "tracking.speed_error": 0.1,
+}
 
 
 def changed(**values: object) -> dict[str, object]:
@@ -34,19 +86,26 @@ def bench(values: dict[str, object]) -> Configuration:
     return settings
 
 
-def test_the_real_book_works_on_the_bench_with_the_right_units() -> None:
-    settings = read_card(CARD, read_configuration, allow_test=True)
-    assert float(settings.tracking.exit_angle) == pytest.approx(math.radians(5))
-    assert float(settings.tracking.fastest_rewind) == pytest.approx(math.radians(2))
-    assert float(settings.tracking.confirmation_distance) == 0.012
-    assert settings.storage.stored_without_plumes == 0.5
+def settle(entry: dict[str, object]) -> dict[str, object]:
+    """Accept one value of a book for flight, and take the stand-in where there is no value."""
+    if "status" not in entry:
+        return entry
+    value = entry["bench"] if entry["value"] is None else entry["value"]
+    return {**entry, "value": value, "status": "settled"}
 
 
-def test_the_real_book_cannot_fly_yet() -> None:
-    with pytest.raises(ValueError, match=r"^not settled: calibration\.name, "):
-        make_card(BOOK, read_configuration, Purpose.FLIGHT)
+def test_the_real_book_works_on_the_bench() -> None:
+    card = make_card(BOOK, read_configuration, Purpose.TEST)
+    assert json.loads(card)["settings"].keys() == VALUES.keys()
+    read_card(card, read_configuration, allow_test=True)
     with pytest.raises(ValueError, match="not a flight card"):
-        read_card(CARD, read_configuration, allow_test=False)
+        read_card(card, read_configuration, allow_test=False)
+
+
+def test_the_real_book_can_fly_once_everything_is_settled() -> None:
+    book = json.dumps(json.loads(BOOK, object_hook=settle)).encode()
+    card = make_card(book, read_configuration, Purpose.FLIGHT)
+    read_card(card, read_configuration, allow_test=False)
 
 
 @given(st.sampled_from(sorted(VALUES)))
