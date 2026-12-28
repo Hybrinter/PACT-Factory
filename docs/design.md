@@ -25,7 +25,7 @@ what they share.
 | `ground` | | Commands, and the data that comes down |
 | `training` | | Datasets, training and export of models |
 | `bench` | `world` | The simulated truth |
-| | | The runner for SIL, PIL and HIL tests |
+| | | The runner for SIL, PIL and HIL tests, `uv run pact-bench` |
 
 **To export a part,** take its package and `common`. `bench` also needs `flight` and
 `ground`, because it runs both.
@@ -94,8 +94,11 @@ orbit.
   radians. `uv run pact-card` makes a test card in `build/` and shows its SHA-256. A short code for
   all names and units makes the payload refuse a card for other software.
 - **A card is ready to fly** once its exact bytes have passed every test (DAT-013), at the level that
-  is required today, with the software and the keys of today (DAT-017). The check for that, the
-  hardware tests and their signed results do not exist yet.
+  is required today, with the software and the keys of today (DAT-017). The check for that does not
+  exist yet.
+- **`uv run pact-bench CARD --key KEY` runs the hardware tests,** which are all functions in
+  `tests/acceptance/hardware/`, and signs a result if all pass. Until there is a Jetson it uses a
+  stand-in, takes test cards and signs for the level `sil`, which never counts for flight.
 - **Going back to an earlier card** needs no new test if it passed with the same software. The book
   has to go back too, or the next card would bring the bad values back.
 - **The code that uses a setting takes it as an argument,** in the records of
