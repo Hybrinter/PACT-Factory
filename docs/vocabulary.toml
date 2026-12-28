@@ -14,14 +14,21 @@ not = "The aim, which moves away from it as images show where the plumes really 
 [courier]
 means = "The flight process that owns the link to the ground: commands, uploads and downlink."
 
+[danger]
+means = "The payload may be out of control: a movement that nobody ordered, or three weeks without contact. Such a fault ends every mode but safe mode, every time."
+
 [deadman_timer]
 means = "Puts the payload in safe mode when no valid ground message has arrived for a set time."
 not = "The watchdog, which restarts a process that hangs."
 retired = ["contact_timer", "dead_man_switch"]
 
+[diagnosis_mode]
+means = "One small movement, one search for the reference mark or a few raw images, by order. It then ends in safe mode by itself."
+not = "Initialization, which checks the whole payload after a start."
+
 [disturbance]
 means = "A failure that the payload gets over by itself, without leaving its mode. The ground hears of it."
-not = "A fault, which always leads to safe mode."
+not = "A fault, which ends every mode that it matters to."
 
 [encounter]
 means = "Following whatever plumes are in the image, from the first detection until the gimbal reaches the exit angle or all plumes are lost."
@@ -40,8 +47,12 @@ unit = "Radians"
 retired = ["tracking_end"]
 
 [fault]
-means = "A failure after which the payload must not go on by itself. It always leads to safe mode."
+means = "A failure after which the payload must not go on by itself. It ends every mode that it matters to, and leads to safe mode."
 not = "A disturbance, which the payload handles alone."
+
+[initialization_mode]
+means = "Checks of devices, drives, files and processes, by order, with a search for the reference mark if the position is not known. It ends in safe mode by itself."
+not = "The start of the payload, which leads to safe mode and waits there."
 
 [matched_pair]
 means = "One visible and one SWIR frame of the same scene, exposed at the same moment."
@@ -75,7 +86,7 @@ means = "The gimbal returns to the entry angle after an encounter and takes imag
 retired = ["slew_back"]
 
 [safe_mode]
-means = "No motion and no imaging until the ground commands it: after every start or fault, and when the deadman timer runs out."
+means = "No motion and no imaging until the ground commands it: after every start, after a fault that ends the present mode, and when the deadman timer runs out."
 retired = ["safe_state", "safing_mode"]
 
 [search_mode]

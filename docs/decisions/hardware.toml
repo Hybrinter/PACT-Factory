@@ -80,3 +80,32 @@ question = """
 A limit on speed does not limit the force of a start or stop. The controller has settings for
 acceleration, but its manual contradicts itself about their unit and default. What can the cameras
 take, and what does the stage do on the bench?"""
+
+[HAR-011]
+title = "The boot loader switches to a second copy of the system"
+status = "provisional"
+date = 2026-12-27
+decision = """
+If one copy fails to start several times, the boot loader switches to the other by itself. The
+second copy has the first flight settings, and nothing on board overwrites them. After a switch, the
+ground uploads the last good ones to it."""
+why = """
+A crashed system cannot be trusted to report its own failure. NVIDIA offers such a switch for the
+Jetson."""
+revisit = "A test on our Jetson shows that the switch does not work reliably."
+
+[HAR-012]
+title = "When is a copy of the system broken?"
+status = "open"
+date = 2026-12-27
+question = """
+What has to run before a start counts as good, and how many bad ones cause a switch? Can the second
+copy lie on the imagery drive? How does it learn which ground messages were already handled?"""
+
+[HAR-013]
+title = "What if the two copies hold different software?"
+status = "open"
+date = 2026-12-27
+question = """
+The payload refuses settings made for other software. If software can ever be updated in orbit
+(DAT-008), is the second copy updated too, or is a tested set for its older software kept ready?"""
