@@ -238,3 +238,14 @@ the evidence and compares the software digest with that of the payload."""
 why = """
 The payload accepts any complete card marked for flight, so a mistake at the console could otherwise
 send one that nobody approved."""
+
+[DAT-023]
+title = "How often and how fast can the payload and the ground reach each other?"
+status = "open"
+date = 2026-12-28
+question = """
+Aegis may offer only downloads at set times, so that an answer takes hours or days. Ask when each
+direction is open, for how long and how fast, and whether an urgent order can go up in between."""
+why = """
+A lost chunk, a new card and the end of safe mode each wait for an answer. It also decides how often
+to send health reports, where hourly is the first guess, and what to leave to the logs."""
