@@ -3,12 +3,13 @@ name: Guard
 # Asks the owner to accept each kind of protected change by its own label. See
 # tools/codecheck/guard.py for what is protected, and accept.py for how a label counts.
 #
-# `pull_request_target` runs this file and the guards as they are on `main`, so a pull request
-# cannot change what judges it. The pull request is only read, never run: do not add a step that
-# installs or runs anything from it.
+# `pull_request_target` runs this file as it is on `main`, and the guards as they are on the branch
+# that the pull request targets, so it cannot change what judges it. The pull request is only read,
+# never run: do not add a step that installs or runs anything from it. Only protected branches may
+# be listed below, because this trusts what is on them.
 on:
   pull_request_target:
-    branches: [main]
+    branches: [main, "release/**"]
     types: [opened, reopened, synchronize, labeled, unlabeled]
 
 permissions:
@@ -27,22 +28,24 @@ defaults:
 
 jobs:
   guard:
-    name: Compare protected files with main
+    name: Compare protected files
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       HEAD: ${{ github.event.pull_request.head.sha }}
+      # As `title` in accept.py: a status belongs to a commit, so it has to say for which branch.
+      STATUS: ${{ github.base_ref == 'main' && 'guard' || format('guard ({0})', github.base_ref) }}
     steps:
-      # The status `guard`, not this job, is what `main` requires. Without a success nothing can
+      # This status, not this job, is what the target requires. Without a success nothing can
       # merge, so an earlier success must not stay while this runs, or if it breaks.
       - name: Block until compared
         run: |
-          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f context=guard \
-            -f state=pending -f description="Comparing protected files with main"
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f context="$STATUS" \
+            -f state=pending -f description="Comparing protected files"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.base_ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
