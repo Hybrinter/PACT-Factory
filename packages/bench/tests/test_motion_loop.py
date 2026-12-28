@@ -250,6 +250,16 @@ def test_a_lost_position_ends_a_stow_but_not_the_next_one() -> None:
     assert bench.run(100.0).is_stowed
 
 
+def test_a_position_lost_after_a_search_is_only_that() -> None:
+    bench = Bench(80.0)
+    bench.order(Stow(known=bench.known()))
+    bench.run(105.0)
+    assert bench.report.is_stowed
+    bench.gimbal.cut_power()
+    bench.step()
+    assert bench.kinds() == [GimbalFault.POSITION_LOST]
+
+
 def test_an_order_makes_the_motor_run_again() -> None:
     bench = Bench(80.0)
     bench.gimbal.switch_motor_off("overload")
@@ -280,6 +290,16 @@ def test_one_lost_answer_neither_stops_a_stow_nor_a_search() -> None:
         assert bench.report.problems == ()
         assert bench.degrees() != before or bench.report.is_stowed
         assert bench.run(100.0).is_stowed
+
+
+def test_a_pause_after_one_lost_answer_is_no_silence() -> None:
+    bench = Bench(30.0)
+    bench.order(Stow(known=bench.known()))
+    bench.gimbal.is_silent = True
+    bench.step()
+    bench.gimbal.is_silent = False
+    bench.clock.advance(Seconds(5.0))
+    assert (bench.step().mode, bench.report.faults) == (Mode.STOW, ())
 
 
 def test_a_search_survives_a_short_silence() -> None:
@@ -361,14 +381,14 @@ def test_three_weeks_of_silence_are_one_danger() -> None:
     assert (bench.step().mode, bench.report.last_fault) == (Mode.SAFE, 2)
 
 
-@pytest.mark.parametrize("received_at", [math.nan, -math.inf, -5.0])
+@pytest.mark.parametrize("received_at", [math.nan, math.inf, -math.inf, -5.0])
 def test_a_contact_without_a_usable_time_does_not_count(received_at: float) -> None:
     bench = Bench(87.0)
     bench.run(10.0)
     before = bench.report.contact_time_left
     after = bench.step(GroundContact(received_at_uptime=Seconds(received_at))).contact_time_left
     assert after < before
-    late = bench.step(GroundContact(received_at_uptime=Seconds(math.inf)))
+    late = bench.step(GroundContact(received_at_uptime=Seconds(1e9)))
     assert late.contact_time_left == THREE_WEEKS
 
 
@@ -461,7 +481,12 @@ def test_other_settings_end_observing() -> None:
     bench.ready()
     assert bench.order(observe) == ""
     assert bench.ready().mode is Mode.OBSERVING
-    assert (bench.ready("another digest").mode, bench.kinds()) == (Mode.SAFE, [OtherFault.SETTINGS])
+    expires_at = bench.clock.uptime() + Seconds(100.0)
+    other, same = (
+        ObserverReady(settings_digest=digest, expires_at_uptime=expires_at)
+        for digest in ("another digest", DIGEST)
+    )
+    assert (bench.step(other, same).mode, bench.kinds()) == (Mode.SAFE, [OtherFault.SETTINGS])
 
 
 def test_a_camera_fault_ends_observing_but_no_stow() -> None:
@@ -515,6 +540,7 @@ def test_no_sequence_moves_a_gimbal_that_has_to_rest(
             bench.gimbal.switch_motor_off("overload")
         elif choice == 8:
             bench.gimbal.is_silent = not was_silent
+            bench.step()
         elif choice == 9 and bench.report.mode_order is not None:
             bench.finish(Process.OBSERVER, Process.COURIER)
         elif choice == 10:

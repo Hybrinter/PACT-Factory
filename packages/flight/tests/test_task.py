@@ -92,6 +92,9 @@ def test_a_movement_has_arrived_after_two_angles_at_the_target(one: float, other
     assert note_angles(FRESH, target, None, target, LIMITS) == FRESH
     assert note_angles(FRESH, target, target, None, LIMITS) == FRESH
     assert note_angles(FRESH, None, target, target, LIMITS) == FRESH
+    searching = replace(FRESH, search_since=Seconds(1.0))
+    assert note_angles(searching, None, None, angle, LIMITS) == FRESH
+    assert note_angles(searching, None, angle, None, LIMITS) == searching
     kept = note_angles(replace(FRESH, has_arrived=True), target, Radians(0.0), angle, LIMITS)
     assert kept.has_arrived
 
@@ -106,6 +109,9 @@ def test_a_search_that_takes_too_long_is_a_fault_once(uptime: Seconds) -> None:
         assert kinds(broken(state), task, None, early) == set()
         assert kinds(state, task, KNOWN, early) == set()
         assert kinds(state, replace(task, search_since=None), None, early) == set()
+        late = replace(task, search_since=Seconds(250.0), has_arrived=True)
+        assert kinds(state, late, None, Seconds(300.0)) == {GimbalFault.REFERENCE_NOT_FOUND}
+        assert kinds(broken(state), late, None, Seconds(300.0)) == set()
 
 
 @given(cases, times)

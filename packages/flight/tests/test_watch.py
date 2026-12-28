@@ -97,7 +97,7 @@ def test_a_watch_begins_without_knowledge(uptime: Seconds) -> None:
     assert watch.measured_at == uptime
     assert (watch.angle, watch.rate, watch.running) == (None, 0.0, Order.NOTHING)
     assert (watch.stopped_since, watch.rest_angle, watch.failed_since) == (None, None, None)
-    assert watch.trouble == ""
+    assert (watch.failed_for, watch.trouble) == (0.0, "")
 
 
 @given(angles, angles, st.floats(0.01, 10))
@@ -148,10 +148,21 @@ def test_the_first_failure_in_a_row_counts(first: Seconds, then: Seconds) -> Non
     calm = look(first_watch(Seconds(0.0)), Radians(1.0), 0.0)
     resting = look(note_success(calm, Order.STOP, Seconds(0.0)), Radians(1.0), 1.0)
     failed = note_failure(resting, Order.STOP, "no answer", first)
-    assert (failed.failed_since, failed.trouble) == (first, "no answer")
+    assert (failed.failed_since, failed.failed_for, failed.trouble) == (first, 0.0, "no answer")
     assert (failed.running, failed.rest_angle) == (Order.STOP, resting.rest_angle)
     again = note_failure(failed, MOVE, "nor this time", then)
-    assert (again.failed_since, again.trouble) == (first, "no answer")
+    assert (again.failed_since, again.failed_for) == (first, then - first)
+    assert again.trouble == "no answer"
     assert (again.running, again.stopped_since, again.rest_angle) == (Order.NOTHING, None, None)
     healed = note_success(again, Order.NOTHING, then)
-    assert (healed.failed_since, healed.trouble) == (None, "")
+    assert (healed.failed_since, healed.failed_for, healed.trouble) == (None, 0.0, "")
+
+
+@given(times, times)
+def test_a_lost_order_to_stop_begins_the_rest_as_well(first: Seconds, then: Seconds) -> None:
+    turning = note_success(first_watch(Seconds(0.0)), MOVE, Seconds(0.0))
+    assert note_failure(turning, Order.NOTHING, "no answer", first).stopped_since is None
+    failed = note_failure(turning, Order.STOP, "no answer", first)
+    assert (failed.stopped_since, failed.running) == (first, MOVE)
+    assert note_failure(failed, Order.STOP, "no answer", then).stopped_since == first
+    assert note_success(failed, Order.STOP, then).stopped_since == first

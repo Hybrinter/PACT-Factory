@@ -1,9 +1,10 @@
 """The program that runs `motion`: many short steps, each of which reads, decides and orders."""
 
+import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
-from pact.common.contracts.commands import CommandReply, TakeRawImages
+from pact.common.contracts.commands import CommandReply
 from pact.common.contracts.devices import Clock, DeviceError, Gimbal
 from pact.common.contracts.health import (
     Danger,
@@ -161,6 +162,11 @@ def carry_out(gimbal: Gimbal, order: Move | Order) -> None:
             pass
 
 
+def _lists_motor(state: ModeState) -> bool:
+    """Tell whether the list says that the motor is off."""
+    return any(fault.kind is GimbalFault.MOTOR_OFF for fault in state.faults)
+
+
 class MotionLoop:
     """Holds the gimbal, the mode and the deadman timer between steps."""
 
@@ -202,13 +208,14 @@ class MotionLoop:
         reading, trouble = self._read()
         self._hear(received, uptime)
         self._note_faults(reading, uptime)
+        self._note_other_settings(received, uptime)
         for message in received:
             if isinstance(message, FaultNotice):
-                self._become(hear_notice(self._state, message, uptime))
+                self._become(hear_notice(self._state, message, uptime), uptime)
         if is_over(self._state, self._task, self._watch.angle, uptime, self._limits):
-            self._become(end_task(self._state, uptime))
+            self._become(end_task(self._state, uptime), uptime)
         replies = self._handle_orders(received, uptime)
-        self._command(trouble, uptime)
+        self._command(reading, trouble, uptime)
         return [*replies, self._report(uptime)]
 
     def _read(self) -> tuple[Reading | None, str]:
@@ -222,23 +229,31 @@ class MotionLoop:
         except DeviceError as error:
             return None, f"the gimbal does not answer: {error}"
 
-    def _become(self, state: ModeState) -> None:
-        """Take over a state. If a mode has begun, nothing of the task before it counts."""
+    def _become(self, state: ModeState, uptime: Seconds) -> None:
+        """Take over a state. If a mode has begun, nothing of the task before it counts.
+
+        The motor may run again only if an order has taken its fault off the list.
+        """
         before = self._state
         self._state = state
         begins = (state.mode, state.mode_order, state.mode_since)
-        if begins != (before.mode, before.mode_order, before.mode_since):
-            self._task = new_task(must_clear=False, settings_digest=None)
-            self._watch = replace(self._watch, running=Order.NOTHING)
+        if begins == (before.mode, before.mode_order, before.mode_since):
+            return
+        ready = self._fresh_ready(uptime)
+        self._task = new_task(
+            must_clear=_lists_motor(before) and not _lists_motor(state),
+            settings_digest=None if ready is None else ready.settings_digest,
+        )
+        self._watch = replace(self._watch, running=Order.NOTHING)
 
     def _hear(self, received: Sequence[MotionInput], uptime: Seconds) -> None:
         """Remember contacts, signs of life and finished parts of the present task.
 
-        A contact in the future counts as one now, and one that is not a number not at all.
+        A contact in the future counts as one now, and one without a finite time not at all.
         """
         for message in received:
             match message:
-                case GroundContact():
+                case GroundContact() if math.isfinite(message.received_at_uptime):
                     came_at = min(message.received_at_uptime, uptime)
                     self._last_contact = max(self._last_contact, came_at)
                 case ObserverReady():
@@ -269,11 +284,21 @@ class MotionLoop:
         if has_drifted(self._watch, self._fault_limits):
             found.append((Danger.UNORDERED_MOVEMENT, "the gimbal moved although nobody ordered it"))
             self._watch = rest_anew(self._watch, uptime)
-        if self._has_other_settings(uptime):
-            found.append((OtherFault.SETTINGS, "the observer changed its settings while observing"))
         found.extend(overdue(self._state, self._task, self._watch.angle, uptime, self._limits))
         for kind, text in found:
-            self._become(note_fault(self._state, kind, text, uptime))
+            self._become(note_fault(self._state, kind, text, uptime), uptime)
+
+    def _note_other_settings(self, received: Sequence[MotionInput], uptime: Seconds) -> None:
+        """Notice if the observer has used other settings since observing began, even briefly."""
+        digest = self._task.settings_digest
+        has_changed = any(
+            message.settings_digest != digest and uptime < message.expires_at_uptime
+            for message in received
+            if isinstance(message, ObserverReady)
+        )
+        if has_changed and self._state.mode is Mode.OBSERVING:
+            text = "the observer changed its settings while observing"
+            self._become(note_fault(self._state, OtherFault.SETTINGS, text, uptime), uptime)
 
     def _lasting_faults(
         self, reading: Reading | None, uptime: Seconds
@@ -281,11 +306,7 @@ class MotionLoop:
         """Find the faults that hold right now. They are noted when they begin, not at each step."""
         if contact_time_left(self._last_contact, uptime) <= Seconds(0.0):
             yield Danger.NO_CONTACT, "no message from the ground for three weeks"
-        failed_since = self._watch.failed_since
-        is_silent = failed_since is not None and (
-            uptime - failed_since >= self._fault_limits.longest_silence
-        )
-        if is_silent:
+        if self._watch.failed_for >= self._fault_limits.longest_silence:
             yield GimbalFault.GIMBAL_SILENT, self._watch.trouble
         if reading is not None and reading.motor_fault is not None and not self._task.must_clear:
             yield GimbalFault.MOTOR_OFF, reading.motor_fault
@@ -295,20 +316,10 @@ class MotionLoop:
         ready = self._ready
         return ready if ready is not None and uptime < ready.expires_at_uptime else None
 
-    def _has_other_settings(self, uptime: Seconds) -> bool:
-        """Tell whether the observer uses other settings than when observing began."""
-        ready = self._fresh_ready(uptime)
-        is_observing = self._state.mode is Mode.OBSERVING
-        return (
-            is_observing
-            and ready is not None
-            and ready.settings_digest != self._task.settings_digest
-        )
-
     def _handle_orders(
         self, received: Sequence[MotionInput], uptime: Seconds
     ) -> tuple[CommandReply, ...]:
-        """Carry out or refuse every order. One that may move the gimbal also clears its fault."""
+        """Carry out or refuse every order."""
         ready = self._fresh_ready(uptime)
         readiness = Readiness(
             knows_position=self._watch.angle is not None,
@@ -316,33 +327,46 @@ class MotionLoop:
             limits=self._limits,
         )
         requests = tuple(message for message in received if isinstance(message, ModeRequest))
-        task = self._task
         state, replies = handle_orders(self._state, requests, readiness, uptime)
-        self._become(state)
-        if self._task is not task:
-            keeps_fault = state.mode in {Mode.SAFE, Mode.STANDBY}
-            self._task = new_task(
-                must_clear=not keeps_fault and not isinstance(state.step, TakeRawImages),
-                settings_digest=readiness.settings_digest,
-            )
+        self._become(state, uptime)
         return replies
 
-    def _command(self, trouble: str, uptime: Seconds) -> None:
+    def _clear_motor(self, reading: Reading | None) -> str:
+        """Let the motor run again, if an order wants that and the gimbal has just answered.
+
+        Without an answer, there could be a newer fault that the ground does not know.
+
+        Defaults:
+            A sentence that says what went wrong, instead of an error; empty if nothing did.
+        """
+        if reading is None or not self._task.must_clear:
+            return ""
+        try:
+            if reading.motor_fault is not None:
+                self._gimbal.stop()
+                self._gimbal.clear_fault()
+        except DeviceError as error:
+            return f"the gimbal does not forget its fault: {error}"
+        self._task = replace(self._task, must_clear=False)
+        return ""
+
+    def _command(self, reading: Reading | None, trouble: str, uptime: Seconds) -> None:
         """Give the gimbal its order for this step, and remember whether that worked."""
         situation = Situation(
             mode=self._state.mode,
             target=target_of(self._state, self._limits),
             may_search=may_search(self._state, self._task, uptime, self._limits),
-            has_answer=trouble == "",
+            has_answer=reading is not None,
             angle=self._watch.angle,
             running=self._watch.running,
             has_failed=self._watch.failed_since is not None,
             has_arrived=self._task.has_arrived,
         )
-        order = decide(situation, self._limits)
+        refusal = self._clear_motor(reading)
+        order = Order.STOP if refusal else decide(situation, self._limits)
         if order is Order.FIND_REFERENCE and self._task.search_since is None:
             self._task = replace(self._task, search_since=uptime)
-        trouble = self._try(order) or trouble
+        trouble = self._try(order) or refusal or trouble
         if trouble == "":
             self._watch = note_success(self._watch, order, uptime)
             return
@@ -351,16 +375,12 @@ class MotionLoop:
         self._watch = note_failure(self._watch, order, trouble, uptime)
 
     def _try(self, order: Move | Order) -> str:
-        """Tell the gimbal something. Before a new movement, it first forgets its fault.
+        """Tell the gimbal something.
 
         Defaults:
             A sentence that says what went wrong, instead of an error; empty if nothing did.
         """
         try:
-            if self._task.must_clear:
-                self._gimbal.stop()
-                self._gimbal.clear_fault()
-                self._task = replace(self._task, must_clear=False)
             carry_out(self._gimbal, order)
         except DeviceError as error:
             return f"the gimbal does not take orders: {error}"

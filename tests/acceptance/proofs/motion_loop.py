@@ -22,7 +22,7 @@ from pact.common.contracts.commands import (
     TakeRawImages,
 )
 from pact.common.contracts.devices import Clock, DeviceError, Gimbal
-from pact.common.contracts.health import Mode, OtherFault, Process
+from pact.common.contracts.health import GimbalFault, Mode, OtherFault, Process
 from pact.common.contracts.messages import (
     FaultNotice,
     GroundContact,
@@ -78,11 +78,16 @@ class SilentClock(Clock):
 
 
 class RecordingGimbal(Gimbal):
-    """Remembers every order that could move or stop it. It stays where it is."""
+    """Remembers every order, even one that it refuses. It stays where it is.
+
+    `Order.NOTHING` stands for the order to forget a fault of the motor.
+    """
 
     def __init__(self, angle: Radians | None) -> None:
         self.where = angle
+        self.motor: str | None = None
         self.answers = True
+        self.refuses = False
         self.orders: list[Move | Order] = []
         self.search_rates: list[RadiansPerSecond] = []
 
@@ -94,24 +99,30 @@ class RecordingGimbal(Gimbal):
 
     @override
     def find_reference(self, rate: RadiansPerSecond) -> None:
-        self.orders.append(Order.FIND_REFERENCE)
         self.search_rates.append(rate)
+        self._take(Order.FIND_REFERENCE)
 
     @override
     def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
-        self.orders.append(Move(off_nadir_angle=off_nadir_angle, rate=rate))
+        self._take(Move(off_nadir_angle=off_nadir_angle, rate=rate))
 
     @override
     def stop(self) -> None:
-        self.orders.append(Order.STOP)
+        self._take(Order.STOP)
 
     @override
     def fault(self) -> str | None:
-        return None
+        return self.motor
 
     @override
     def clear_fault(self) -> None:
-        self.orders.append(Order.NOTHING)
+        self._take(Order.NOTHING)
+        self.motor = None
+
+    def _take(self, order: Move | Order) -> None:
+        self.orders.append(order)
+        if self.refuses:
+            raise DeviceError("refused")
 
 
 def situations(mode: Mode) -> list[Situation]:
@@ -195,6 +206,9 @@ def prove_the_gimbal_is_left_alone_only_during_a_search_or_after_one_lost_answer
 
 def prove_a_lost_answer_does_not_stop_a_turning_gimbal(mode: Mode) -> None:
     for situation in situations(mode):
+        is_searching = situation.running is Order.FIND_REFERENCE and situation.may_search
+        if mode in TURNING and not situation.has_arrived and not situation.has_answer:
+            assert not is_searching or decide(situation, LIMITS) is Order.NOTHING
         is_first_loss = not situation.has_answer and not situation.has_failed
         is_turning = mode in TURNING and not situation.has_arrived
         if is_first_loss and is_turning and isinstance(situation.running, Move):
@@ -238,14 +252,35 @@ def prove_the_first_step_only_stops() -> None:
             assert gimbal.search_rates == []
 
 
+class Trial:
+    """A loop after its first step, with its gimbal and its clock at hand."""
+
+    def __init__(self, angle: Radians | None, motor: str | None = None) -> None:
+        self.gimbal, self.clock = RecordingGimbal(angle), SilentClock()
+        self.gimbal.motor = motor
+        self.loop = MotionLoop(devices_with(self.gimbal, self.clock), START)
+        self.report = self.step()
+
+    def step(self, *messages: MotionInput, after: float = 0.05) -> MotionReport:
+        self.gimbal.orders.clear()
+        self.clock.now += Seconds(after)
+        *_, report = self.loop.step(messages)
+        assert isinstance(report, MotionReport)
+        self.report = report
+        return report
+
+    def begin(self, mode: Mode) -> None:
+        known = Knowledge(start=START, fault_number=self.report.last_fault)
+        command = Stow(known=known) if mode is Mode.STOW else Initialize(known=known)
+        assert self.step(ModeRequest(number=5, command=command)).mode is mode
+
+
 def prove_a_stow_needs_only_one_valid_order() -> None:
-    known = Knowledge(start=START, fault_number=0)
-    for angle in ANGLES:
-        gimbal = RecordingGimbal(angle)
-        loop = MotionLoop(devices_with(gimbal, SilentClock()), START)
-        loop.step([ModeRequest(number=5, command=Stow(known=known))])
-        assert gimbal.orders[:2] == [Order.STOP, Order.NOTHING]
-        (order,) = gimbal.orders[2:]
+    for angle, motor in product(ANGLES, (None, "overload")):
+        trial = Trial(angle, motor)
+        trial.begin(Mode.STOW)
+        *before, order = trial.gimbal.orders
+        assert before == ([] if motor is None else [Order.STOP, Order.NOTHING])
         if angle is None:
             assert order is Order.FIND_REFERENCE
         else:
@@ -253,17 +288,62 @@ def prove_a_stow_needs_only_one_valid_order() -> None:
             assert order == limit_move(wanted, angle, STOW_RATE, LIMITS)
 
 
-def prove_the_order_for_safe_mode_stops_even_a_silent_gimbal() -> None:
-    known = Knowledge(start=START, fault_number=0)
-    turning: tuple[ModeCommand, ...] = (Stow(known=known), Initialize(known=known))
-    for command, angle, answers in product(turning, (None, MIDDLE), BOTH):
-        gimbal, clock = RecordingGimbal(angle), SilentClock()
-        loop = MotionLoop(devices_with(gimbal, clock), START)
-        loop.step([ModeRequest(number=5, command=command)])
-        gimbal.answers = answers
-        gimbal.orders.clear()
-        clock.now = Seconds(1000.05)
-        *_, report = loop.step([ModeRequest(number=1, command=EnterSafeMode())])
-        assert gimbal.orders == [Order.STOP]
-        assert isinstance(report, MotionReport)
-        assert report.mode is Mode.SAFE
+def prove_a_motor_fault_that_the_ground_cannot_know_is_not_cleared() -> None:
+    for mode, angle in product((Mode.STOW, Mode.INITIALIZATION), (None, MIDDLE)):
+        trial = Trial(angle)
+        trial.gimbal.motor, trial.gimbal.answers = "overload", False
+        trial.begin(mode)
+        assert trial.gimbal.orders == [Order.STOP]
+        trial.gimbal.answers = True
+        (fault,) = trial.step().faults
+        assert fault.kind is GimbalFault.MOTOR_OFF
+        assert trial.gimbal.orders == [Order.STOP]
+
+
+def prove_an_initialization_never_moves_a_gimbal_that_knows_its_position() -> None:
+    trial = Trial(MIDDLE)
+    trial.begin(Mode.INITIALIZATION)
+    for _ in range(130):
+        assert trial.gimbal.orders == [Order.STOP]
+        trial.step(after=1.0)
+    assert trial.report.mode is Mode.SAFE
+
+
+def prove_a_search_is_ordered_once_and_stopped_when_its_time_is_up() -> None:
+    for mode, answers in product((Mode.STOW, Mode.INITIALIZATION), BOTH):
+        trial = Trial(None)
+        trial.begin(mode)
+        assert trial.gimbal.orders == [Order.FIND_REFERENCE]
+        trial.gimbal.answers = answers
+        trial.step()
+        trial.gimbal.answers = True
+        assert trial.gimbal.orders == []
+        for _ in range(98):
+            trial.step(after=1.0)
+            assert trial.gimbal.orders == []
+        for _ in range(5):
+            trial.step(after=2.0)
+            assert trial.gimbal.orders == [Order.STOP]
+            assert trial.report.faults[0].kind is GimbalFault.REFERENCE_NOT_FOUND
+
+
+def prove_a_gimbal_that_refuses_to_move_is_told_to_stop() -> None:
+    trial = Trial(MIDDLE)
+    trial.gimbal.refuses = True
+    trial.begin(Mode.STOW)
+    for _ in range(5):
+        trial.step()
+        assert trial.gimbal.orders[-1] is Order.STOP
+
+
+def prove_the_order_for_safe_mode_stops_even_a_silent_gimbal_at_every_step() -> None:
+    modes = (Mode.STOW, Mode.INITIALIZATION)
+    for mode, angle, answers, refuses in product(modes, (None, MIDDLE), BOTH, BOTH):
+        trial = Trial(angle)
+        trial.begin(mode)
+        trial.gimbal.answers, trial.gimbal.refuses = answers, refuses
+        trial.step(ModeRequest(number=1, command=EnterSafeMode()))
+        for _ in range(30):
+            assert trial.gimbal.orders == [Order.STOP]
+            assert trial.report.mode is Mode.SAFE
+            trial.step()

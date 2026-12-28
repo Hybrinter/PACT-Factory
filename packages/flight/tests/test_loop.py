@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 
 from pact.common.contracts.commands import EnterSafeMode, Knowledge, Stow
 from pact.common.contracts.devices import Clock, DeviceError, Gimbal
-from pact.common.contracts.health import Mode
+from pact.common.contracts.health import Danger, Mode
 from pact.common.contracts.messages import ModeRequest, MotionReport
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
 from pact.flight.motion.limits import Limits, Move, limit_move
@@ -50,6 +50,8 @@ class Listener(Gimbal):
     """Writes down what it is told, and refuses what is in `refused`."""
 
     def __init__(self) -> None:
+        self.where = Radians(0.5)
+        self.motor: str | None = None
         self.told: list[str] = []
         self.refused: set[str] = set()
         self.moves: list[Move] = []
@@ -62,11 +64,11 @@ class Listener(Gimbal):
 
     @override
     def angle(self) -> Radians | None:
-        return Radians(0.5)
+        return self.where
 
     @override
     def fault(self) -> str | None:
-        return None
+        return self.motor
 
     @override
     def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
@@ -85,6 +87,7 @@ class Listener(Gimbal):
     @override
     def clear_fault(self) -> None:
         self._hear("clear")
+        self.motor = None
 
 
 class Hand(Clock):
@@ -171,27 +174,77 @@ class Pair:
         assert isinstance(report, MotionReport)
         return report
 
-    def stow(self) -> MotionReport:
-        known = Knowledge(start="start", fault_number=0)
+    def stow(self, fault_number: int = 0) -> MotionReport:
+        known = Knowledge(start="start", fault_number=fault_number)
         return self.step(ModeRequest(number=1, command=Stow(known=known)))
+
+
+def test_a_stow_moves_at_once_if_the_motor_works() -> None:
+    pair = Pair()
+    pair.stow()
+    assert pair.gimbal.told == ["move"]
 
 
 def test_a_stow_stops_and_clears_before_it_moves() -> None:
     pair = Pair()
-    pair.stow()
+    pair.gimbal.motor = "overload"
+    assert pair.step().last_fault == 1
+    pair.stow(fault_number=1)
     assert pair.gimbal.told == ["stop", "clear", "move"]
     pair.step()
     assert pair.gimbal.told == ["move"]
+    pair.gimbal.motor = "overload again"
+    report = pair.step()
+    assert (report.mode, report.last_fault, pair.gimbal.told) == (Mode.SAFE, 2, ["stop"])
 
 
 def test_clearing_is_repeated_until_it_works_and_nothing_moves_before() -> None:
     pair = Pair()
+    pair.gimbal.motor = "overload"
+    pair.step()
     pair.gimbal.refused = {"clear"}
-    pair.stow()
-    assert pair.gimbal.told == ["stop", "clear"]
+    (problem,) = pair.stow(fault_number=1).problems
+    assert problem.text == "the gimbal does not forget its fault: clear was lost"
+    assert pair.gimbal.told == ["stop", "clear", "stop"]
     pair.gimbal.refused = set()
     assert pair.step().problems == ()
     assert pair.gimbal.told == ["stop", "clear", "move"]
+
+
+def test_a_motor_that_recovers_by_itself_can_fail_anew() -> None:
+    pair = Pair()
+    pair.gimbal.motor = "overload"
+    pair.step()
+    pair.gimbal.refused = {"clear"}
+    pair.stow(fault_number=1)
+    pair.gimbal.motor = None
+    assert pair.step().faults == ()
+    pair.gimbal.motor = "overload"
+    assert (pair.step().mode, pair.gimbal.told) == (Mode.SAFE, ["stop"])
+
+
+def test_a_lost_order_to_clear_does_not_hide_a_push() -> None:
+    pair = Pair()
+    pair.gimbal.motor = "overload"
+    for _ in range(10):
+        pair.step()
+    pair.gimbal.refused = {"clear"}
+    pair.stow(fault_number=1)
+    pair.gimbal.where += Radians(0.02)
+    report = pair.step()
+    assert [fault.kind for fault in report.faults] == [Danger.UNORDERED_MOVEMENT]
+    assert (report.mode, pair.gimbal.told) == (Mode.SAFE, ["stop"])
+
+
+def test_a_gimbal_that_turns_on_in_safe_mode_is_a_danger() -> None:
+    pair = Pair()
+    pair.stow()
+    pair.gimbal.refused = {"stop"}
+    pair.step(ModeRequest(number=2, command=EnterSafeMode()))
+    for _ in range(12):
+        pair.gimbal.where += Radians(0.002)
+        report = pair.step()
+    assert [fault.kind for fault in report.faults] == [Danger.UNORDERED_MOVEMENT]
 
 
 def test_the_gimbal_is_stopped_after_the_second_lost_order() -> None:

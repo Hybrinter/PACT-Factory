@@ -73,9 +73,11 @@ class Watch:
         measured_at: When the newest answer came, or when `motion` started.
         failed_since: The first of the latest steps in a row in which the gimbal did not answer or
             did not take its order; nothing if the last step went well.
+        failed_for: How long after that the latest of these steps was; 0 if the last went well.
         trouble: What went wrong in that step; empty if all is well.
         running: The last order that the gimbal took since the mode began. `NOTHING` if none.
-        stopped_since: Since when it has been told only to stop, or nothing if it may turn.
+        stopped_since: Since when it has been told only to stop, even if it did not take that, or
+            nothing if it may turn.
         rest_angle: Where it came to rest after that, or nothing if it still had time to brake.
     """
 
@@ -83,6 +85,7 @@ class Watch:
     rate: RadiansPerSecond
     measured_at: Seconds
     failed_since: Seconds | None
+    failed_for: Seconds
     trouble: str
     running: Move | Order
     stopped_since: Seconds | None
@@ -103,6 +106,7 @@ def first_watch(uptime: Seconds) -> Watch:
         rate=RadiansPerSecond(0.0),
         measured_at=uptime,
         failed_since=None,
+        failed_for=Seconds(0.0),
         trouble="",
         running=Order.NOTHING,
         stopped_since=None,
@@ -199,7 +203,7 @@ def note_success(watch: Watch, order: Move | Order, uptime: Seconds) -> Watch:
     Returns:
         A watch without trouble. `NOTHING` changes neither what is running nor since when it rests.
     """
-    worked = replace(watch, failed_since=None, trouble="")
+    worked = replace(watch, failed_since=None, failed_for=Seconds(0.0), trouble="")
     if order is Order.NOTHING:
         return worked
     is_stop = order is Order.STOP
@@ -223,14 +227,18 @@ def note_failure(watch: Watch, order: Move | Order, trouble: str, uptime: Second
 
     Returns:
         A watch that remembers the first failure in a row. After a lost order to turn, the gimbal
-        may be turning.
+        may be turning. After a lost order to stop, it still has to be at rest soon.
     """
     may_turn = order not in {Order.NOTHING, Order.STOP}
+    is_first_stop = order is Order.STOP and watch.stopped_since is None
+    stopped_since = uptime if is_first_stop else watch.stopped_since
+    failed_since = uptime if watch.failed_since is None else watch.failed_since
     return replace(
         watch,
-        failed_since=uptime if watch.failed_since is None else watch.failed_since,
+        failed_since=failed_since,
+        failed_for=uptime - failed_since,
         trouble=watch.trouble or trouble,
         running=Order.NOTHING if may_turn else watch.running,
-        stopped_since=None if may_turn else watch.stopped_since,
+        stopped_since=None if may_turn else stopped_since,
         rest_angle=None if may_turn else watch.rest_angle,
     )

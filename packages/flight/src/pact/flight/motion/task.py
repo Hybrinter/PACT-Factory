@@ -20,7 +20,7 @@ class Task:
     """What has happened since the present mode began. Every mode begins with a new one.
 
     Attributes:
-        search_since: When the first search was ordered, or nothing if none was.
+        search_since: When the first search was ordered, or nothing if none was or it is over.
         has_arrived: Whether the movement has ended at its target. From then on the gimbal is only
             told to stop, so that a push counts as a movement that nobody ordered.
         must_clear: Whether the gimbal still has to be told to forget its fault.
@@ -116,7 +116,7 @@ def note_angles(
     angle: Radians | None,
     limits: Limits,
 ) -> Task:
-    """Find out whether the movement has ended.
+    """Find out whether the search or the movement has ended.
 
     Args:
         task: Of the present mode.
@@ -126,9 +126,12 @@ def note_angles(
         limits: Those of the gimbal.
 
     Returns:
-        A task that has arrived if both angles are at the target. One is not enough, as the gimbal
-        may only be passing. Once it has arrived, it stays so.
+        A task without a search if the angle is known. It has arrived if both angles are at the
+        target. One is not enough, as the gimbal may only be passing. Once it has arrived, it stays
+        so.
     """
+    if angle is not None:
+        task = replace(task, search_since=None)
     if target is None or before is None or angle is None:
         return task
     is_there = max(abs(before - target), abs(angle - target)) <= limits.tolerance
@@ -167,10 +170,11 @@ def overdue(
         Each fault with a sentence for the operator. Once a fault is listed, it ends the search or
         the mode, so it does not come again.
     """
-    is_searching = task.search_since is not None and angle is None
-    if is_searching and not _is_broken(state) and not may_search(state, task, uptime, limits):
+    is_late = _is_late(state, uptime)
+    is_lost = angle is None and _searches(state) and not _is_broken(state)
+    if is_lost and (is_late or not may_search(state, task, uptime, limits)):
         yield GimbalFault.REFERENCE_NOT_FOUND, "the search for the reference mark took too long"
-    if not _is_late(state, uptime):
+    if not is_late:
         return
     if target_of(state, limits) is not None and not task.has_arrived:
         yield GimbalFault.NOT_ARRIVED, "the gimbal did not reach its target in time"
