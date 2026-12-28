@@ -116,6 +116,15 @@ ignore = [
 "tests/acceptance/proofs/**" = [
     "TC", # `proof` reads the types of the inputs when it runs
 ]
+# These run git and ssh-keygen, with arguments of our own. Nothing that flies may.
+"packages/{bench/src/pact/bench/bench_run,ground/src/pact/ground/checkout,ground/src/pact/ground/evidence}.py" = [
+    "S603",
+    "S607", # found on the PATH, as they are elsewhere on each machine
+]
+"packages/{bench,ground}/tests/**" = [
+    "S603", # they prepare repositories, keys and signatures for the above
+    "S607",
+]
 "tools/**" = [
     "INP001", # scripts, not packages
     "S603",   # they run fixed commands
@@ -138,7 +147,7 @@ convention = "google"
 exclude = ["specs/**"]
 
 [tool.codespell]
-skip = "uv.lock,.git,.venv"
+skip = "uv.lock,.git,.venv,./cards"
 
 # --- Types ------------------------------------------------------------------------------------
 
