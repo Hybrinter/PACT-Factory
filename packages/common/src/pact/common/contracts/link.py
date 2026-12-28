@@ -7,7 +7,7 @@ The checksum finds damage, not forgery: keeping strangers out is not the task of
 from dataclasses import dataclass
 
 from pact.common.contracts.commands import Command, CommandReply
-from pact.common.contracts.health import HealthReport
+from pact.common.contracts.health_report import HealthReport
 from pact.common.contracts.images import ImageRecord
 from pact.common.contracts.messages import EncounterReport
 from pact.common.contracts.transfers import Announcement, Chunk, Receipt

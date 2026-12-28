@@ -156,13 +156,15 @@ outdated. Clearing them one by one would cost a contact each."""
 [SAF-017]
 title = "A restart does not erase what went wrong before it"
 status = "settled"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
-The courier stores the list of faults whenever it changes. After a restart it reports the last one
-beside the new, empty list."""
+The courier stores the list of faults whenever it changes. After a restart it reports the faults of
+all earlier starts beside the new, empty list: each kind once, with its date and the start in which
+it last happened. They stay until observing begins."""
 why = """
-If the cameras moved without an order and `motion` then crashed, the ground would otherwise see an
-empty list and move them again."""
+If the cameras moved without an order and `motion` then crashed twice, the ground would otherwise
+see an empty list. An order to observe names the present start, which only a report can tell."""
+code = ["pact.common.contracts.health_report.EarlierFault"]
 
 [SAF-018]
 title = "Initialization finds the gimbal's position and checks the payload"
