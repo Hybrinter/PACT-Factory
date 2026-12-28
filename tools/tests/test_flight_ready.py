@@ -36,8 +36,13 @@ def settled(entry: dict[str, object]) -> dict[str, object]:
     return entry
 
 
-OPEN = (ROOT / flight_ready.BOOK).read_bytes()
-BOOK = json.dumps(json.loads(OPEN, object_hook=settled)).encode()
+def provisional(entry: dict[str, object]) -> dict[str, object]:
+    """Pretend that no setting is settled."""
+    return entry | {"status": "provisional"} if "status" in entry else entry
+
+
+BOOK = json.dumps(json.loads((ROOT / flight_ready.BOOK).read_bytes(), object_hook=settled)).encode()
+OPEN = json.dumps(json.loads(BOOK, object_hook=provisional)).encode()
 CARD = make_card(BOOK, read_configuration, Purpose.FLIGHT)
 DIGEST = hashlib.sha256(CARD).hexdigest()
 PATH = card_path(DIGEST)
