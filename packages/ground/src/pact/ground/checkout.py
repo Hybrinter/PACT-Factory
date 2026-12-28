@@ -4,6 +4,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+RELEASES = "refs/remotes/origin/release/"
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Checkout:
@@ -45,3 +47,22 @@ def read_checkout(root: Path) -> Checkout:
     if changed:
         raise ValueError(f"commit or remove these first:\n{changed.rstrip()}")
     return Checkout(commit=commit, files={path: (root / path).read_bytes() for path in paths})
+
+
+def release_branches(root: Path) -> tuple[str, ...]:
+    """List the release branches whose newest version is checked out.
+
+    Args:
+        root: The folder of the repository. Git knows only what the last `git fetch` brought.
+
+    Returns:
+        Names on GitHub, such as `release/1.0`. Nothing if this is another version.
+
+    Raises:
+        ValueError: If this is no repository.
+    """
+    listing = ["for-each-ref", "--points-at", "HEAD", "--format=%(refname:lstrip=3)", RELEASES]
+    try:
+        return tuple(_git(root, *listing).split())
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"{root} is no repository with a commit") from error
