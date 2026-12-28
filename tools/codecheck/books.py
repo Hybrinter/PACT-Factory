@@ -11,7 +11,8 @@ RECORD   It holds exactly the settings of the record, and the meanings are those
 SHAPE    Each setting has the fields that its status needs, and no others.
 LONG     No text is longer than its limit. If one is, keep what matters most.
 VALUE    The value fits the type in the code, and the unit is the only one for this setting.
-SOURCE   The source says what kind it is and where to find it. What it names exists.
+SOURCE   The source says what kind it is and where to find it. What it names exists. A few values
+         are settled only by a measurement, whose report is in this repository.
 
 It cannot tell whether a value is right, or whether a source really says so. The exit code is 0 when
 nothing was found, 1 when something was, and 2 when only some of the books exist. It is also 0 while
@@ -66,7 +67,11 @@ ALLOWED = {
     "settled": {"test", "revisit", "decision"},
 }
 GUESS = "assumed"
-KINDS = ("owner", "measured", "simulated", "computed", "document", GUESS)
+MEASURED = "measured"
+KINDS = ("owner", MEASURED, "simulated", "computed", "document", GUESS)
+WEAK = (GUESS, "simulated")
+# Wrong, these can delete images or overheat a camera. Only a measurement settles them (DAT-021).
+TO_MEASURE = ("flight.storage.reserved_bytes", "flight.imaging.largest_duty")
 NO_UNIT = "none"
 UNITS = {
     "Radians": ("deg",),
@@ -225,6 +230,23 @@ def values(name: str, setting: Fields, kind: str) -> list[str]:
     return found
 
 
+def weak(book: Fields) -> tuple[list[str], int]:
+    """List the settled values of a book that rest on a guess or a simulation, and count all."""
+    entries = {name: cast("Fields", s) for name, s in settings(book).items() if isinstance(s, dict)}
+    settled = {name: s for name, s in entries.items() if s.get("status") == "settled"}
+    kinds = {name: str(s.get("source")).partition(":")[0].strip() for name, s in settled.items()}
+    return [name for name, kind in kinds.items() if kind in WEAK], len(settled)
+
+
+def unmeasured(name: str, setting: Fields) -> list[str]:
+    """Say if a value is settled without the measurement that it needs."""
+    kind, _, place = (part.strip() for part in str(setting.get("source", "")).partition(":"))
+    reported = kind == MEASURED and "/" in place and "://" not in place
+    if name not in TO_MEASURE or setting.get("status") != "settled" or reported:
+        return []
+    return [f"only a measurement settles this: `{MEASURED}: ` and its report in this repository"]
+
+
 def sources(root: Path, setting: Fields, known: set[str]) -> list[str]:
     """Say what is wrong with the source, and which tests, files and decisions do not exist."""
     kind, _, place = (part.strip() for part in str(setting.get("source", "")).partition(":"))
@@ -259,7 +281,7 @@ def complete(book: Fields, code: dict[str, Described]) -> Fields:
         if (said := code.get(name.removeprefix("."))) and said.meaning:
             fields = {**fields, "meaning": said.meaning}
         first = [key for key in FIELDS if key in fields]
-        return {key: fields[key] for key in [*first, *(fields.keys() - {*first})]}
+        return {key: fields[key] for key in dict.fromkeys([*first, *fields])}
 
     return cast("Fields", ordered(book, "")) if book else book
 
@@ -309,6 +331,7 @@ def check_book(root: Path, book: str, known: set[str]) -> list[Finding]:
                 ("LONG", lengths(fields)),
                 ("VALUE", values(f"{book}.{name}", fields, said.kind)),
                 ("SOURCE", sources(root, fields, known)),
+                ("SOURCE", unmeasured(f"{book}.{name}", fields)),
             ]
         line = line_of(text, name)
         found += [

@@ -95,6 +95,12 @@ protected:
   - "config/**" # the settings, and below what they mean and how they are read
   - "packages/common/src/pact/common/contracts/configuration.py"
   - "packages/common/src/pact/common/settings_file.py"
+  - "cards/**" # flight cards and their evidence, and below what judges them
+  - "packages/common/src/pact/common/software.py"
+  - "packages/ground/src/pact/ground/checkout.py"
+  - "packages/ground/src/pact/ground/evidence.py"
+  - "packages/ground/src/pact/ground/readiness.py"
+  - "packages/ground/src/pact/ground/software.py"
   - "pyproject.toml"
   - "uv.lock"
   - "**/pyproject.toml"

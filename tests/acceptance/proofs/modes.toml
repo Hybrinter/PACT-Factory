@@ -1,0 +1,144 @@
+# Which mode follows from which event (SAF-020). The owner approves every change of this table.
+# A proof compares each cell with the code of `motion`. The payload never reads this file.
+#
+# A cell is the next mode, "stays", or "refused", which is for orders only.
+
+[start_of_motion]
+means = "The process `motion` starts, after a power cut, a crash or a restart."
+initialization = "safe"
+safe = "safe"
+standby = "safe"
+stow = "safe"
+observing = "safe"
+diagnosis = "safe"
+why = "A restart must not lead to anything by itself (SAF-001)."
+
+[checks_over]
+means = "Every check of the initialization has answered, or its time is up."
+initialization = "safe"
+safe = "stays"
+standby = "stays"
+stow = "stays"
+observing = "stays"
+diagnosis = "stays"
+why = "A silent part becomes a fault and must not keep the ground waiting."
+
+[diagnosis_over]
+means = "The one movement or the images of a diagnosis are finished, or their time is up."
+initialization = "stays"
+safe = "stays"
+standby = "stays"
+stow = "stays"
+observing = "stays"
+diagnosis = "safe"
+why = "Each step needs an order of its own."
+
+[danger]
+means = "Movement that nobody ordered, or three weeks without contact."
+initialization = "safe"
+safe = "stays"
+standby = "safe"
+stow = "safe"
+observing = "safe"
+diagnosis = "safe"
+why = "Nothing may go on after a danger (SAF-007)."
+
+[new_gimbal_fault]
+means = "The gimbal fails in a way that is not on the list yet."
+initialization = "stays"
+safe = "stays"
+standby = "safe"
+stow = "safe"
+observing = "safe"
+diagnosis = "safe"
+why = "A stow cannot go on without the gimbal. In an initialization only the search ends, and the other checks go on."
+
+[new_other_fault]
+means = "Camera, model, settings, heat and so on, not on the list yet."
+initialization = "stays"
+safe = "stays"
+standby = "safe"
+stow = "stays"
+observing = "safe"
+diagnosis = "safe"
+why = "Turning the cameras to ram needs none of these (SAF-005)."
+
+[listed_fault]
+means = "A fault that is already on the list is noticed again."
+initialization = "stays"
+safe = "stays"
+standby = "stays"
+stow = "stays"
+observing = "safe"
+diagnosis = "stays"
+why = "The ground knew it when it gave the order. Observing begins with an empty list."
+
+[order_safe]
+means = "The ground orders safe mode. No proof is needed."
+initialization = "safe"
+safe = "stays"
+standby = "safe"
+stow = "safe"
+observing = "safe"
+diagnosis = "safe"
+why = "Stopping must always work."
+
+[order_initialization]
+means = "The ground orders the checks and the search for the position, and has seen every fault."
+initialization = "stays"
+safe = "initialization"
+standby = "refused"
+stow = "refused"
+observing = "refused"
+diagnosis = "refused"
+why = "It may move the gimbal, so it begins only by order and only from safe mode (SAF-018)."
+
+[order_standby]
+means = "The ground orders standby, and has seen every fault."
+initialization = "refused"
+safe = "standby"
+standby = "stays"
+stow = "refused"
+observing = "refused"
+diagnosis = "refused"
+why = "Everything is stopped first, and faults of that show in safe mode (SAF-015)."
+
+[order_stow]
+means = "The ground orders a stow, and has seen every danger and gimbal fault."
+initialization = "refused"
+safe = "stow"
+standby = "stow"
+stow = "stays"
+observing = "stow"
+diagnosis = "stow"
+why = "It may be needed for an EVA, so it does not wait for an initialization (SAF-005)."
+
+[order_observe]
+means = "The ground orders observing and has seen every fault. An initialization was completed since the start, the position is known, and the observer is ready with the named settings."
+initialization = "refused"
+safe = "observing"
+standby = "observing"
+stow = "observing"
+observing = "stays"
+diagnosis = "refused"
+why = "The settings have to be those that the ground expects (DAT-009)."
+
+[order_diagnosis]
+means = "The ground orders one movement or a few images, and has seen every fault. An initialization was completed since the start."
+initialization = "refused"
+safe = "diagnosis"
+standby = "refused"
+stow = "refused"
+observing = "refused"
+diagnosis = "refused"
+why = "A small step after a fault, before a whole stow is tried (SAF-019)."
+
+[order_not_valid]
+means = "Any order except the one for safe mode, if something that it needs is missing: most often because its sender did not know the situation."
+initialization = "refused"
+safe = "refused"
+standby = "refused"
+stow = "refused"
+observing = "refused"
+diagnosis = "refused"
+why = "An old order must not move the cameras when nobody expects it (SAF-013)."

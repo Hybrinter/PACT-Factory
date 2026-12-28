@@ -147,6 +147,33 @@ def test_what_a_setting_may_not_say(tmp_path: Path, gap: Fields, said: str) -> N
     assert found[0].startswith(said)
 
 
+@pytest.mark.parametrize(
+    ("status", "source", "problems"),
+    [
+        ("settled", "measured: docs/report.md#table 2", 0),
+        ("settled", "measured: on the bench", 1),
+        ("settled", "measured: https://example.org/a", 1),
+        ("settled", "owner: it is fine", 1),
+        ("settled", "simulated: docs/report.md", 1),
+        ("provisional", "owner: it is fine", 0),
+    ],
+)
+def test_some_values_need_a_measurement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: str, source: str, problems: int
+) -> None:
+    content = book(status=status, source=source)
+    assert messages(tmp_path, content) == []
+    monkeypatch.setattr(books, "TO_MEASURE", ("flight.inner.gap",))
+    said = [found for found in messages(tmp_path, content) if "only a measurement" in found]
+    assert len(said) == problems
+
+
+def test_every_value_that_needs_a_measurement_exists() -> None:
+    root = Path(__file__).resolve().parents[2]
+    names = {f"{name}.{setting}" for name in books.RECORDS for setting in books.in_code(root, name)}
+    assert set(books.TO_MEASURE) <= names
+
+
 @pytest.mark.parametrize("name", ["unit", "source", "reason", "revisit"])
 def test_no_field_may_be_left_out(tmp_path: Path, name: str) -> None:
     said = f"SHAPE inner.gap: a value that is provisional needs `{name}`"

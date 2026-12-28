@@ -1,0 +1,8 @@
+# What a flight card on this branch needs. DAT-014 and DAT-017 say why.
+
+# What the hardware tests have to run on: "hil" is a real Jetson with the real stage and cameras,
+# "pil" a real Jetson with simulated ones. The owner changes it once, at launch.
+required_level = "hil"
+
+# The digest of the software in orbit, which no pull request may change then. Empty before launch.
+software_in_orbit = ""

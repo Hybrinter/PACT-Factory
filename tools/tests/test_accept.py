@@ -30,6 +30,7 @@ class PullRequest:
         self.labels: set[str] = set()
         self.statuses: dict[str, list[dict[str, Any]]] = {}
         self.fail_on = ""
+        self.number, self.target = 7, "main"
         self.git("init", "--quiet", "--initial-branch", "main")
         for name, text in FILES.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -68,8 +69,8 @@ class PullRequest:
 
     def happen(self, action: str, sender: str = AGENT, attempt: str = "1", **more: object) -> int:
         """Run the workflow for an event."""
-        head = {"head": {"sha": self.head}}
-        event = {"action": action, "number": 7, "pull_request": head, **more}
+        about = {"head": {"sha": self.head}, "base": {"ref": self.target}}
+        event = {"action": action, "number": self.number, "pull_request": about, **more}
         path = self.root / ".git/event.json"
         path.write_text(json.dumps({**event, "sender": {"login": sender}}), encoding="utf-8")
         with pytest.MonkeyPatch.context() as patch:
@@ -280,6 +281,44 @@ def test_a_label_that_cannot_be_removed_still_counts_for_nothing(accepted: PullR
     assert accepted.says()["decision-guard"].startswith("failure")
 
 
+def test_an_acceptance_counts_only_for_its_own_pull_request(accepted: PullRequest) -> None:
+    accepted.number = 8
+    accepted.label(DECISION.label, AGENT)
+    assert accepted.says()["decision-guard"].startswith("failure")
+
+
+def test_a_release_branch_has_statuses_of_its_own(accepted: PullRequest) -> None:
+    accepted.git("update-ref", "refs/remotes/origin/release/1.0", accepted.head)
+    before = accepted.says()
+    accepted.target = "release/1.0"
+    accepted.happen("opened")
+    own = "guard (release/1.0)"
+    assert accepted.says() == before | {own: "success: Nothing protected changed"}
+    accepted.push(plan="[SAF-001]\na = 3\n")
+    accepted.label(DECISION.label)
+    assert accepted.says() == {
+        "decision-guard (release/1.0)": "success: Accepted: SAF-001",
+        own: "success: Accepted: decision-guard",
+    }
+    accepted.fail_on = "GET commits"
+    assert accepted.happen("reopened") == 2
+    assert accepted.says()[own].startswith("error")
+    assert "guard" not in accepted.says()
+
+
+def test_no_label_helps_a_card_that_is_not_ready(
+    accepted: PullRequest, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (accepted.root / "cards").mkdir()
+    (accepted.root / "cards/flight-00000000.json").write_text("{}", encoding="utf-8")
+    accepted.push(check=FILES[CHECK])
+    accepted.label("flight-change")
+    says = accepted.says()
+    assert says["flight-guard"] == "success: Accepted: flight-00000000.json"
+    assert says["guard"].startswith("failure: No label accepts this: cards/ exists only")
+    assert "## No label accepts this\n```\ncards/ exists only" in capsys.readouterr().out
+
+
 def test_a_long_list_is_cut_to_what_fits() -> None:
     names = [f"SAF-{number:03}" for number in range(40)]
     text = accept.fit("Changed: ", names, ". Undo")
@@ -290,4 +329,4 @@ def test_a_long_list_is_cut_to_what_fits() -> None:
 
 
 def test_every_guard_has_a_name_and_label_of_its_own() -> None:
-    assert len({guard.name for guard in GUARDS}) == len({guard.label for guard in GUARDS}) == 6
+    assert len({guard.name for guard in GUARDS}) == len({guard.label for guard in GUARDS}) == 7
