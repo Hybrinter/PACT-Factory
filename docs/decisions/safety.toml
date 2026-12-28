@@ -231,3 +231,15 @@ date = 2026-12-27
 question = """
 How far or how fast must the gimbal turn without an order, so that noise of the sensor or an
 astronaut's touch is no danger? Measure the noise at rest, then choose a limit clearly above it."""
+
+[SAF-025]
+title = "A stow that takes 5 minutes has failed"
+status = "settled"
+date = 2026-12-28
+decision = """
+If the cameras do not face ram 5 minutes after the order, the gimbal stops, the payload lists a
+fault of the gimbal and enters safe mode. The ground can order the stow again."""
+why = """
+A stow takes about 45 seconds, and with a long search for the reference mark about 3 minutes.
+Without a limit, a gimbal that is stuck would be driven until its motor switches itself off."""
+code = ["pact.flight.motion.limits.LONGEST_STOW"]

@@ -20,8 +20,12 @@ from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
 OBSERVING_RATE = RadiansPerSecond(math.radians(3))
 STOW_RATE = RadiansPerSecond(math.radians(2))
 SEARCH_RATE = RadiansPerSecond(math.radians(1))
+DIAGNOSIS_RATE = RadiansPerSecond(math.radians(1))
 SLOWEST_RATE = RadiansPerSecond(math.radians(0.01))
 BRAKING_FACTOR = 4
+LONGEST_INITIALIZATION = Seconds(120.0)
+LONGEST_DIAGNOSIS = Seconds(300.0)
+LONGEST_STOW = Seconds(300.0)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -36,7 +40,8 @@ class Limits:
         braking_time: The sum of all delays, times how much faster than ordered the gimbal may turn.
             The delays are the age of a reading, the longest step, even if an answer is lost, and
             the dead time and lag with which the gimbal obeys a new rate or a stop.
-        longest_search: How long finding the reference may take before it counts as failed.
+        longest_search: How long finding the reference may take before it counts as failed. It has
+            to fit into `LONGEST_INITIALIZATION`.
     """
 
     lowest: Radians
@@ -50,7 +55,8 @@ class Limits:
 
         Raises:
             ValueError: If a value is not finite, the range is not wider than twice the tolerance,
-                another value is not positive, or the rate ordered at an end of the range is wrong.
+                another value is not positive, a search takes longer than an initialization, or the
+                rate ordered at an end of the range is wrong.
                 Below `SLOWEST_RATE`, the driver would raise it. Above half of `SEARCH_RATE`, a
                 gimbal that obeys late could arrive faster than it may touch a hard stop.
         """
@@ -60,6 +66,7 @@ class Limits:
             and math.isfinite(self.highest)
             and all(0 < float(other) < math.inf for other in others)
             and self.highest - self.lowest > self.tolerance * 2
+            and self.longest_search < LONGEST_INITIALIZATION
             and SLOWEST_RATE <= rate_near_end(Radians(0.0), self) <= SEARCH_RATE * 0.5
         )
         if not is_usable:
