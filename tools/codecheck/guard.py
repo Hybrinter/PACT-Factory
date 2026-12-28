@@ -1,13 +1,14 @@
-"""Find every protected change since `main`, so that only the owner can accept one.
+"""Find every protected change of a branch, so that only the owner can accept one.
 
-    python tools/codecheck/guard.py                 The working tree against origin/main.
+    python tools/codecheck/guard.py                 The working tree against origin/main, or the
+                                                    release branch from which the work began.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
 Each change belongs to one of six guards, and each guard has a label of its own. The owner can so
 accept a decision and send back a change to a check that came with it. A change that fits no other
 guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
-It reads both versions as text and never runs them, so CI can run the version on `main`
+It reads both versions as text and never runs them, so CI can run the version on the target branch
 against a pull request that changes the guard itself. It does not judge whether a change makes a
 check weaker or stricter: a new checker can switch off the others as easily as an edited one. So it
 reports every change to the checks, to the tools and settings they use, and to the instructions for
@@ -41,7 +42,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 import yaml
 
 from codecheck import books
-from codecheck.scope import is_any
+from codecheck.scope import is_any, nearest
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
@@ -786,7 +787,7 @@ def main(arguments: list[str]) -> int:
         print("nothing to compare with: this is not a git repository")
         return 0
     try:
-        base = shared_base(given.base or "origin/main", given.head or "HEAD")
+        base = shared_base(given.base or nearest(Path()), given.head or "HEAD")
         new = at_commit(given.head) if given.head else on_disk()
         found = changes(at_commit(base), new)
     except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
