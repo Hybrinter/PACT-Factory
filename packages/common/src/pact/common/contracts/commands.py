@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from pact.common.contracts.configuration import Configuration
 from pact.common.contracts.orbit import OrbitData
 from pact.common.contracts.units import Radians
 
@@ -141,10 +140,10 @@ class UseConfiguration:
     is refused together with its settings, and the former set stays (DAT-009).
 
     Attributes:
-        configuration: The complete new set.
+        card: The exact bytes of a settings card, so that its digest is the same on both sides.
     """
 
-    configuration: Configuration
+    card: bytes
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

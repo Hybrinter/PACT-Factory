@@ -1,6 +1,6 @@
 """Deciding who on board carries out a ground message, and what to answer."""
 
-from pact.common.contracts.commands import SendImages
+from pact.common.contracts.commands import SendImages, UseConfiguration
 from pact.common.contracts.link import GroundMessage
 from pact.common.contracts.messages import ModeRequest, ObserverCommand
 from pact.common.contracts.transfers import Announcement, Chunk, Receipt
@@ -22,7 +22,7 @@ def is_repeated(message: GroundMessage, last_number: int | None) -> bool:
 
 def route(
     message: GroundMessage,
-) -> ModeRequest | ObserverCommand | SendImages | Announcement | Chunk | Receipt:
+) -> ModeRequest | ObserverCommand | UseConfiguration | SendImages | Announcement | Chunk | Receipt:
     """Turn a message into what has to be done about it.
 
     Args:
