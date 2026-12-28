@@ -49,6 +49,8 @@ class HealthReport:
         computer_temperature: The hottest part of the Jetson, or nothing if it cannot be measured.
         free_bytes: Space left on the imagery drive, with the reserved part included, or nothing if
             the drive does not answer.
+        free_upload_bytes: The same for the drive that keeps files from the ground. Check it before
+            a long upload.
         problems: The newest few that the courier noticed, oldest first.
     """
 
@@ -65,4 +67,5 @@ class HealthReport:
     replies: tuple[CommandReply, ...]
     computer_temperature: Celsius | None
     free_bytes: int | None
+    free_upload_bytes: int | None
     problems: tuple[Problem, ...]
