@@ -39,11 +39,12 @@ CHECKS: dict[str, list[list[str]]] = {
     "proof": [[sys.executable, "-P", "tools/codecheck/proof.py", "--jobs", "4"]],
     "tests": [["pytest", "-q", "--cov", "-n", "auto"]],
     "strength": [
-        [sys.executable, "-P", "tools/codecheck/strength.py", "--since", "origin/main"],
+        [sys.executable, "-P", "tools/codecheck/strength.py", "--since", "nearest"],
     ],
 }
 
-# CI runs these in jobs of their own: on several machines, against `main`, or for much longer.
+# CI runs these in jobs of their own: on several machines, against another
+# commit, or for much longer.
 APART = {"guard", "acceptance", "tests", "strength"}
 # This runs the code it checks, so it waits until the others have read the files.
 AFTERWARDS = {"proof"}
