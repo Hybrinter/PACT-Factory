@@ -226,7 +226,7 @@ def compare(event: Event) -> list[Verdict]:
             verdicts.append(verdict)
         if mine:
             print(f"## {'Accepted, leave as it is' if verdict.passed else 'Not accepted'}")
-            print(f"```\n{guard.explain(kind, mine, base)}\n```\n")
+            print(f"```\n{guard.explain(kind, mine, base, new)}\n```\n")
     return verdicts
 
 

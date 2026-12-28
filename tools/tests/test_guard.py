@@ -401,6 +401,23 @@ def test_a_setting_that_comes_or_goes_is_shown(old: object, new: object, said: s
     assert said in found[0]
 
 
+def test_the_owner_sees_how_many_settled_values_are_weak() -> None:
+    content = {
+        "a": SETTING | {"status": "settled"},
+        "b": {"c": SETTING | {"status": "settled", "source": "assumed"}},
+        "d": SETTING | {"status": "settled", "source": "owner: yes"},
+        "e": SETTING,
+        "f": 1,
+    }
+    files = {BOOK: json.dumps(content), "config/ground.json": "{", "config/training.json": "{}"}
+    found = [guard.Change(guard.CONFIG, BOOK, "changed", whole=True)]
+    said = guard.explain(guard.CONFIG, found, "0" * 40, files)
+    assert "2 of 3 settled values rest on a guess or a simulation: `a`, `b.c`" in said
+    assert said.count("rest on") == 1
+    found = [guard.Change(guard.DECISION, "x", "changed", whole=True)]
+    assert "rest on" not in guard.explain(guard.DECISION, found, "0" * 40, files)
+
+
 @pytest.mark.parametrize(
     ("old", "new", "said"),
     [
