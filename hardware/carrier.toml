@@ -1,0 +1,202 @@
+# What Aegis's pallet carrier offers, allows and demands. Only the owner accepts a change. The guide
+# is the TAMU-SPIRIT Quick Reference Guide, Fall 2026. An answer from Aegis beats it (HAR-014), and
+# so will the interface document that they write for our experiment. Only public values belong here.
+# payload.toml explains the fields.
+
+[power]
+what = "Two supply lines, each set to a voltage of its own"
+status = "settled"
+source = "aegis: electrical engineer, through the owner"
+date = 2026-12-28
+
+[power.lines]
+value = 2
+unit = "count"
+
+[power.highest_voltage]
+value = 32
+unit = "V"
+reason = "The highest that a line can be set to."
+other = [
+    { value = 35, source = "document: guide, 2.2.1", why = "The engineer's word is newer" },
+]
+
+[power.setting]
+value = "Aegis sets each line to the voltage that we ask for, and can change it"
+unit = "none"
+status = "provisional"
+source = "owner: answer of 2026-12-28"
+reason = "So no voltage within the limits may harm the payload, even if it is not the one we want."
+revisit = "Aegis says who changes it, when, and how exactly."
+
+[power.lowest_voltage]
+value = 4.6
+unit = "V"
+status = "provisional"
+source = "document: guide, 2.2.1"
+revisit = "The engineer confirms it, as the upper end in the guide was wrong."
+
+[power.current_per_line]
+value = 2
+unit = "A"
+reason = "At every voltage."
+
+[power.total]
+value = 60
+unit = "W"
+reason = "Both lines together. The guide counts all experiments on the carrier (2.2.1)."
+
+[power.common_ground]
+value = true
+unit = "none"
+source = "document: guide, 2.2.1"
+other = [
+    { value = false, source = "document: design review, text", why = "Its own Fig. 67 shows one" },
+]
+
+[power.interruption]
+value = "At any time, without warning"
+unit = "none"
+source = "document: guide, 2.2.1"
+reason = "So every state of the payload has to be safe without power."
+
+[power.limits_in_time]
+status = "open"
+question = """
+How exact is the voltage, how much current may flow at switch-on, and does a line that carries too
+much limit it, switch off or try again?"""
+
+[volume]
+what = "How large and how heavy an experiment may be"
+status = "provisional"
+source = "document: guide, 2.1.5 and Table 6"
+date = 2026-12-28
+revisit = "Aegis writes the interface document for our experiment."
+
+[volume.mass]
+value = 10
+unit = "kg"
+revisit = "Aegis confirms our share of the carrier."
+other = [
+    { value = 8.3, source = "document: component spreadsheet", why = "Our own; the guide wins" },
+    { value = 20, source = "document: design review", why = "Its limit for the whole carrier" },
+]
+
+[volume.length]
+value = 381
+unit = "mm"
+revisit = "Aegis confirms our share of the carrier."
+other = [
+    { value = 421.6, source = "document: design review", why = "Our own; the guide wins" },
+    { value = 210.8, source = "document: design review", why = "Half, for one of two experiments" },
+]
+
+[volume.width]
+value = 203.2
+unit = "mm"
+reason = """
+The guide's text, its Table 6 and its Figure 12 say so. Figure 13 draws the same 8 inches between
+the outermost holes, on a deck 241.3 mm wide (Figure 11)."""
+revisit = "Aegis says that 8 inches are only the distance between the holes."
+other = [
+    { value = 218.4, source = "document: design review", why = "Our own; the guide wins" },
+]
+
+[volume.height]
+value = 228.6
+unit = "mm"
+reason = "Above the deck, below the cover for launch and return."
+revisit = "Aegis confirms it."
+other = [
+    { value = 257, source = "document: design review", why = "Our own; the guide wins" },
+]
+
+[volume.share]
+value = "The whole carrier"
+unit = "none"
+source = "owner: answer of 2026-12-28"
+reason = "For now. The aim is to need less, so that other experiments fit beside ours."
+revisit = "A smaller layout works, or Aegis gives part of the carrier to another experiment."
+
+[volume.keep_out]
+status = "open"
+question = "Which parts of the volume must stay free for plugs and mounting? Aegis has a drawing."
+
+[environment]
+what = "What an experiment has to survive"
+status = "settled"
+source = "document: guide, 2.1.6 and 2.1.7"
+date = 2026-12-28
+
+[environment.unpowered_temperature]
+min = -46
+max = 55
+unit = "degC"
+reason = "Every experiment has to withstand this without power."
+
+[environment.vibration]
+value = 4.7
+unit = "Grms"
+reason = "At launch, packed in foam (Figure 14). Aegis shakes the carrier in all three axes."
+
+[data]
+what = "The link to the ground"
+status = "settled"
+source = "document: guide, Table 6"
+date = 2026-12-28
+
+[data.weekday_bytes]
+value = 5000000
+unit = "byte"
+reason = "The most that goes up on one weekday, of every kind (DAT-001)."
+other = [
+    { value = 100000000, source = "document: design review", why = "The guide wins" },
+    { value = 1000000, source = "document: component spreadsheet", why = "An older estimate" },
+]
+
+[data.weekday_bytes_down]
+value = 1000000000
+unit = "byte"
+reason = "The most that comes down on one weekday."
+
+[data.highest_rate_down]
+value = 5000000
+unit = "bit/s"
+source = "document: guide, 2.2.2"
+reason = "About this much, for everything on the facility and not only for us."
+
+[data.connection]
+value = "Ethernet 10/100"
+unit = "none"
+status = "provisional"
+source = "document: design review and guide, Table 2"
+reason = "The carrier offers this or RS-422."
+revisit = "Aegis confirms it for our experiment."
+
+[data.protocol]
+withheld = true
+source = "document: docs/design.md"
+reason = "The software of the link has a private repository. Ask the owner."
+
+[operations]
+what = "When people and the link are there for us (DAT-023)"
+status = "provisional"
+source = "document: guide, 2.2.2 and Table 6"
+date = 2026-12-28
+revisit = "Aegis says what holds for our experiment."
+
+[operations.telemetry]
+value = "Nearly all the time, with short gaps"
+unit = "none"
+revisit = "Aegis confirms it, with the longest gap."
+
+[operations.commands]
+value = "Sent by hand, normally in Aegis's working hours"
+unit = "none"
+revisit = "Aegis says how an urgent order goes up outside those hours."
+
+[operations.hours_per_week]
+value = 5
+unit = "h/week"
+reason = "Includes sending and receiving data. Up to 10 more hours a month if something fails."
+revisit = "Aegis confirms it."

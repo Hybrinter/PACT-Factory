@@ -26,6 +26,7 @@ CHECKS: dict[str, list[list[str]]] = {
     "guard": [[sys.executable, "-P", "tools/codecheck/guard.py"]],
     "decisions": [[sys.executable, "-P", "tools/codecheck/decisions.py"]],
     "settings": [[sys.executable, "-P", "tools/codecheck/books.py"]],
+    "hardware": [[sys.executable, "-P", "tools/codecheck/hardware.py"]],
     "imports": [["lint-imports"]],
     "dependencies": [
         ["deptry", f"{package}/src", "--config", f"{package}/pyproject.toml"]
@@ -48,6 +49,8 @@ CHECKS: dict[str, list[list[str]]] = {
 APART = {"guard", "acceptance", "tests", "strength"}
 # This runs the code it checks, so it waits until the others have read the files.
 AFTERWARDS = {"proof"}
+# A line that begins like this is shown even if the check passes.
+NOTE = "note: "
 
 
 def run(name: str) -> tuple[bool, str]:
@@ -91,6 +94,9 @@ def main(names: list[str]) -> int:
                     failed.append(name)
                     print(f"--- {name} ---\n{printed.strip()}\n")
                 print(f"{'passed' if passed else 'FAILED'}  {name}", flush=True)
+                if passed:
+                    notes = [line for line in printed.splitlines() if line.startswith(NOTE)]
+                    print("".join(f"        {line}\n" for line in notes), end="", flush=True)
     if failed:
         print(f"\nfailed: {', '.join(sorted(failed))}")
     return 1 if failed else 0

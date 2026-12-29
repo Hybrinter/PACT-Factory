@@ -12,7 +12,8 @@ SHAPE    Each setting has the fields that its status needs, and no others.
 LONG     No text is longer than its limit. If one is, keep what matters most.
 VALUE    The value fits the type in the code, and the unit is the only one for this setting.
 SOURCE   The source says what kind it is and where to find it. What it names exists. A few values
-         are settled only by a measurement, whose report is in this repository.
+         are settled only by a measurement, whose report is in this repository. A fact in hardware/
+         has the same value and unit, and is as certain as the setting.
 
 It cannot tell whether a value is right, or whether a source really says so. The exit code is 0 when
 nothing was found, 1 when something was, and 2 when only some of the books exist. It is also 0 while
@@ -34,7 +35,7 @@ from typing import TYPE_CHECKING, cast
 # `python -P` leaves out this file's own directory, so that nothing there can hide a library.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from codecheck import decisions
+from codecheck import decisions, hardware
 from codecheck.rules import Finding
 from codecheck.scope import is_any
 
@@ -258,6 +259,8 @@ def sources(root: Path, setting: Fields, known: set[str]) -> list[str]:
     file = place.split("#")[0].split(" ")[0]
     if "/" in file and "://" not in file and not (root / file).is_file():
         found.append(f"there is no file `{file}`")
+    elif file.startswith(f"{hardware.FOLDER}/"):
+        found += hardware.linked(root, place, setting)
     if kind == GUESS and setting.get("status") == "settled" and "test" not in setting:
         found.append("a guess is settled only by a `test` that shows that it works")
     if "test" in setting and not decisions.is_test(root, str(setting["test"])):

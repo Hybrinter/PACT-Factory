@@ -41,14 +41,15 @@ would leave the cameras where they were."""
 revisit = "Tests on the Jetson show that a hung model can always be stopped in time."
 
 [SAF-006]
-title = "The gimbal holds its angle without power"
+title = "In orbit, the gimbal holds its angle without power"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-28
 decision = """
-The cameras stay at the angle where they were when power was lost. Nothing has to act for this."""
+The cameras stay at the angle where they were when power was lost. Nothing has to act for this. On
+the ground, it holds only if they are balanced (HAR-020)."""
 why = """
-A piezoelectric motor grips its rotor when it is off. Xeryon states a holding torque of at least 90
-mNm for this stage."""
+A piezoelectric motor grips its rotor when it is off. In orbit, nothing pulls steadily on the
+cameras. On the ground, their weight can exceed the holding torque that Xeryon states."""
 
 [SAF-007]
 title = "Enter safe mode after three weeks without contact"
@@ -111,12 +112,17 @@ coming back becomes a fault; each kind needs a limit for that."""
 why = "If every small failure led to safe mode, the payload would often wait for the ground."
 
 [SAF-012]
-title = "What does the gimbal do when only the computer fails?"
-status = "open"
-date = 2026-12-26
-question = """
-Its controller has a power supply of its own, and its manual names no reaction to a silent computer.
-Ask Xeryon, and test that a movement then ends at its target or at the motor's time limit."""
+title = "Without its computer, the gimbal loses its power"
+status = "provisional"
+date = 2026-12-28
+decision = """
+The power board supplies the gimbal's controller only while `motion` gives a sign of life. If the
+computer has no power, restarts or hangs, the board cuts the supply within seconds, and the motor
+grips. Only an order turns it on again."""
+why = """
+The controller would otherwise finish its movement alone, and its manual names no reaction to a
+silent computer. After a cut it has to search for its mark again, which costs little."""
+revisit = "Xeryon says that a cut during a movement harms the stage, or a test shows it."
 
 [SAF-013]
 title = "An order proves that the ground knew the situation"

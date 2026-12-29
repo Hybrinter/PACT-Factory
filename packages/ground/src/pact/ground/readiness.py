@@ -20,12 +20,16 @@ from pact.common.settings_file import read_card
 from pact.ground.checkout import read_checkout, release_branches
 from pact.ground.evidence import (
     DIGEST,
+    PARTS,
     TESTS,
     HardwareResult,
     Level,
     bench_digest,
+    interchangeable,
     is_signed,
+    parts_digest,
     read_result,
+    real_parts,
 )
 from pact.ground.software import expected_software
 
@@ -233,6 +237,11 @@ def _doubts(
         yield "it ran with another model"
     if result.calibration != wanted.calibration.sha256:
         yield "it ran with another calibration"
+    parts = real_parts(repository, result.level)
+    if result.parts != parts_digest(parts):
+        yield "it ran with other parts"
+    if unknown := interchangeable(parts):
+        yield f"these parts have neither a serial number nor a revision: {', '.join(unknown)}"
     passed = {test for test, good in result.tests.items() if good}
     if missing := sorted((required_tests(repository) | result.tests.keys()) - passed):
         yield f"these tests did not pass: {', '.join(missing)}"
@@ -263,6 +272,31 @@ def result_problems(path: str, repository: Mapping[str, bytes]) -> tuple[str, ..
     return tuple(found)
 
 
+def open_conflicts(repository: Mapping[str, bytes]) -> tuple[str, ...]:
+    """List where the payload exceeds a limit of the carrier for now, which stops new flight cards.
+
+    Args:
+        repository: The content of its files by path. Only hardware/payload.toml counts.
+
+    Returns:
+        Each fact with the open decision about it (HAR-016). The check `hardware` makes sure that a
+        fact names one exactly while it exceeds its limit.
+
+    Raises:
+        ValueError: If the record is missing or cannot be read.
+    """
+    try:
+        record = tomllib.loads(repository[PARTS].decode())
+    except (KeyError, ValueError) as error:
+        raise ValueError(f"{PARTS} is missing or cannot be read: {error}") from error
+    return tuple(
+        f"{part}.{name} exceeds a limit of the carrier ({fact['conflict']})"
+        for part, facts in record.items()
+        for name, fact in facts.items()
+        if isinstance(fact, dict) and "conflict" in fact
+    )
+
+
 def obstacles(card: bytes, repository: Mapping[str, bytes]) -> tuple[str, ...]:
     """Say what keeps a card from flying with this version of the repository.
 
@@ -272,14 +306,15 @@ def obstacles(card: bytes, repository: Mapping[str, bytes]) -> tuple[str, ...]:
 
     Returns:
         Each obstacle in a few words. Nothing if the card is ready: it is a flight card in cards/,
-        nobody withdrew it, and one signed result fits it and the software, tests, level and keys
-        of this version. Older results that no longer fit do no harm.
+        nobody withdrew it, and one signed result fits it and the software, tests, parts, level
+        and keys of this version. Older results that no longer fit do no harm.
 
     Defaults:
         Without a log, no card was withdrawn.
 
     Raises:
-        ValueError: If the rules, the log, a hardware test or uv.lock cannot be read.
+        ValueError: If the rules, the log, a hardware test, the record of the hardware or uv.lock
+            cannot be read.
     """
     digest = hashlib.sha256(card).hexdigest()
     if repository.get(card_path(digest)) != card:
@@ -322,7 +357,11 @@ def card_to_send(root: Path, digest: str, software: str) -> bytes:
 
     Raises:
         ValueError: If the card is missing or not ready, the payload has other software, or this is
-            not the newest version of a release branch, without changes. The text says which.
+            not the newest version of a release branch, without changes. Also if the payload exceeds
+            a limit of the carrier, unless it has used this card before. The text says which.
+
+    Defaults:
+        Without a log, the payload has not used any card yet.
     """
     checkout = read_checkout(root)
     if not release_branches(root):
@@ -336,4 +375,7 @@ def card_to_send(root: Path, digest: str, software: str) -> bytes:
         raise ValueError("the payload has other software than this release")
     if found := obstacles(card, checkout.files):
         raise ValueError(f"the card is not ready: {'; '.join(found)}")
+    used = {entry.card for entry in read_log(checkout.files.get(LOG, b"")).used}
+    if digest not in used and (exceeded := open_conflicts(checkout.files)):
+        raise ValueError(f"no new card may be sent: {'; '.join(exceeded)}")
     return card

@@ -4,7 +4,7 @@
                                                     release branch from which the work began.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
-Each change belongs to one of seven guards, and each guard has a label of its own. The owner can so
+Each change belongs to one of nine guards, and each guard has a label of its own. The owner can so
 accept a decision and send back a change to a check that came with it. A change that fits no other
 guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
@@ -45,7 +45,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import yaml
 
-from codecheck import books, flight_ready
+from codecheck import books, flight_ready, hardware
 from codecheck.scope import is_any, nearest
 
 if TYPE_CHECKING:
@@ -59,6 +59,7 @@ WORDS = "docs/vocabulary.toml"
 UNITS = ("packages/*/src/**/units.py",)
 BOOKS = ("config/*.json",)
 FLOWN = ("cards/**",)
+RECORDED = ("hardware/**",)
 # These decide whether a card is ready to fly, together with tools/flight/.
 JUDGING = (
     "packages/common/src/pact/common/software.py",
@@ -88,6 +89,7 @@ WATCHED = (  # any change is reported, new files included
     *CONFIGURED,
     *FLOWN,
     *JUDGING,
+    *RECORDED,
     WORDS,
     "docs/decisions/**",
 )
@@ -166,7 +168,10 @@ FLIGHT = Guard(
     "Flight cards",
     "Merging this sends nothing to the payload. Compare the digest with that of `pact-card`.",
 )
-GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG, FLIGHT)
+HARDWARE = Guard("hardware-guard", "hardware-change", "Hardware")
+CARRIER = Guard("carrier-guard", "carrier-change", "Carrier")
+RECORDS = {hardware.PAYLOAD: HARDWARE, hardware.CARRIER: CARRIER}
+GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG, FLIGHT, HARDWARE, CARRIER)
 
 
 @dataclass(frozen=True)
@@ -430,7 +435,7 @@ def watched(path: str, old: str | None, new: str | None) -> Iterator[str]:
     elif old is None:
         yield "was added"
     else:
-        compared = book_changes if is_any(path, BOOKS) else settings
+        compared = book_changes if is_any(path, BOOKS) or path in RECORDS else settings
         found = list(compared(path, old, new))
         detail = outline(old, new) if path.endswith(".py") else ""
         yield from found or [detail or "changed"]
@@ -518,7 +523,7 @@ def keeper(path: str, old: str | None, new: str | None) -> Guard:
         return CONFIG
     if is_any(path, FLOWN):
         return FLIGHT
-    return ACCEPTANCE if is_any(path, APPROVED) else CHECKER
+    return RECORDS.get(path, ACCEPTANCE if is_any(path, APPROVED) else CHECKER)
 
 
 def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[Change]:
@@ -550,7 +555,12 @@ def side_effects(path: str, old: str | None, new: str | None, banned: set[str]) 
 
 
 def book_settings(path: str, text: str) -> dict[str, dict[str, object]]:
-    """Read the fields of every setting in a book: `flight.tracking.exit_angle`."""
+    """Read the fields of every setting in a book: `flight.tracking.exit_angle`.
+
+    In a record of the hardware, these are the parts and the facts: `stage` and `stage.torque`.
+    """
+    if path in RECORDS:
+        return hardware.entries(hardware.read(text))
     found = books.settings(books.read(text)) if text else {}
     return {
         f"{PurePosixPath(path).stem}.{name}": cast("dict[str, object]", fields)
@@ -561,9 +571,12 @@ def book_settings(path: str, text: str) -> dict[str, dict[str, object]]:
 
 
 def amount(fields: Mapping[str, object], key: str = "value") -> str:
-    """Show a value with its unit."""
+    """Show a value with its unit, or a range."""
     unit = fields.get("unit")
-    return f"`{fields.get(key)}`" + (f" {unit}" if unit not in {None, books.NO_UNIT} else "")
+    shown = f"`{fields.get(key)}`"
+    if key == "value" and "min" in fields:
+        shown = f"`{fields['min']}` to `{fields.get('max')}`"
+    return shown + (f" {unit}" if unit not in {None, books.NO_UNIT} else "")
 
 
 def unlike(old: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
@@ -572,21 +585,34 @@ def unlike(old: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
     return sorted(name for name in names if repr(old.get(name)) != repr(new.get(name)))
 
 
-def setting_change(old: Mapping[str, object], new: Mapping[str, object]) -> str:
+def sourced(path: str, text: str, name: str) -> object:
+    """Find the source of a setting. A fact about the hardware may take that of its part."""
+    if path in RECORDS:
+        return hardware.whole(hardware.read(text), name).get("source")
+    return book_settings(path, text)[name].get("source")
+
+
+def setting_change(old: Mapping[str, object], new: Mapping[str, object], source: object) -> str:
     """Say how one setting changed: first what counts most, last the mere explanations."""
     changed = {key for key in old.keys() | new.keys() if repr(old.get(key)) != repr(new.get(key))}
     said: list[str] = []
-    if changed & {"value", "unit"}:
+    if new.get("withheld"):
+        return "is withheld, so look at the file itself"
+    if changed & {"value", "min", "max", "unit"}:
         said.append(f"changed from {amount(old)} to {amount(new)}")
-        if "source" not in changed and new.get("source") is not None:
-            said.append(f"but its source is still `{new['source']}`")
+        if "source" not in changed and source is not None:
+            said.append(f"but its source is still `{source}`")
     if "status" in changed:
         said.append(f"was {old.get('status')} and is now {new.get('status')}")
         if new.get("status") == "settled":
-            said.append(f"with the source `{new.get('source')}`")
+            said.append(f"with the source `{source}`")
     if "bench" in changed:
         said.append(f"is tested with {amount(new, 'bench')} instead of {amount(old, 'bench')}")
-    if rest := changed - {"value", "unit", "status", "bench"}:
+    if "conflict" in changed:
+        said.append(
+            f"names the conflict `{new.get('conflict')}` instead of `{old.get('conflict')}`"
+        )
+    if rest := changed - {"value", "min", "max", "unit", "status", "bench", "conflict"}:
         said.append(f"has another {show(rest)}")
     return ", ".join(said)
 
@@ -602,11 +628,12 @@ def book_changes(path: str, old: str, new: str) -> Iterator[str]:
     for name in unlike(before, after):
         if name not in before:
             fields = after[name]
-            yield f"`{name}` was added as {amount(fields)}, {fields.get('status')}"
+            shown = f" as {amount(fields)}" if fields.keys() & {"value", "min"} else ""
+            yield f"`{name}` was added{shown}, {fields.get('status', 'as certain as its part')}"
         elif name not in after:
             yield f"`{name}` was removed"
         else:
-            yield f"`{name}` {setting_change(before[name], after[name])}"
+            yield f"`{name}` {setting_change(before[name], after[name], sourced(path, new, name))}"
 
 
 def readable(path: str, text: str) -> dict[str, dict[str, object]]:
@@ -707,7 +734,7 @@ def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
         before, after = top_level(old), top_level(new)
         freed = sorted(retired(before) - retired(after))
         found = differing(before, after) + [f"{name} (no longer retired)" for name in freed]
-    elif guard is CONFIG and is_any(path, BOOKS):
+    elif path in RECORDS or (guard is CONFIG and is_any(path, BOOKS)):
         found = unlike(readable(path, old), readable(path, new))
     elif guard is UNIT:
         found = differing(types(old), types(new))
@@ -756,6 +783,9 @@ def explain(guard: Guard, found: Iterable[Change], base: str, new: Files) -> str
         lines.append(f"  note: {guard.note}")
     if guard is CONFIG:
         lines += [f"  note: {said}" for said in footing(new)]
+    if guard in {HARDWARE, CARRIER}:
+        record = hardware.readable(new.get(hardware.PAYLOAD, ""))
+        lines += [f"  note: {said}" for said in hardware.conflicts(record)]
     return "\n".join(lines)
 
 
