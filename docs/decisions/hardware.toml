@@ -187,15 +187,16 @@ Bad news has to be recorded at once, not after it is solved. Yet nothing counts 
 before that. In orbit, going back to a good card must stay possible."""
 
 [HAR-017]
-title = "The payload is no wider than Aegis's guide allows"
-status = "settled"
-date = 2026-12-28
+title = "The payload is no wider than the carrier's deck"
+status = "provisional"
+date = 2026-12-29
 decision = """
-The record gives the width. The base plate and everything on it stay within it, also with cables,
-and our layout is redrawn for it. If Aegis allows more in writing, change the record first."""
+The record gives the width of the deck. The base plate and everything on it stay within it, also
+with cables. The layout of the thermal model fits and stays as it is."""
 why = """
-The plate in the thermal model is 25 mm too wide. Aegis's guide uses the same number for the width
-of an experiment and for the distance between the outermost holes, so more may be allowed."""
+The 8 inches in Aegis's guide are the distance between the outermost holes, not the widest that an
+experiment may be. A plate of 8 inches would leave no edge around these holes."""
+revisit = "Aegis names another width, or the cover needs more room."
 
 [HAR-018]
 title = "How do the parts survive the cold without power?"

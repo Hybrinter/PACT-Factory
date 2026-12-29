@@ -27,16 +27,16 @@ reason = "The base plate, across the direction of flight. Nothing is left for ca
 revisit = "The payload is measured with its cables."
 
 [assembly.width]
-value = 203.2
+value = 228.6
 unit = "mm"
 within = "volume.width"
-source = "owner: answer of 2026-12-28"
+date = 2026-12-29
 reason = """
-The base plate, along the direction of flight, as wide as Aegis allows (HAR-017). The layout of the
-thermal model has to be redrawn for it."""
-revisit = "The layout is redrawn, or the payload is measured with its cables."
+The base plate, along the direction of flight. It leaves about 6 mm on each side for cables and
+tolerances (HAR-017)."""
+revisit = "The payload is measured with its cables."
 other = [
-    { value = 228.6, source = "document: thermal model v3", why = "Wider than Aegis allows" },
+    { value = 203.2, source = "owner: answer of 2026-12-28", why = "That was the holes" },
 ]
 
 [assembly.height]
@@ -390,6 +390,13 @@ status = "settled"
 source = "datasheet: Xeryon XRT-U V4.0"
 date = 2026-12-28
 retired = ["XRT-U-60-109", "XRT-U-40"]
+
+[stage.supply]
+value = "Only through its controller"
+unit = "none"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = "A controller without power leaves the motor without power, which then grips (SAF-012)."
 
 [stage.counts_per_turn]
 value = 129600

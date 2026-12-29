@@ -85,20 +85,22 @@ other = [
 [volume.length]
 value = 381
 unit = "mm"
-revisit = "Aegis confirms our share of the carrier."
+reason = "Aegis has to confirm it: Figure 13 draws these 15 inches between holes too."
+revisit = "Aegis confirms our share of the carrier, and what the 15 inches measure."
 other = [
     { value = 421.6, source = "document: design review", why = "Our own; the guide wins" },
     { value = 210.8, source = "document: design review", why = "Half, for one of two experiments" },
 ]
 
 [volume.width]
-value = 203.2
+value = 241.3
 unit = "mm"
-reason = """
-The guide's text, its Table 6 and its Figure 12 say so. Figure 13 draws the same 8 inches between
-the outermost holes, on a deck 241.3 mm wide (Figure 11)."""
-revisit = "Aegis says that 8 inches are only the distance between the holes."
+source = "document: guide, 2.1.5 and Figure 11"
+date = 2026-12-29
+reason = "The width of the deck. The guide says that experiments must fit within Figure 11."
+revisit = "Aegis says how wide an experiment may be, also under the cover."
 other = [
+    { value = 203.2, source = "document: guide, 2.1.5", why = "Owner: only between outer holes" },
     { value = 218.4, source = "document: design review", why = "Our own; the guide wins" },
 ]
 
@@ -110,6 +112,16 @@ revisit = "Aegis confirms it."
 other = [
     { value = 257, source = "document: design review", why = "Our own; the guide wins" },
 ]
+
+[volume.holes]
+value = "Threaded #8-32, 76.2 mm apart along the carrier and 50.8 mm across it"
+unit = "none"
+status = "settled"
+source = "document: guide, 2.1.5 and Figure 13"
+date = 2026-12-29
+reason = """
+Five rows across, so the outermost are 203.2 mm apart. The base plate is screwed to them. Five more
+holes stand beside the plugs, closer to the next ones."""
 
 [volume.share]
 value = "The whole carrier"
