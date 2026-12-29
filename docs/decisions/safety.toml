@@ -83,7 +83,7 @@ It turns towards ram, but if the last known angle was near the mark, beyond it o
 5 degrees towards nadir. It may touch a hard stop: then it pushes briefly and turns back. It ends at
 the mark, or when the motor's time limit runs out."""
 why = """
-A stowed gimbal then finds the mark without contact. If the old angle was wrong, the search takes
+A stowed gimbal then turns away from its stop at once. If the old angle was wrong, the search takes
 about 10 seconds longer or touches a stop once, at 1 degree per second and below a millionth of a
 joule."""
 revisit = "A bench test shows that the motor pushes harder than the payload can take."

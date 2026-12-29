@@ -40,7 +40,8 @@ class Limits:
         lowest: The smallest off-nadir angle.
         highest: The largest one, which is that of a stow (SAF-003).
         tolerance: How far from an angle still counts as being there; at least a few counts of the
-            encoder. A stop may end this far outside the range, so the hard stops are further away.
+            encoder. The hard stops lie at both ends of the range, and a stow ends against the foam
+            on one (SAF-003), so this also has to cover how far short of ram that holds the cameras.
         braking_time: The sum of all delays, times how much faster than ordered the gimbal may turn.
             The delays are the age of a reading, the longest step, even if an answer is lost, and
             the dead time and lag with which the gimbal obeys a new rate or a stop.

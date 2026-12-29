@@ -152,9 +152,12 @@ def test_a_mark_exactly_at_a_stop_is_found(reference: float) -> None:
 
 
 @pytest.mark.parametrize(
-    ("target", "contacts"), [(94.999, 0), (95, 1), (200, 1), (-4.999, 0), (-5, 1), (-200, 1)]
+    ("target", "contacts"),
+    [(94.999, 0), (95, 0), (95.001, 1), (200, 1), (-4.999, 0), (-5, 1), (-200, 1)],
 )
-def test_only_a_move_that_reaches_a_stop_is_a_contact(target: float, contacts: int) -> None:
+def test_only_a_move_that_reaches_a_stop_is_a_contact_unless_it_ends_at_ram(
+    target: float, contacts: int
+) -> None:
     bench = referenced(45)
     bench.gimbal.move(angle(target), rate(2))
     bench.wait(24.875)
@@ -169,7 +172,8 @@ def test_every_move_ends_at_its_target_or_with_a_contact(start: float, target: f
     bench = referenced(start)
     bench.gimbal.move(angle(target), rate(2))
     bench.wait(50)
-    assert bench.gimbal.stop_contacts() == (target <= -5 or target >= 95)
+    is_beyond_ram = angle(target) > angle(95)
+    assert bench.gimbal.stop_contacts() == (target <= -5 or is_beyond_ram)
     assert bench.degrees() == pytest.approx(max(-5, min(95, target)))
 
 
@@ -189,8 +193,8 @@ def test_pushing_on_is_one_contact_and_ends_with_a_fault() -> None:
 
 
 def test_coming_back_to_a_stop_is_another_contact() -> None:
-    bench = referenced(90)
-    for target in (95, 95, 94, 95):
+    bench = referenced(0)
+    for target in (-5, -5, -4, -5):
         bench.gimbal.move(angle(target), rate(2))
         bench.wait(5)
         assert bench.gimbal.true_angle() == angle(target)
@@ -207,9 +211,9 @@ def test_a_stage_that_rests_at_a_stop_can_still_push_against_it() -> None:
 
 def test_a_swing_from_one_stop_to_the_other_is_a_contact_at_each() -> None:
     bench = referenced(90)
-    for target in (95, -5, 95):
+    for target, seconds in ((96, 5), (-5, 51), (96, 51)):
         bench.gimbal.move(angle(target), rate(2))
-        bench.wait(55)
+        bench.wait(seconds)
     assert bench.gimbal.stop_contacts() == 3
 
 
@@ -320,8 +324,8 @@ def test_a_fault_returns_if_the_motor_gets_no_pause() -> None:
 
 @pytest.mark.parametrize("start", [85, 80.3, 61.7])
 def test_a_move_that_just_reaches_a_stop_is_a_contact(start: float) -> None:
-    bench = referenced(start)
-    bench.gimbal.move(angle(95), rate(1))
+    bench = referenced(90 - start)
+    bench.gimbal.move(angle(-5), rate(1))
     bench.wait(95 - start)
     bench.gimbal.stop()
     assert bench.gimbal.stop_contacts() == 1
