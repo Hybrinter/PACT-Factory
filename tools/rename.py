@@ -6,8 +6,7 @@ It changes code, tests, documents, file names and the vocabulary, in every spell
 PlumeMask, PLUME_MASK and "plume mask". Old briefs in specs/ stay as they are. It needs a clean
 working tree, so that `git diff` shows the rename alone and `git restore` undoes it.
 
-Do it while the factory builds nothing: its approved tests still use the old name. Afterwards
-read the diff for grammar ("a" and "an"), then run fix.py and check.py.
+Afterwards read the diff for grammar ("a" and "an"), then run fix.py and check.py.
 """
 
 from __future__ import annotations

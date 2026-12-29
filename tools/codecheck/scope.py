@@ -8,27 +8,24 @@ from __future__ import annotations
 
 import ast
 import functools
-import json
-import os
 import re
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from codecheck import rules
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from pathlib import Path
 
 MAIN = "origin/main"
 RELEASES = "refs/remotes/origin/release/"
 NEAREST = "nearest"  # stands for the branch that the work began from
-CHANGED = "FACTORY_CHANGED"  # names a file with a JSON list of changed paths
 SOURCES = "packages/*/src/**/*.py"
 TESTS = ("packages/*/tests/**/*.py", "tests/**/*.py")
 # A change to one of these can affect everything.
-SHARED = ("pyproject.toml", "uv.lock", "**/conftest.py", "tools/codecheck/**", ".factory/**")
+SHARED = ("pyproject.toml", "uv.lock", "**/conftest.py", "tools/codecheck/**")
 
 
 @dataclass(frozen=True)
@@ -130,8 +127,6 @@ def changed_since(root: Path, commit: str) -> set[str] | None:
 
 def changed_paths(root: Path, since: str) -> set[str] | None:
     """List what changed, or nothing if that is not known."""
-    if listed := os.environ.get(CHANGED):
-        return set(json.loads(Path(listed).read_text(encoding="utf-8")))
     return changed_since(root, since) if since else None
 
 

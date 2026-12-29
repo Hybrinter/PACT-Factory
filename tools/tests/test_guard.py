@@ -54,7 +54,7 @@ name = "torch"
 version = "2.1"
 source = { registry = "https://download.pytorch.org/whl" }
 """
-READ = (SETTINGS, CONTRACT, CI, RULES, TESTS, CODE, PACKAGE, APPROVED, ".gitignore", "CODEOWNERS")
+READ = (SETTINGS, CI, RULES, TESTS, CODE, PACKAGE, APPROVED, ".gitignore", "CODEOWNERS")
 FILES = {path: (ROOT / path).read_text(encoding="utf-8") for path in READ} | {
     "tools/tests/examples/bad.txt": "while True: ...\n",
     LOCK: LOCKED,
@@ -96,13 +96,9 @@ def edit(path: str, old: str, new: str) -> list[str]:
         (SETTINGS, "[tool.ruff]", "[tool.ruff", "cannot be read"),
         (SETTINGS, '"ruff>=0.16"', '"ruff>=0.17"', "gained `ruff>=0.17`"),
         (SETTINGS, "package = false", 'package = false\nindex-url = "x"', "index-url` was added"),
-        (CONTRACT, "  - {id: rules,", "  - {id: other,", "`checks rules` was removed"),
-        (CONTRACT, "checks:\n", 'checks:\n  - {id: new, run: "x"}\n', "`checks new` was added"),
-        (CONTRACT, "timeout: 10m", "timeout: 20m", "from `10m` to `20m`"),
-        (CONTRACT, "protected:\n", 'protected:\n  - "docs/**"\n', "gained `docs/**`"),
-        (CONTRACT, "  - '#\\s*type:\\s*ignore'\n", "", "forbid_added` lost"),
-        (CONTRACT, "approvers: [", "approvers: [someone, ", "`approvers` gained `someone`"),
-        (CONTRACT, "# The factory runs", "# It runs", "repo.yaml: changed"),
+        (SETTINGS, 'approvers = ["Hybrinter"]', 'approvers = ["Hybrinter", "someone"]', "someone"),
+        (SETTINGS, "    '#\\s*type:\\s*ignore',\n", "", "forbid_added` lost"),
+        (SETTINGS, 'ignore-words = "docs/spelling.txt"', "", "ignore-words` was removed"),
         (
             CI,
             "      - name: Every static check\n",
@@ -174,7 +170,7 @@ def test_ordinary_changes_are_not_reported(path: str, old: str, new: str) -> Non
     assert edit(path, old, new) == []
 
 
-@pytest.mark.parametrize("path", [SETTINGS, CONTRACT, CI])
+@pytest.mark.parametrize("path", [SETTINGS, CI])
 def test_no_setting_can_disappear_unnoticed(path: str) -> None:
     read = guard.tool_settings if path == SETTINGS else guard.yaml_settings
     settings = read(FILES[path])
@@ -187,7 +183,7 @@ def test_no_setting_can_disappear_unnoticed(path: str) -> None:
     assert silent == []
 
 
-@pytest.mark.parametrize("path", [CONTRACT, CI, RULES, TESTS, APPROVED, "CODEOWNERS"])
+@pytest.mark.parametrize("path", [CI, RULES, TESTS, APPROVED, "CODEOWNERS"])
 def test_a_removed_file_is_reported(path: str) -> None:
     left = {name: content for name, content in FILES.items() if name != path}
     assert f"{path}: was removed" in problems(FILES, left)

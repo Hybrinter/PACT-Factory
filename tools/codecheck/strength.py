@@ -19,9 +19,8 @@ RAISES    Every error that a docstring promises is seen in a test, and no public
 RECUR     No function is called again while it is still running.
 STATE     The tests still pass afterwards, so no fault left anything behind.
 
-If the variable FACTORY_CHANGED names a file with a JSON list of changed paths, only those are
-checked, as with `--since`. The exit code is 0 when nothing was found, 1 when something was, and
-2 when the check could not be done.
+The exit code is 0 when nothing was found, 1 when something was, and 2 when the check could not be
+done.
 """
 
 from __future__ import annotations

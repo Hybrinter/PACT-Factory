@@ -1,6 +1,6 @@
 # Checks that shape what agents write
 
-Date: 2026-12-23. Status: approved by the owner. Section 8 says what is built.
+Date: 2026-12-23 (updated 2026-12-29: `software-factory` retired; development runs through T3 Code agents and pull requests reviewed by the owner). Status: approved by the owner. Section 8 says what is built.
 
 Merged by Claude Opus 5.6 (chair) from two rounds of designs by Claude Opus 5.6 and Gemini Neon, six research reports, and the owner's decisions of the same day. "Tested" means the chair ran it. "Reported" means a designer ran it and the chair did not repeat it. Everything else is judgment.
 
@@ -51,7 +51,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 
 A change to the checks counts also if it looks stricter. Until 2026-12-26 additions passed. That was wrong: a new file in `tools/codecheck/` could end every checker with a success code, and one line added to a test file could remove the tests above it (tested).
 
-- **What it reports:** any change in `tools/`, `.factory/`, `.github/`, `.githooks/`, `.claude/`, the instructions for agents, `units.py`, the vocabulary, the decisions, the settings and the hardware; tool settings, tool versions and build steps in any `pyproject.toml` or `uv.lock`; a package that does not come from PyPI; and an approved test that was changed or removed.
+- **What it reports:** any change in `tools/`, `.github/`, `.githooks/`, `.claude/`, the instructions for agents, `units.py`, the vocabulary and `docs/spelling.txt`, the decisions, the settings, `hardware/` and `tests/acceptance/`; tool settings, tool versions and build steps in any `pyproject.toml` or `uv.lock`; and a package that does not come from PyPI.
 - **What the checks would not see:** Python outside `src/pact/`, `tests/` and `tools/`, compiled files, stubs, notebooks, links, files that ruff skips, names that only Windows reads as a tool's settings, code to ship in a directory named `tests`, and new exceptions such as `noqa`.
 - **What passes:** code, tests, documents and libraries from PyPI. Every file in `tests/acceptance/` — new, changed or removed — requires `acceptance-change`.
 - **A check cannot be half added.** Tests require each checker to be in `tools/check.py` and the contract, to have tests of its own, and every CI job to count. CI runs whatever `tools/check.py` lists, so a new checker needs no edit of a workflow. No label switches these off.
@@ -79,7 +79,7 @@ A change to the checks counts also if it looks stricter. Until 2026-12-26 additi
 
 **Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings. Files in `specs/` are left out: ruff also formats Python samples in Markdown, and no builder may edit a brief.
 
-**Instructions stay short.** `AGENTS.md` and `CLAUDE.md` say how to run the fixer and the checks, with one line for each check. The factory gives its builders only `CLAUDE.md`, so a test keeps the two identical.
+**Instructions stay short.** `AGENTS.md` says how to run the fixer and the checks, with one line for each check. `CLAUDE.md` imports it with `@AGENTS.md`, and a test enforces that pointer.
 
 Two changes to the factory support this: it formats before it commits, and it tells checks which files changed.
 

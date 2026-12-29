@@ -1,7 +1,6 @@
 # PACT-Factory
 
-Software for PACT, an autonomous plume-tracking payload for the ISS. The repository is managed
-with [software-factory](https://github.com/Hybrinter/software-factory).
+Software for PACT, an autonomous plume-tracking payload for the ISS.
 
 ## Setup
 
@@ -40,18 +39,17 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 
 [CI](.github/workflows/ci.yml) runs all of these on every pull request and daily, with the tests on
 Linux x86, Linux ARM and Windows. It also installs each built package by itself. The comparison with
-`main` has [its own workflow](.github/workflows/guard.yml). It fails if a pull request changes
-something protected, until you add the label for it: `checker-change`, `decision-change`,
-`vocabulary-change`, `unit-change`, `acceptance-change`, `config-change` or `flight-change`. The
-status `guard` says which ones are missing. A label holds until that part changes again. You still have to approve the pull request.
+`main` has [its own workflow](.github/workflows/guard.yml). It blocks merge if a pull request
+changes something protected, until you add the label for it: `checker-change`, `decision-change`,
+`vocabulary-change`, `unit-change`, `acceptance-change`, `config-change`, `flight-change`,
+`hardware-change` or `carrier-change`. The status `guard` says which ones are missing. A label
+holds until that part changes again. You still have to approve the pull request.
 
 To submit a change, push a branch, open a pull request and run `gh pr merge --auto --merge`. It merges
 once Hybrinter has approved it and the checks pass. Agents do this as `Quoraxial`, which cannot
 approve or change workflows. [More about the two accounts](docs/checks/design.md#2-the-checks).
 
-The factory also runs every test with many more random inputs: 1,000 for each property test before a
-finished feature is offered for `main`, and 10,000 every night. A nightly failure opens an issue.
-To repeat such a run, use the options it prints last:
+For deeper randomized property testing, run `deep.py` with a fresh or saved seed:
 `uv run python -P tools/codecheck/deep.py --examples 10000 --seed <seed>`.
 
 [docs/checks/design.md](docs/checks/design.md) explains what the checks are for and what comes next.
@@ -63,8 +61,8 @@ Build a package with `uv build --package pact-flight`. Write its software bill o
 
 [docs/vocabulary.toml](docs/vocabulary.toml) gives each idea one name and lists the names it must no
 longer be called. `uv run tools/rename.py OLD NEW` renames an idea in every file at once and retires
-the old name. Do it while the factory is building nothing, because its approved tests still use the
-old name.
+the old name. Technical acronyms and hardware command tokens that `codespell` flags go in
+[docs/spelling.txt](docs/spelling.txt).
 
 ## Layout
 

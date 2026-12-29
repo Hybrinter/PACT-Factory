@@ -52,7 +52,7 @@ from codecheck.scope import is_any, nearest
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
-CONTRACT = ".factory/repo.yaml"
+CONTRACT = ".factory/repo.yaml"  # legacy fallback for older branches and release/0.0
 POLICY = "pyproject.toml"
 LOCK = "uv.lock"
 WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
@@ -81,7 +81,6 @@ CONFIGURED = (
 )
 WATCHED = (  # any change is reported, new files included
     "tools/**",
-    ".factory/**",
     ".github/**",
     ".githooks/**",
     ".claude/**",
