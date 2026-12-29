@@ -278,6 +278,8 @@ def test_a_commit_is_read_with_its_links(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 MIXED = "docs/decisions/data.toml"
+PAYLOAD = "hardware/payload.toml"
+CARRIER = "hardware/carrier.toml"
 UNIT = "packages/common/src/pact/common/contracts/units.py"
 
 
@@ -311,6 +313,12 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         ("cards/log.toml", None, "[", ["flight-guard"]),
         ("cards/a.py", None, "", ["flight-guard", "checker-guard"]),
         ("packages/ground/src/pact/ground/readiness.py", "a", "b", ["checker-guard"]),
+        (PAYLOAD, None, "[a]\n", ["hardware-guard"]),
+        (PAYLOAD, "[a]", "[a", ["hardware-guard"]),
+        (PAYLOAD, "[a]", None, ["hardware-guard"]),
+        (CARRIER, "[a]", "[b]", ["carrier-guard"] * 2),
+        ("hardware/notes.md", None, "", ["checker-guard"]),
+        ("hardware/a/payload.toml", None, "", ["checker-guard"]),
         (CODE, "a", "b", []),
     ],
 )
@@ -345,6 +353,8 @@ def test_every_change_has_the_right_guard(
         (BOOK, '{"a": 1}', '{"a":1}', ["flight.json"]),
         (BOOK, '{"a": 1}', '{"a": ', ["flight.a"]),
         (RECORDS, "class A: ...", "class A:\n    x = 1", ["A"]),
+        (PAYLOAD, "[a]\n[a.b]\nvalue = 1", "[a]\n[a.b]\nvalue = 2\n[c]", ["a.b", "c"]),
+        (CARRIER, "[a]", "# x\n[a]", ["carrier.toml"]),
     ],
 )
 def test_changes_are_named_as_the_owner_knows_them(
@@ -389,6 +399,41 @@ def test_a_changed_setting_is_shown_with_what_counts(edit: dict[str, object], sa
     found = list(guard.file_changes(BOOK, json.dumps(old), json.dumps(new), set()))
     assert [change.guard.name for change in found] == ["config-guard"]
     assert f"`flight.t.a` {said}" in str(found[0])
+
+
+PART = '[a]\nstatus = "settled"\nsource = "datasheet: x"\n[a.b]\nunit = "V"\n'
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ("value = 1", "value = 2", "`a.b` changed from `1` V to `2` V, but its source is still"),
+        (
+            "value = 1",
+            'value = 2\nsource = "owner: y"',
+            "from `1` V to `2` V, has another `source`",
+        ),
+        ("min = 1\nmax = 2", "min = 1\nmax = 3", "`a.b` changed from `1` to `2` V to `1` to `3` V"),
+        ("value = 1", 'value = 1\nconflict = "HAR-1"', "names the conflict `HAR-1` instead of"),
+        ("value = 1", "value = 1\n[a.c]\nvalue = 3", "`a.c` was added as `3`, as certain as"),
+        ("value = 1", "value = 1\n[c]\nstatus = 'open'", "`c` was added, open"),
+        ("value = 71", "withheld = true", "`a.b` is withheld, so look at the file itself"),
+    ],
+)
+def test_a_changed_fact_is_shown_with_what_counts(old: str, new: str, said: str) -> None:
+    found = [str(one) for one in guard.file_changes(PAYLOAD, PART + old, PART + new, set())]
+    assert len(found) == 1
+    assert said in found[0]
+    assert "71" not in found[0]
+
+
+def test_the_owner_sees_what_exceeds_the_carrier() -> None:
+    text = '[a]\n[a.b]\nwithin = "c.d"\nconflict = "HAR-017"\n'
+    for kind, path in ((guard.HARDWARE, PAYLOAD), (guard.CARRIER, CARRIER)):
+        found = [guard.Change(kind, path, "changed", whole=True)]
+        said = guard.explain(kind, found, "0" * 40, {PAYLOAD: text})
+        assert "note: a.b exceeds c.d of the carrier: HAR-017" in said
+        assert "note:" not in guard.explain(kind, found, "0" * 40, {PAYLOAD: "["})
 
 
 @pytest.mark.parametrize(
