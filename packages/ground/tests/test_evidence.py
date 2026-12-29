@@ -173,6 +173,38 @@ def test_the_digest_tells_parts_apart_and_ignores_their_facts(
     assert (parts_digest(before) == parts_digest(after)) == same
 
 
+NAMES = st.from_regex("[a-z]{1,8}", fullmatch=True)
+IDENTITIES = st.dictionaries(st.sampled_from(["model", "serial", "revision"]), NAMES)
+
+
+@given(
+    parts=st.dictionaries(NAMES, IDENTITIES, min_size=1),
+    level=st.sampled_from([Level.PIL, Level.HIL]),
+)
+def test_the_parts_of_a_level_are_read_as_written(
+    parts: dict[str, dict[str, str]], level: Level
+) -> None:
+    lines = [
+        f"[{name}]\non_hand = 1\nin_tests = ['{level}']\n"
+        + "".join(f"{key} = '{value}'\n" for key, value in part.items())
+        for name, part in parts.items()
+    ]
+    assert real_parts(record("".join(lines)), level) == parts
+
+
+@given(
+    first=st.dictionaries(NAMES, IDENTITIES, min_size=1),
+    second=st.dictionaries(NAMES, IDENTITIES, min_size=1),
+)
+def test_only_the_same_parts_have_the_same_digest(
+    first: dict[str, dict[str, str]], second: dict[str, dict[str, str]]
+) -> None:
+    turned = dict(reversed(first.items()))
+    assert re.fullmatch("[0-9a-f]{64}", parts_digest(first))
+    assert parts_digest(turned) == parts_digest(first)
+    assert (parts_digest(first) == parts_digest(second)) == (first == second)
+
+
 @given(st.dictionaries(st.text(), st.sets(st.sampled_from(["model", "serial", "revision"]))))
 def test_only_a_serial_number_or_revision_identifies_a_part(parts: dict[str, set[str]]) -> None:
     given_parts = {name: dict.fromkeys(keys, "x") for name, keys in parts.items()}

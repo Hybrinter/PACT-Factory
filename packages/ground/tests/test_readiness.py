@@ -363,6 +363,25 @@ def test_an_open_conflict_is_named_with_its_decision() -> None:
     assert open_conflicts({PARTS: TOO_WIDE}) == (said,)
 
 
+@given(
+    facts=st.dictionaries(
+        st.from_regex("[a-z]{1,8}", fullmatch=True), st.none() | st.integers(100, 999)
+    )
+)
+def test_every_open_conflict_is_listed(facts: dict[str, int | None]) -> None:
+    lines = [
+        f"[stage.{name}]\nvalue = 1\n" + ("" if number is None else f"conflict = 'HAR-{number}'\n")
+        for name, number in facts.items()
+    ]
+    expected = tuple(
+        f"stage.{name} exceeds a limit of the carrier (HAR-{number})"
+        for name, number in facts.items()
+        if number is not None
+    )
+    text = "[stage]\nmodel = 'A'\n" + "".join(lines)
+    assert open_conflicts({PARTS: text.encode()}) == expected
+
+
 @pytest.mark.parametrize("files", [{}, {PARTS: b"["}, {PARTS: b"\xff"}])
 def test_conflicts_need_a_record(files: dict[str, bytes]) -> None:
     with pytest.raises(ValueError, match="missing or cannot be read"):
