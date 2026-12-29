@@ -18,7 +18,7 @@ RETIRED  The model names that a part retired are used nowhere else, except in ol
 
 It cannot tell whether a value is right, or whether a source really says so. Settings that name a
 fact as their source are compared by books.py. The exit code is 0 when nothing was found, 1 when
-something was, and 2 when only one of the files exists. It is also 0 while there is no hardware/.
+something was, and 2 when one of the files is missing.
 """
 
 from __future__ import annotations
@@ -397,9 +397,6 @@ def check(root: Path) -> list[Finding]:
 def main(arguments: list[str]) -> int:
     """Print every finding and every open conflict, and return the exit code."""
     root = Path(arguments[0] if arguments else ".").resolve()
-    if not (root / FOLDER).exists():
-        print("there are no records of the hardware yet")
-        return 0
     if missing := [path for path in RECORDS if not (root / path).is_file()]:
         print(f"missing: {', '.join(missing)}")
         return 2
