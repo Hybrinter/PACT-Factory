@@ -27,7 +27,8 @@ ELSEWHERE = {"guard"}  # runs in its own workflow, because only that one reads t
 INCLUDED = {"acceptance": "tests"}  # CI runs the first as a part of the second
 LATER = {
     "tools/codecheck/accept.py",  # runs `guard` in CI, where the labels are
-    "tools/codecheck/deep.py",  # runs on finished features and at night, not on each change
+    "tools/codecheck/deep.py",  # runs daily in CI, not on each change
+    "tools/codecheck/plan.py",  # chooses the heavy CI jobs and local scope
 }
 
 
@@ -77,6 +78,16 @@ def test_ci_runs_every_check_without_a_job_of_its_own() -> None:
     assert set(step) == {"name", "env", "run"}
 
 
+def test_ci_plans_jobs_and_runs_daily_deep_fuzzing() -> None:
+    jobs = read(".github/workflows/ci.yml")["jobs"]
+    assert "plan" in jobs
+    assert "proof" in jobs
+    assert "deep" in jobs
+    assert any("tools/codecheck/plan.py" in s.get("run", "") for s in jobs["plan"]["steps"])
+    assert any("tools/codecheck/proof.py" in s.get("run", "") for s in jobs["proof"]["steps"])
+    assert any("tools/codecheck/deep.py" in s.get("run", "") for s in jobs["deep"]["steps"])
+
+
 @pytest.mark.parametrize("name", sorted(check.APART - ELSEWHERE))
 def test_ci_runs_every_check_that_has_a_job_of_its_own(name: str) -> None:
     assert [command for command in ci_commands() if program(name) in command]
@@ -94,7 +105,7 @@ def test_static_runs_every_other_check_and_reports_each(
 
     monkeypatch.setattr(check, "run", run)
     assert check.main(["--static"]) == 1
-    assert ran == set(check.CHECKS) - {"guard", "acceptance", "tests", "strength"}
+    assert ran == set(check.CHECKS) - {"guard", "acceptance", "tests", "proof", "strength"}
     printed = capsys.readouterr().out
     assert f"what {failing} said\n\nFAILED  {failing}\n" in printed
     assert printed.count("what ") == printed.count("FAILED") == 1
@@ -230,10 +241,10 @@ def test_proofs_start_after_the_other_checks_have_finished(monkeypatch: pytest.M
     def run(name: str) -> tuple[bool, str]:
         before = set(finished)
         finished.append(name)
-        return name != "proof" or before == set(check.CHECKS) - check.APART - {"proof"}, ""
+        return name != "proof" or before == set(check.CHECKS) - {"proof"}, ""
 
     monkeypatch.setattr(check, "run", run)
-    assert check.main(["--static"]) == 0
+    assert check.main(["--all"]) == 0
 
 
 def test_static_never_falls_back_to_every_check(monkeypatch: pytest.MonkeyPatch) -> None:
