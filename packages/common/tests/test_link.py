@@ -7,7 +7,6 @@ import re
 from collections.abc import Callable
 from dataclasses import fields, is_dataclass, replace
 from enum import Enum
-from pathlib import Path
 from types import UnionType
 from typing import TypeAliasType, Union, cast, get_args, get_origin, get_type_hints
 
@@ -23,7 +22,6 @@ from pact.common.contracts.commands import (
     UseConfiguration,
     UseOrbitData,
 )
-from pact.common.contracts.configuration import read_configuration
 from pact.common.contracts.link import (
     GroundMessage,
     PayloadMessage,
@@ -34,16 +32,9 @@ from pact.common.contracts.link import (
 from pact.common.contracts.orbit import OrbitData
 from pact.common.contracts.transfers import Chunk, Receipt
 from pact.common.contracts.units import Seconds
-from pact.common.settings_file import Purpose, make_card, read_card
 
 type Message = GroundMessage | PayloadMessage
 
-BOOK = Path(__file__).parents[3] / "config" / "flight.json"
-CONFIGURATION = read_card(
-    make_card(BOOK.read_bytes(), read_configuration, Purpose.TEST),
-    read_configuration,
-    allow_test=True,
-)
 READERS: dict[type, Callable[[bytes], Message]] = {
     GroundMessage: read_ground_message,
     PayloadMessage: read_payload_message,
@@ -85,8 +76,6 @@ KINDS = [
 
 def messages(envelope: type, kind: type) -> st.SearchStrategy[Message]:
     bodies: st.SearchStrategy[object] = st.from_type(kind)
-    if kind is UseConfiguration:
-        bodies = st.just(UseConfiguration(configuration=CONFIGURATION))
     times = st.floats()
     if envelope is GroundMessage:
         times = st.floats(allow_nan=False, allow_infinity=False)
@@ -124,6 +113,9 @@ def test_the_form_is_the_one_described() -> None:
         b'["GroundMessage",7,1.5,"Chunk"]\n'
         b'[{"transfer_id":"a","index":3,"data":""}]\n'
         b"one\ntwo\n\x00\xff"
+    )
+    assert write_message(ground(UseConfiguration(card=b'{\n"a": 1\n}\n'))) == sealed(
+        b'["GroundMessage",7,1.5,"UseConfiguration"]\n[{"card":""}]\n{\n"a": 1\n}\n'
     )
     assert write_message(ground(EnterSafeMode())) == sealed(
         b'["GroundMessage",7,1.5,"EnterSafeMode"]\n[{}]\n'
@@ -207,14 +199,6 @@ def test_bytes_hidden_in_the_text_are_refused() -> None:
 @pytest.mark.parametrize("content", [b"", HEAD, HEAD + b"\n", HEAD + b"\n" + BODY])
 def test_a_message_with_too_few_parts_is_refused(content: bytes) -> None:
     with pytest.raises(ValueError, match=r"Invalid JSON|one form"):
-        read_ground_message(sealed(content))
-
-
-def test_the_rules_of_a_record_hold_for_what_arrives() -> None:
-    whole = write_message(ground(UseConfiguration(configuration=CONFIGURATION)))
-    content = re.sub(rb'"speed_error":[^,}]+', b'"speed_error":1.0', whole[8:])
-    assert content != whole[8:]
-    with pytest.raises(ValueError, match="the speed error lies from 0 to below 1"):
         read_ground_message(sealed(content))
 
 

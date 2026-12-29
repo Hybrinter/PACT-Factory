@@ -81,15 +81,16 @@ code = ["pact.common.contracts.configuration.Configuration"]
 [DAT-009]
 title = "Settings change only in standby mode"
 status = "provisional"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
-The payload accepts a new set only in standby mode, and checks it, with its model, first. The set
-replaces the old one completely or not at all; if it is refused, the ground hears why. Every process
-reports the digest of the set in use, and an order to observe names the one it expects."""
+The courier checks a new card, the observer tests its model, and the courier saves it in one step if
+the same standby still lasts. Otherwise the old card stays, and the ground hears why. An order to
+observe names a card, and is refused unless the courier, the observer and `motion` all use it."""
 why = """
 The model then never changes during an encounter, and the payload cannot observe with settings that
 the ground does not expect. The cost is a pause for every change."""
 revisit = "Daily changes of the exposure cost too much observing time."
+code = ["pact.common.contracts.messages.TrySettings", "pact.common.contracts.messages.UseSettings"]
 
 [DAT-010]
 title = "Each release branch records which settings flew"
