@@ -238,28 +238,31 @@ revisit = "The measured center of mass lies close enough to the axis."
 [HAR-021]
 title = "The power board feeds every device, and the gimbal has its own data line"
 status = "provisional"
-date = 2026-12-28
+date = 2026-12-29
 decision = """
-The cameras and the gimbal's controller each have a power switch. After a power cut it stays off
-until the computer turns it on; what a mere restart of the computer does is open (SAF-012). USB
-carries only the data of the cameras. The controller has a serial line of its own."""
+Each camera and the gimbal's controller has a power switch that stays off after a power cut until
+turned on; the controller also needs `motion` alive (SAF-012). The Jetson's USB ports supply no
+camera power; the board feeds both cameras. The controller uses its own serial line on the 40-pin
+header."""
 why = """
-The visible camera can draw more than NVIDIA allows for a USB port. All ports share one hub, and if
-it fails, a stow must still work."""
-revisit = "Aegis changes the supply, or a test of the board or the cables fails."
+The visible camera can exceed NVIDIA's 0.5 A USB budget. All four USB-A ports share one hub, so
+keeping the controller on UART lets a stow survive a hub fault. Separate USB-A stacks isolate hub
+resets (HAR-026)."""
+revisit = "Aegis changes the supply, or a test of the board, USB ports or cables fails."
 
 [HAR-022]
 title = "One signal starts the exposure of both cameras"
 status = "provisional"
-date = 2026-12-28
+date = 2026-12-29
 decision = """
-The computer sends one pulse to both cameras. The visible camera gets it over a second cable, which
-also brings its power, and the other over a third. The camera with the shorter exposure waits, so
-that the middles of both coincide."""
+The computer triggers a buffered pulse to both cameras. It travels in the visible camera's power
+cable and splits at the camera head over a short fixed coax jumper to the infrared camera's input.
+The camera with the shorter exposure waits, so that the middles of both coincide."""
 why = """
 Within 1 ms, the scene moves by up to 0.75 of a visible pixel during a rewind, counted in groups of
-2 x 2 samples (TRK-013). Nobody knows how evenly orders over USB arrive."""
-revisit = "The five cables pull too hard on the gimbal, or a camera does not obey the pulse."
+2 x 2 samples (TRK-013). The Jetson header pin drives only 20 uA, and splitting at the head saves
+one flexing cable."""
+revisit = "The four flexing cables pull too hard, the buffer fails, or a camera rejects the pulse."
 
 [HAR-023]
 title = "What does each drive keep in case the other fails?"
@@ -292,3 +295,15 @@ must not outgas onto the lenses, must stay soft in the cold, and must not wear o
 why = """
 How far it gives decides how far beyond nadir and ram the stops are built (HAR-019). The gap has to
 stay larger than the gimbal's overshoot."""
+
+[HAR-026]
+title = "How is camera power kept off the Jetson's USB ports?"
+status = "open"
+date = 2026-12-29
+question = """
+Does the visible camera enumerate with USB VBUS open at 19 V? Does the infrared camera's Micro-B
+control port back-power it when USB-C 5.15 V is cut? How are Jetson J6/J7 VBUS kept off camera
+loads?"""
+why = """
+Without blocking or testing VBUS, a camera could draw from VDD_5V_SYS or stay partly powered
+through the control port, preventing a clean reset."""
