@@ -2,7 +2,7 @@
 
 The stage used here turns at most 2 degrees per second between hard stops at -5 and 95 degrees. Its
 mark is at 87 degrees, and its motor may run for 120 s and then needs a pause of 1 s. These numbers
-are invented.
+are invented, except where a test uses the real step of the encoder.
 """
 
 import math
@@ -17,6 +17,7 @@ from pact.bench.world.clock import SimulatedClock
 from pact.bench.world.gimbal import Mechanics, SimulatedGimbal
 from pact.common.contracts.devices import DeviceError
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
+from pact.flight.drivers import xdc
 
 
 def angle(degrees: float) -> Radians:
@@ -398,6 +399,17 @@ def test_the_encoder_sees_only_whole_steps(target: float) -> None:
     steps = math.degrees(seen) / 0.0025
     assert steps == pytest.approx(round(steps), abs=1e-6)
     assert abs(seen - bench.gimbal.true_angle()) <= angle(0.00125001)
+
+
+@given(st.floats(0, 90))
+def test_with_the_real_encoder_the_driver_and_the_simulation_count_alike(target: float) -> None:
+    step = xdc.to_radians(1)
+    assert step == pytest.approx(math.tau / 129_600)
+    bench = referenced(target, replace(STAGE, encoder_step=step))
+    seen = bench.gimbal.angle()
+    assert seen is not None
+    assert xdc.to_radians(xdc.to_counts(seen)) == pytest.approx(seen, abs=1e-12)
+    assert abs(seen - bench.gimbal.true_angle()) <= 0.500001 * step
 
 
 @given(st.floats(0, 30))
