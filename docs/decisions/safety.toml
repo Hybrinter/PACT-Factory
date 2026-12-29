@@ -114,15 +114,15 @@ why = "If every small failure led to safe mode, the payload would often wait for
 [SAF-012]
 title = "Without its computer, the gimbal loses its power"
 status = "provisional"
-date = 2026-12-28
+date = 2026-12-29
 decision = """
 The power board supplies the gimbal's controller only while `motion` gives a sign of life. If the
-computer has no power, restarts or hangs, the board cuts the supply within seconds, and the motor
-grips. Only an order turns it on again."""
+computer has no power, restarts or hangs, the board cuts the supply within seconds. The motor gets
+its power only from the controller, so it stops and grips. Only an order turns it on again."""
 why = """
-The controller would otherwise finish its movement alone, and its manual names no reaction to a
-silent computer. After a cut it has to search for its mark again, which costs little."""
-revisit = "Xeryon says that a cut during a movement harms the stage, or a test shows it."
+The controller would otherwise finish its movement alone. The carrier can cut the power at any time,
+so the stage has to endure a cut anyway. The search for its mark afterwards costs little."""
+revisit = "A test shows that a cut during a movement harms the stage."
 
 [SAF-013]
 title = "An order proves that the ground knew the situation"
