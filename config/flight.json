@@ -141,8 +141,8 @@
       "value": 0.4,
       "unit": "none",
       "status": "provisional",
-      "source": "document: the design review, as HAR-003 says",
-      "reason": "It limits heat.",
+      "source": "computed: thermal model v3 at ac98778",
+      "reason": "The model allows this much on average, but nothing in the hottest conditions.",
       "revisit": "The time until the cameras overheat is measured.",
       "decision": "HAR-003"
     }
@@ -425,8 +425,8 @@
       "value": 4000000000000,
       "unit": "byte",
       "status": "settled",
-      "source": "owner: HAR-002",
-      "reason": "The payload has one drive of 4 TB for images.",
+      "source": "document: hardware/payload.toml#imagery_drive.capacity",
+      "reason": "All images go to this drive.",
       "decision": "HAR-002"
     },
     "reserved_bytes": {

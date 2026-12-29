@@ -4,8 +4,8 @@
     "value": 5000000,
     "unit": "byte",
     "status": "settled",
-    "source": "document: the proposal, as DAT-001 says",
-    "reason": "The proposal gives this limit.",
+    "source": "document: hardware/carrier.toml#data.weekday_bytes",
+    "reason": "The carrier takes up no more for us.",
     "decision": "DAT-001"
   },
   "reserved_bytes": {

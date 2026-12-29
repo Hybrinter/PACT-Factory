@@ -215,7 +215,7 @@ def test_both_instruction_files_say_the_same() -> None:
 def test_builders_cannot_add_a_file_that_overrides_the_settings() -> None:
     protected = set(read(".factory/repo.yaml")["protected"])
     assert {f"**/{name}" for name in guard.OVERRIDES} - protected == set()
-    assert {*guard.CONFIGURED, *guard.FLOWN, *guard.JUDGING} - protected == set()
+    assert {*guard.CONFIGURED, *guard.FLOWN, *guard.JUDGING, *guard.RECORDED} - protected == set()
 
 
 def test_git_runs_the_hook() -> None:
@@ -268,6 +268,20 @@ def test_the_command_itself_fails_when_a_check_does(tmp_path: Path) -> None:
     (tmp_path / "tools/codecheck").mkdir()
     (tmp_path / "tools/codecheck/rules.py").write_text("", encoding="utf-8")
     assert subprocess.run(command, check=False, capture_output=True).returncode == 0
+
+
+def test_a_note_is_shown_even_if_the_check_passes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    said = "0 problems\nnote: too wide\nnote: too heavy\n"
+
+    def run(name: str) -> tuple[bool, str]:
+        return name == "hardware", said
+
+    monkeypatch.setattr(check, "run", run)
+    assert check.main(["hardware"]) == 0
+    printed = capsys.readouterr().out
+    assert printed == "passed  hardware\n        note: too wide\n        note: too heavy\n"
 
 
 def test_an_unknown_check_is_refused() -> None:

@@ -204,7 +204,8 @@ second instead of 0.69 the start reaches 1.2, with K = 4 it reaches 1.4, for 0.2
 
 A SWIR exposure may be 1.45 times as long. **No exposure time has been measured or decided yet.** The
 table counts a group of 2 × 2 color samples as one pixel, 69 microradians wide. In single samples
-the same smear is twice as many pixels.
+the same smear is twice as many pixels. The size of the samples and the focal lengths of the lenses
+come from `hardware/payload.toml`.
 
 At the start and the end the gimbal passes through lower speeds only, which smear less. If the
 exposure becomes longer during a rewind, images smear more until the gimbal has slowed down. For
