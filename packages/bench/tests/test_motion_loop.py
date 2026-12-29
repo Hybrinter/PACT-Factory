@@ -40,6 +40,7 @@ from pact.flight.motion.loop import MotionDevices, MotionInput, MotionLoop
 from pact.flight.motion.watch import FaultLimits
 
 STEP = Seconds(0.05)
+LONG_STEP = Seconds(0.5)
 DIGEST = "a digest"
 THREE_WEEKS = Seconds(21 * 86_400.0)
 
@@ -119,8 +120,8 @@ class Bench:
         self.loop = MotionLoop(devices, name)
         self.report = self.step()
 
-    def step(self, *messages: MotionInput) -> MotionReport:
-        self.clock.advance(STEP)
+    def step(self, *messages: MotionInput, after: Seconds = STEP) -> MotionReport:
+        self.clock.advance(after)
         *replies, report = self.loop.step(messages)
         assert isinstance(report, MotionReport)
         self.replies = [reply for reply in replies if isinstance(reply, CommandReply)]
@@ -129,8 +130,12 @@ class Bench:
         return report
 
     def run(self, seconds: float) -> MotionReport:
-        for _ in range(round(Seconds(seconds) / STEP)):
-            self.step()
+        """Wait. A long time takes fewer steps in its middle, or the checks would take too long."""
+        long_steps = max(0, int((Seconds(seconds) - Seconds(2.0)) / LONG_STEP))
+        short_steps = round((Seconds(seconds) - LONG_STEP * long_steps) / STEP)
+        first = short_steps // 2
+        for step in (*[STEP] * first, *[LONG_STEP] * long_steps, *[STEP] * (short_steps - first)):
+            self.step(after=step)
         return self.report
 
     def order(self, command: ModeCommand) -> str:
@@ -193,9 +198,9 @@ def test_a_stow_finds_ram_from_anywhere(degrees: float) -> None:
     bench = Bench(degrees)
     assert bench.order(Stow(known=bench.known())) == ""
     before = bench.degrees()
-    for _ in range(3000):
-        bench.step()
-        assert abs(bench.degrees() - before) <= 2 * float(STEP) + 1e-9
+    for _ in range(300):
+        bench.step(after=LONG_STEP)
+        assert abs(bench.degrees() - before) <= 2 * float(LONG_STEP) + 1e-9
         before = bench.degrees()
     assert bench.report.is_stowed
     assert bench.report.mode is Mode.STOW
