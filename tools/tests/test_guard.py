@@ -220,6 +220,8 @@ def test_a_removed_file_is_reported(path: str) -> None:
         (".claude/settings.json", "{}", "was added"),
         ("docs/decisions/safety.toml", "", "was added"),
         ("docs/vocabulary.toml", "", "was added"),
+        ("docs/spelling.txt", "indx\n", "was added"),
+        ("tests/acceptance/test_new.py", "X = 1\n", "was added"),
         ("packages/flight/CLAUDE.md", "", "was added"),
         ("packages/new/src/pact/new/units.py", "", "was added"),
         ("tools/codecheck/__init__.py", "", "was added"),
@@ -245,7 +247,6 @@ def test_a_new_file_that_could_affect_the_checks_is_reported(
     [
         ("packages/new/src/pact/new/core.py", "X = 1\n"),
         ("packages/new/tests/test_core.py", "X = 1\n"),
-        ("tests/acceptance/test_new.py", "X = 1\n"),
         ("docs/new.md", "New\n"),
     ],
 )
@@ -295,6 +296,8 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         ("docs/decisions/conftest.py", None, "", ["checker-guard"] * 3),
         ("docs/decisions/a.toml", None, guard.LINK + "x", ["decision-guard", "checker-guard"]),
         (guard.WORDS, "a", "b", ["vocabulary-guard"]),
+        (guard.SPELLING, None, "indx\n", ["vocabulary-guard"]),
+        (guard.SPELLING, "indx\n", "indx\nswir\n", ["vocabulary-guard"]),
         (UNIT, "a", "b", ["unit-guard"]),
         (UNIT, "", "import os  # noqa: F401", ["unit-guard", "checker-guard"]),
         ("packages/new/src/pact/new/units.py", None, "", ["checker-guard"]),
@@ -304,6 +307,7 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         ("config/new.json", None, "{}", ["config-guard"]),
         (RECORDS, "a", "b", ["config-guard"]),
         ("packages/common/src/pact/common/settings_file.py", "a", "b", ["config-guard"]),
+        (APPROVED, None, "a", ["acceptance-guard"]),
         (APPROVED, "a", "b", ["acceptance-guard"]),
         (APPROVED, "a", None, ["acceptance-guard"]),
         (APPROVED, "", "import os  # noqa: F401", ["acceptance-guard", "checker-guard"]),
@@ -341,6 +345,7 @@ def test_every_change_has_the_right_guard(
             "[stow]\nretired = ['park']",
             ["stow", "rest (no longer retired)"],
         ),
+        (guard.SPELLING, "indx\n", "indx\nswir\n", ["swir (spelling)"]),
         (UNIT, "class A: ...", "if x:\n    class B: ...\nclass A: ...", ["B"]),
         (UNIT, "type Unitless = float", "type Unitless = int", ["Unitless"]),
         (RULES, "a = 1", "a = 2", ["rules.py"]),
@@ -473,13 +478,17 @@ def test_the_owner_sees_how_many_settled_values_are_weak() -> None:
 @pytest.mark.parametrize(
     ("old", "new", "said"),
     [
-        ("A = 1", "A = 2", ["the number `A` changed from `1` to `2`"]),
-        ("A: float = 0.5", "", ["the number `A` was removed"]),
-        ("", "A = B = Seconds(21 * 24)", ["the number `A` was added", "the number `B` was added"]),
-        ("", "A = {'x': 1.5}", ["the number `A` was added"]),
+        ("A = 1", "A = 2", ["number in code `A` changed from `1` to `2`"]),
+        ("A: float = 0.5", "", ["number in code `A` was removed"]),
+        (
+            "",
+            "A = B = Seconds(21 * 24)",
+            ["number in code `A` was added", "number in code `B` was added"],
+        ),
+        ("", "A = {'x': 1.5}", ["number in code `A` was added"]),
         ("A = 1", "\nA = 1  # moved", []),
         ("", "A = 'text'\nB = True\nC: int\ndef f():\n    x = 1", []),
-        ("A = 1", "A = (", ["the number `A` was removed"]),
+        ("A = 1", "A = (", ["number in code `A` was removed"]),
     ],
 )
 def test_a_named_number_in_code_is_reported(old: str, new: str, said: list[str]) -> None:
@@ -487,7 +496,7 @@ def test_a_named_number_in_code_is_reported(old: str, new: str, said: list[str])
     assert [text for text in said if text not in "\n".join(map(str, found))] == []
     assert [change.guard.name for change in found] == ["config-guard"] * len(said)
     names = guard.summary(guard.CONFIG, found, {CODE: old}, {CODE: new})
-    assert names == [text.split("`")[1] for text in said]
+    assert names == [f"{text.split('`')[1]} (number in code)" for text in said]
 
 
 @pytest.mark.parametrize("path", ["packages/bench/src/pact/bench/a.py", "tests/test_a.py"])
@@ -500,6 +509,9 @@ def test_a_file_that_was_skipped_before_is_not_reported_again() -> None:
     assert problems(old, old | {"docs/new.md": ""}) == []
 
 
+MINIMAL_POLICY = '[tool.codecheck]\nforbid_added = ["#.*noqa"]\n'
+
+
 def test_the_changes_are_listed_by_guard(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -507,7 +519,7 @@ def test_the_changes_are_listed_by_guard(
     (tmp_path / "docs/decisions").mkdir(parents=True)
     (tmp_path / "tools").mkdir()
     (tmp_path / MIXED).write_text("[DAT-001]\n", encoding="utf-8")
-    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(MINIMAL_POLICY, encoding="utf-8")
     run(tmp_path, "add", "-A")
     run(tmp_path, "commit", "--quiet", "--message", "x")
     monkeypatch.chdir(tmp_path)
@@ -534,7 +546,7 @@ def test_the_owner_sees_the_digest_of_a_new_card() -> None:
 def test_a_card_that_is_not_ready_fails_here_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (tmp_path / "pyproject.toml").touch()
+    (tmp_path / "pyproject.toml").write_text(MINIMAL_POLICY, encoding="utf-8")
     run(tmp_path, "init", "--quiet", "--initial-branch", "main")
     run(tmp_path, "add", "-A")
     run(tmp_path, "commit", "--quiet", "--message", "x")
@@ -553,7 +565,7 @@ def test_report_mode_lists_needed_labels_as_notes_without_failing(
     run(tmp_path, "init", "--quiet", "--initial-branch", "main")
     (tmp_path / "docs/decisions").mkdir(parents=True)
     (tmp_path / MIXED).write_text("[DAT-001]\n", encoding="utf-8")
-    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(MINIMAL_POLICY, encoding="utf-8")
     run(tmp_path, "add", "-A")
     run(tmp_path, "commit", "--quiet", "--message", "x")
     monkeypatch.chdir(tmp_path)
@@ -562,6 +574,19 @@ def test_report_mode_lists_needed_labels_as_notes_without_failing(
     printed = capsys.readouterr().out
     assert "note: needs label `decision-change`: DAT-001, DAT-002" in printed
     assert guard.main(["main"]) == 1
+
+
+def test_policy_reads_pyproject_falls_back_to_factory_and_fails_closed() -> None:
+    assert guard.policy({SETTINGS: MINIMAL_POLICY}, "forbid_added") == {"#.*noqa"}
+    legacy = {SETTINGS: "", CONTRACT: "forbid_added:\n  - '#.*noqa'\n"}
+    assert guard.policy(legacy, "forbid_added") == {"#.*noqa"}
+    for empty in (
+        {SETTINGS: "", CONTRACT: ""},
+        {SETTINGS: "[tool.codecheck]\nforbid_added = []\n", CONTRACT: legacy[CONTRACT]},
+        {SETTINGS: "", CONTRACT: "forbid_added: []\n"},
+    ):
+        with pytest.raises(ValueError, match="forbid_added"):
+            guard.policy(empty, "forbid_added")
 
 
 def test_a_version_that_cannot_be_read_never_passes(monkeypatch: pytest.MonkeyPatch) -> None:

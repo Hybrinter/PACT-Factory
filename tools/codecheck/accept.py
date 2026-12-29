@@ -246,10 +246,9 @@ def compare(event: Event) -> tuple[list[Verdict], list[str]]:
     """Compare the pull request with its target, print what changed, and judge each guard."""
     target = f"origin/{event.target}"
     base = guard.shared_base(target, event.head)
-    left, pulled = guard.contents(base), guard.contents(event.head)
+    tip, left, pulled = guard.contents(target), guard.contents(base), guard.contents(event.head)
     old, new = guard.texts(left), guard.texts(pulled)
-    contract = guard.yaml_settings(guard.git("show", f"{target}:{guard.CONTRACT}").decode())
-    approvers = guard.entries(contract.get(("approvers",)))
+    approvers = guard.policy(guard.texts(tip), "approvers")
     found = guard.changes(old, new)
     old_files, new_files = guard.identities(base), guard.identities(event.head)
     past = recall(event)
@@ -264,7 +263,7 @@ def compare(event: Event) -> tuple[list[Verdict], list[str]]:
         if mine:
             print(f"## {'Accepted, leave as it is' if verdict.passed else 'Not accepted'}")
             print(f"```\n{guard.explain(kind, mine, base, new)}\n```\n")
-    refused = flight_ready.refusals(event.target, guard.contents(target), left, pulled)
+    refused = flight_ready.refusals(event.target, tip, left, pulled)
     if refused:
         listed = "\n".join(refused)
         print(f"## No label accepts this\n```\n{listed}\n```\n")

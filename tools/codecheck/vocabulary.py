@@ -24,7 +24,7 @@ from typing import cast
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from codecheck import files
-from codecheck.guard import without_strings
+from codecheck.files import without_strings
 from codecheck.rules import Finding
 
 VOCABULARY = "docs/vocabulary.toml"
