@@ -1,6 +1,5 @@
 """Good tests must pass, and tests that prove little must be found out."""
 
-import os
 import re
 import subprocess
 import sys
@@ -47,7 +46,6 @@ def judge(root: Path, module: str, tests: str, *options: str) -> tuple[int, str]
         capture_output=True,
         text=True,
         encoding="utf-8",
-        env={name: value for name, value in os.environ.items() if name != "FACTORY_CHANGED"},
     )
     return done.returncode, done.stdout + done.stderr
 

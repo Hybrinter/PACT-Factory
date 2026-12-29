@@ -74,8 +74,8 @@ orbit.
 - **The link to the carrier** is confidential and has its own private repository. Only an invented
   stand-in belongs here.
 - **Images, datasets, trained models and test evidence** stay out of git.
-- **Dependencies** are declared by the package that imports them. The factory cannot change
-  `pyproject.toml`, so the owner adds them before a feature starts. The initial set comes from the
+- **Dependencies** are declared by the package that imports them. Changing a package's tool
+  settings or `uv.lock` tool versions triggers `checker-change`. The initial set comes from the
   earlier PACT repository and may change.
 - **`DEP002`** in a package's `pyproject.toml` lists what `deptry` must not report as unused: sibling
   packages, whose use it cannot see, and libraries of the initial set that no code uses yet. Take a
@@ -115,5 +115,5 @@ orbit.
 
 ## Python version
 
-Everything runs on Python 3.12, the version that the payload uses. The factory and CI therefore test
-the code as it flies.
+Everything runs on Python 3.12, the version that the payload uses. Local environments and CI
+therefore test the code as it flies.

@@ -1,6 +1,5 @@
 """A change must lead to every module it can affect directly, and to their tests."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -63,15 +62,6 @@ def test_everything_is_checked_when_anything_can_be_affected(
 ) -> None:
     chosen = scope.scope(root, changed)
     assert len(chosen.sources) + len(chosen.tests) == len(FILES)
-
-
-def test_the_factory_can_say_what_changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    listed = tmp_path / "changed.json"
-    listed.write_text(json.dumps(["a.py"]), encoding="utf-8")
-    monkeypatch.setenv(scope.CHANGED, str(listed))
-    assert scope.changed_paths(tmp_path, "") == {"a.py"}
-    monkeypatch.delenv(scope.CHANGED)
-    assert scope.changed_paths(tmp_path, "") is None
 
 
 def test_the_base_is_the_branch_that_the_work_began_from(tmp_path: Path) -> None:

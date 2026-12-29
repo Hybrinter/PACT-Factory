@@ -10,14 +10,15 @@ from pathlib import Path
 
 # Folders that are never part of the repository, for where git cannot say what is.
 CACHES = {"__pycache__", "build", "dist"}
-HIDDEN = {".claude", ".factory", ".githooks", ".github"}
+HIDDEN = {".claude", ".githooks", ".github"}
 STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE}
 
 
 def tracked(root: Path) -> list[str]:
     """List every file that git tracks or would add, as paths below the root.
 
-    The factory's container has no git history. There, every file counts except those in caches.
+    Outside a git repository (for example, in isolated temporary-directory tests), every file
+    counts except those in caches.
     """
     command = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
     if (root / ".git").exists():

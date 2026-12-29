@@ -35,12 +35,6 @@ def read(path: str) -> dict[Any, Any]:
     return yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
 
 
-def factory_checks() -> dict[str, str]:
-    """Find what the factory runs on every component."""
-    checks = read(".factory/repo.yaml")["checks"]
-    return {c["id"]: c["run"] for c in checks if c.get("stage", "component") == "component"}
-
-
 def ci_commands() -> list[str]:
     """List every command that CI runs."""
     jobs = read(".github/workflows/ci.yml")["jobs"].values()
@@ -72,15 +66,6 @@ def imports(tree: ast.Module) -> Iterator[str]:
 
 def runnable(tree: ast.Module) -> bool:
     return any(isinstance(node, ast.If) and "__main__" in ast.dump(node.test) for node in tree.body)
-
-
-def test_every_component_check_of_the_factory_is_run() -> None:
-    assert set(factory_checks()) == set(check.CHECKS) - ELSEWHERE
-
-
-@pytest.mark.parametrize("name", sorted(set(check.CHECKS) - ELSEWHERE))
-def test_the_factory_runs_the_command_of_every_check(name: str) -> None:
-    assert program(name) in factory_checks()[name]
 
 
 def test_ci_runs_every_check_without_a_job_of_its_own() -> None:
@@ -208,19 +193,28 @@ def test_agents_are_told_about_every_check() -> None:
     assert [name for name in check.CHECKS if f"`{name}`" not in told] == []
 
 
-def test_both_instruction_files_say_the_same() -> None:
-    assert (ROOT / "AGENTS.md").read_bytes() == (ROOT / "CLAUDE.md").read_bytes()
+def test_claude_md_points_to_agents_md() -> None:
+    assert (ROOT / "CLAUDE.md").read_text(encoding="utf-8") == "@AGENTS.md\n"
 
 
-def test_builders_cannot_add_a_file_that_overrides_the_settings() -> None:
-    protected = set(read(".factory/repo.yaml")["protected"])
-    assert {f"**/{name}" for name in guard.OVERRIDES} - protected == set()
-    assert {*guard.CONFIGURED, *guard.FLOWN, *guard.JUDGING, *guard.RECORDED} - protected == set()
+def test_guard_policy_is_present_in_pyproject_and_protected() -> None:
+    files = {"pyproject.toml": (ROOT / "pyproject.toml").read_text(encoding="utf-8")}
+    assert guard.policy(files, "approvers")
+    assert guard.policy(files, "forbid_added")
+    watched = set(guard.WATCHED)
+    expected = {
+        *guard.CONFIGURED,
+        *guard.FLOWN,
+        *guard.JUDGING,
+        *guard.RECORDED,
+        *guard.APPROVED,
+        guard.WORDS,
+        guard.SPELLING,
+    }
+    assert expected <= watched
 
 
 def test_git_runs_the_hook() -> None:
-    # The factory's container cannot ask git about the repository. This is always
-    # true on Windows, but Linux sees a mode that was lost there.
     assert os.access(ROOT / ".githooks/pre-commit", os.X_OK)
 
 

@@ -4,9 +4,8 @@
     uv run tools/check.py rules      Run only the ones named.
     uv run tools/check.py --static   Run all except those with a CI job of their own.
 
-The factory (.factory/repo.yaml) and CI (.github/workflows/) run the same checks. Only `guard` does
-not run in the factory, which has no older version to compare with. CI uses `--static`, so a check
-that is added here runs there without an edit of the workflow.
+CI (.github/workflows/) runs the same checks. CI uses `--static`, so a check that is added here
+runs there without an edit of the workflow.
 """
 
 import os

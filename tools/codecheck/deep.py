@@ -34,8 +34,7 @@ def pytest_configure(config: pytest.Config) -> None:
     hypothesis.settings.register_profile(
         "deep",
         max_examples=config.getoption("--examples"),
-        # In CI, and so in the factory, Hypothesis would otherwise ignore the seed and try the
-        # same inputs every time.
+        # In CI, Hypothesis would otherwise ignore the seed and try the same inputs every time.
         derandomize=False,
         database=None,
         deadline=None,

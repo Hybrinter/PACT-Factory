@@ -1,6 +1,5 @@
 """Everything runs on the Python version of the payload."""
 
-import re
 import tomllib
 from pathlib import Path
 
@@ -16,5 +15,3 @@ def test_one_python_version_is_used_everywhere() -> None:
     for path in [ROOT / "pyproject.toml", *ROOT.glob("packages/*/pyproject.toml")]:
         project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
         assert project["requires-python"] == f">={version},<{major}.{minor + 1}", path
-    container = (ROOT / ".factory/Containerfile").read_text(encoding="utf-8")
-    assert set(re.findall(r"python[:]?(\d+\.\d+)", container)) == {version}

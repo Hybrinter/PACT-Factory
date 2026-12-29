@@ -14,8 +14,7 @@ OWNER, AGENT = "Hybrinter", "Quoraxial"
 CHECK = "tools/check.py"
 PLAN = "docs/decisions/safety.toml"
 FILES = {
-    ".factory/repo.yaml": f"approvers: [{OWNER}]\n",
-    "pyproject.toml": '[tool.codecheck]\nforbid_added = ["#.*noqa"]\n',
+    "pyproject.toml": f'[tool.codecheck]\napprovers = ["{OWNER}"]\nforbid_added = ["#.*noqa"]\n',
     CHECK: "LIMIT = 1\n",
     PLAN: "[SAF-001]\na = 1\n",
     "docs/other.md": "text\n",
@@ -242,8 +241,11 @@ def test_a_status_by_an_agent_is_ignored(accepted: PullRequest) -> None:
 
 
 def test_an_agent_cannot_make_itself_an_approver(pull: PullRequest) -> None:
-    contract = pull.root / ".factory/repo.yaml"
-    contract.write_text(f"approvers: [{OWNER}, {AGENT}]\n", encoding="utf-8")
+    settings = pull.root / "pyproject.toml"
+    settings.write_text(
+        f'[tool.codecheck]\napprovers = ["{OWNER}", "{AGENT}"]\nforbid_added = ["#.*noqa"]\n',
+        encoding="utf-8",
+    )
     pull.push()
     pull.label("checker-change", AGENT)
     assert pull.says()["guard"] == "pending: Waiting for: checker-change"
@@ -349,29 +351,24 @@ def test_statuses_and_labels_are_read_across_pages(
     assert accepted.says()["guard"].startswith("error")
 
 
-def test_approvers_read_from_pyproject_without_factory_and_fail_closed(pull: PullRequest) -> None:
-    pull.git("switch", "--quiet", "--detach", "origin/main")
-    (pull.root / ".factory/repo.yaml").unlink()
-    policy = f'[tool.codecheck]\napprovers = ["{OWNER}"]\nforbid_added = ["#.*noqa"]\n'
-    (pull.root / "pyproject.toml").write_text(policy, encoding="utf-8")
-    pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
-    pull.git("switch", "--quiet", "work")
-    pull.git("reset", "--hard", "origin/main")
-    pull.head = pull.git("rev-parse", "HEAD")
-    (pull.root / "pyproject.toml").write_text(
-        f'[tool.codecheck]\napprovers = ["{OWNER}", "{AGENT}"]\nforbid_added = ["#.*noqa"]\n',
-        encoding="utf-8",
-    )
-    pull.push()
-    pull.label("checker-change", AGENT)
-    assert pull.says()["guard"] == "pending: Waiting for: checker-change"
-    pull.label("checker-change", OWNER)
-    assert pull.says()["guard"] == "success: Accepted: checker-guard"
-
+def test_approvers_fall_back_to_legacy_factory_contract_and_fail_closed(pull: PullRequest) -> None:
     pull.git("switch", "--quiet", "--detach", "origin/main")
     (pull.root / "pyproject.toml").write_text(
         '[tool.codecheck]\nforbid_added = ["#.*noqa"]\n', encoding="utf-8"
     )
+    legacy = pull.root / ".factory/repo.yaml"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_text(f"approvers: [{OWNER}]\n", encoding="utf-8")
+    pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
+    pull.git("switch", "--quiet", "work")
+    pull.git("reset", "--hard", "origin/main")
+    pull.head = pull.git("rev-parse", "HEAD")
+    pull.push(plan=NEW_PLAN)
+    pull.label(DECISION.label, OWNER)
+    assert pull.says()["guard"] == "success: Accepted: decision-guard"
+
+    pull.git("switch", "--quiet", "--detach", "origin/main")
+    legacy.unlink()
     pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
     pull.git("switch", "--quiet", "work")
     assert pull.happen("reopened") == 2
