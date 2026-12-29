@@ -137,6 +137,13 @@ min = -25
 max = 60
 unit = "degC"
 
+[visible_camera.usb_vbus]
+status = "open"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Does the camera enumerate with USB VBUS open when fed 19 V on the 6-pin plug (HAR-026)?"""
+
 [visible_lens]
 what = "Lens of the color camera, with fixed aperture"
 model = "Edmund Optics 15-521"
@@ -247,12 +254,29 @@ reason = "8 data bits, no parity, 1 stop bit. A line feed ends each command."
 value = "MMCX, one for the input and one for the output"
 unit = "none"
 source = "document: Attollo ICD000500, revision 05"
-reason = "Images, commands and the pulse need a cable each, so this camera has three (HAR-022)."
+date = 2026-12-29
+reason = """
+Images and commands flex across the gimbal; Sync-In can use a short fixed jumper at the head
+(HAR-022)."""
 
 [swir_camera.trigger_voltage]
 value = 3.3
 unit = "V"
 source = "document: Attollo ICD000500, revision 05"
+
+[swir_camera.trigger_impedance]
+status = "open"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Is Sync-In high-impedance or 50 ohm terminated, and what is its delay from edge to exposure?"""
+
+[swir_camera.control_vbus]
+status = "open"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Does Micro-B VBUS power the command bridge or back-power the camera when USB-C is off (HAR-026)?"""
 
 [swir_camera.trigger]
 status = "open"
@@ -343,15 +367,15 @@ source = "owner: answer of 2026-12-28"
 revisit = "A picture from each mounted camera shows it. The owner was not certain."
 
 [camera_harness]
-what = "Two cables of the visible camera and three of the other, from the gimbal to the fixed parts"
+what = "Two flexing cables per camera across the gimbal, plus a fixed trigger jumper at the head"
 on_hand = 0
 in_tests = ["hil"]
 status = "open"
-source = "owner: answer of 2026-12-28"
-date = 2026-12-28
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
 question = """
-Which cables survive vacuum, cold and bending, and how much do all of them together pull on the
-gimbal at each angle?"""
+Which cables and potted connectors (incl. MMCX) survive vacuum, AO/UV, -46 degC and flexing, what
+torque do they add when cold, and how is USB VBUS isolated (HAR-026)?"""
 
 [thermal_strap]
 what = "Flexible copper strap from the cameras to a fixed wall"
@@ -513,9 +537,11 @@ what = "Cables between controller, stage, computer and power board"
 on_hand = 0
 in_tests = ["hil"]
 status = "open"
-source = "document: study of the camera cables, 2026-12-28"
-date = 2026-12-28
-question = "Does the controller stay on USB, or does it get a serial line of its own?"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Which cables and connectors carry the 3.3 V UART1 link (J12 pins 8/10, HAR-021), 48 V supply and
+watchdog line (SAF-012)?"""
 
 [stops]
 what = "The two hard stops and the reference mark between them"
@@ -588,6 +614,17 @@ unit = "V"
 value = 0.5
 unit = "A"
 reason = "What NVIDIA plans for each USB-A port. The switches on the board allow more."
+
+[computer.usb_ports]
+value = "J6 port 1 visible, J7 ports 1-2 infrared, J6 port 2 empty, J5 recovery"
+unit = "none"
+status = "provisional"
+source = "datasheet: NVIDIA SP-11324-001 v1.3, Table 5-1"
+date = 2026-12-29
+reason = """
+Each dual-stacked USB-A connector (J6, J7) shares one AP22811AW5-7 load switch (2.0 A continuous,
+2.2-3.2 A limit)."""
+revisit = "Bench tests confirm enumeration, 10 Gbps hub speed and independent reset."
 
 [computer.lowest_temperature]
 value = -20
@@ -742,7 +779,8 @@ revisit = "The built board is measured under load."
 [power_board.visible_camera_voltage]
 value = 19
 unit = "V"
-reason = "The rail of the computer, through a switch of its own."
+reason = """
+The rail of the computer, through a switch of its own (< 20 V transient ceiling for the Jetson)."""
 revisit = "The built board is measured at the camera."
 other = [
     { value = 12, source = "document: study of the camera cables", why = "Needs one more rail" },
@@ -753,6 +791,17 @@ value = 5.15
 unit = "V"
 reason = "A little above 5 V, for what the cable loses."
 revisit = "It is measured at the camera."
+
+[power_board.trigger_buffer]
+value = "Buffered 3.3 V pulse driver, sized for >= 80 mA until Sync-In impedance is confirmed"
+unit = "none"
+status = "provisional"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+reason = """
+Jetson J12 GPIO09 drives only 20 uA; 80 mA covers a 50 ohm input at 3.3 V plus the visible
+camera's optocoupler."""
+revisit = "Attollo Sync-In impedance and JAI Line5 LED current are measured or confirmed."
 
 [power_board.controller_voltage]
 value = 48
