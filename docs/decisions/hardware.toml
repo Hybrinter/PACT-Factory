@@ -14,19 +14,25 @@ The proposal, the design review, the thermal model and the makers contradict eac
 copied from any of them went stale without anybody noticing."""
 
 [HAR-002]
-title = "The imagery drive holds 4 TB"
+title = "Images and the operating system have a drive each"
 status = "settled"
-date = 2026-12-26
-decision = "Images go to one drive of 4 TB. The operating system has a drive of its own, of 2 TB."
-why = "The 8 TB drive in the budget of the design review is an older selection."
+date = 2026-12-28
+decision = """
+Images go to the imagery drive, and the system runs from the other. The record gives their sizes.
+What each may keep in case the other fails is still open (HAR-023)."""
+why = "A drive full of images must not stop the system, and a system can be replaced without them."
 
 [HAR-003]
-title = "How long can the cameras run before they overheat?"
+title = "What does the payload do when a camera gets hot?"
 status = "open"
-date = 2026-12-26
+date = 2026-12-28
 question = """
-The design review allows imaging 40% of the time for heat but plans storage for 50%. Measure it,
-and decide what the software reads and does when a camera gets hot."""
+The thermal analysis allows imaging for 0 to 61% of the time, and about 40% on average. No fixed
+share is then both safe and useful. Which temperatures does the software read, and when does it
+pause imaging and go on again?"""
+why = """
+Until then, the camera duty in config/ is a guess. It does not protect a camera in the hottest
+conditions."""
 
 [HAR-004]
 title = "We write our own driver for the gimbal's controller"
@@ -56,22 +62,23 @@ revisit = "The mounting holes do not allow this angle, or 3 degrees is less than
 [HAR-006]
 title = "May the motor run for a whole encounter?"
 status = "open"
-date = 2026-12-26
+date = 2026-12-28
 question = """
-The vacuum version allows 120 s at once and half of the time overall. Does slow tracking count in
-full? If so, what limits an encounter, and how long does the motor rest after it?"""
+Xeryon limits how long the vacuum version may run at once, and for which share of the time. Does
+slow tracking count in full? If so, what limits an encounter, and how long does the motor rest after
+it?"""
 
 [HAR-007]
 title = "The gimbal never turns faster than 5 degrees per second"
 status = "settled"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
 The driver lowers every speed to this just before it goes to the gimbal's controller, and moves only
 after the controller has confirmed its speed. No setting and no command can change the limit. In
 addition, `motion` has a lower limit for each mode."""
 why = """
-The stage can do more than 360 degrees per second. The limit keeps its energy, its power and the
-forces on the cameras small, even if other code is wrong."""
+The stage can turn about 70 times as fast. The limit keeps its energy, its power and the forces on
+the cameras small, even if other code is wrong."""
 code = ["pact.flight.drivers.xdc.limit_value"]
 
 [HAR-008]
@@ -129,10 +136,10 @@ revisit = "A test on our Jetson shows that the switch does not work reliably."
 [HAR-012]
 title = "When is a copy of the system broken?"
 status = "open"
-date = 2026-12-27
+date = 2026-12-28
 question = """
-What has to run before a start counts as good, and how many bad ones cause a switch? Can the second
-copy lie on the imagery drive? How does it learn which ground messages were already handled?"""
+What has to run before a start counts as good, and how many bad ones cause a switch? How does the
+second copy learn which ground messages were already handled?"""
 
 [HAR-013]
 title = "What if the two copies hold different software?"
@@ -198,6 +205,46 @@ The carrier demands that they survive colder than almost every maker allows, the
 all. Heaters need power, and a small battery is too weak. Do insulation and the carrier's heat
 suffice, or must we test each part?"""
 
+[HAR-019]
+title = "The hard stops lie slightly beyond nadir and ram"
+status = "provisional"
+date = 2026-12-29
+decision = """
+Foam cushions both. The gimbal would come to rest against it at most about 0.5 degrees beyond nadir
+or ram, depending on the foam (HAR-025). Movements still end within 0 to 90 degrees, so a stow does
+not push against a stop."""
+why = """
+Foam that began before 90 degrees could keep a stow from ending. The motor would then push on until
+it switches itself off. Only the search for the reference mark may touch a stop (SAF-009)."""
+revisit = "The foam is chosen, or the built stops are measured."
+code = ["pact.flight.motion.limits.Limits"]
+
+[HAR-020]
+title = "On the ground, a counterweight balances the cameras"
+status = "provisional"
+date = 2026-12-28
+decision = """
+It is needed whenever gravity can turn them about the stage's axis, and leaves at most the
+unbalanced load that Xeryon advises. With the axis upright, none is needed. The record lists it
+among the parts of a test, because it changes how the stage reacts."""
+why = """
+On the ground, the cameras' weight can exceed what the motor can move or hold. They would fall
+against a hard stop when power is lost. In orbit, nothing pulls on them."""
+revisit = "The measured center of mass lies close enough to the axis."
+
+[HAR-021]
+title = "The power board feeds every device, and the gimbal has its own data line"
+status = "provisional"
+date = 2026-12-28
+decision = """
+The cameras and the gimbal's controller each have a power switch. After a power cut it stays off
+until the computer turns it on; what a mere restart of the computer does is open (SAF-012). USB
+carries only the data of the cameras. The controller has a serial line of its own."""
+why = """
+The visible camera can draw more than NVIDIA allows for a USB port. All ports share one hub, and if
+it fails, a stow must still work."""
+revisit = "Aegis changes the supply, or a test of the board or the cables fails."
+
 [HAR-022]
 title = "One signal starts the exposure of both cameras"
 status = "provisional"
@@ -211,6 +258,15 @@ Within 1 ms, the scene moves by up to 0.75 of a visible pixel during a rewind, c
 2 x 2 samples (TRK-013). Nobody knows how evenly orders over USB arrive."""
 revisit = "The five cables pull too hard on the gimbal, or a camera does not obey the pulse."
 
+[HAR-023]
+title = "What does each drive keep in case the other fails?"
+status = "open"
+date = 2026-12-28
+question = """
+Some images could go to the system drive, and the second copy of the system (HAR-011) to the imagery
+drive. Which images, and how much space? Can the Jetson start from either drive, and what goes on
+with only one?"""
+
 [HAR-024]
 title = "Does the short-wave infrared camera get a narrow filter?"
 status = "open"
@@ -222,3 +278,14 @@ same scenes."""
 why = """
 It pays only if the contrast grows. White steam over snow or plants should gain, while smoke may
 lose. The answer fixes the aperture, the exposure and the images for training."""
+
+[HAR-025]
+title = "Which foam cushions the hard stops?"
+status = "open"
+date = 2026-12-29
+question = """
+Both stops get foam, so that the gimbal meets them gently. Which type, how thick and how fixed? It
+must not outgas onto the lenses, must stay soft in the cold, and must not wear or crumble."""
+why = """
+How far it gives decides how far beyond nadir and ram the stops are built (HAR-019). The gap has to
+stay larger than the gimbal's overshoot."""
