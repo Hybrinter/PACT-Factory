@@ -144,12 +144,12 @@ class ObserverReady:
     It says nothing about whether the cameras or the model work.
 
     Attributes:
-        settings_digest: That of the settings card in use.
+        settings_digest: That of the settings card in use, or nothing if there is none.
         expires_at_uptime: From when on `motion` takes the observer for silent, unless a newer
             message has come.
     """
 
-    settings_digest: str
+    settings_digest: str | None
     expires_at_uptime: Seconds
 
 
@@ -186,8 +186,10 @@ class MotionReport:
         step: What to do in a diagnosis; nothing in the other modes.
         off_nadir_angle: Where the gimbal pointed then, or nothing if it had no reference yet.
         rate: How fast that changed; positive turns towards ram.
-        is_stowed: Whether the cameras face ram and have stopped turning.
+        is_stowed: Whether the cameras face ram and have stopped turning. False if the gimbal did
+            not answer just now, as nobody can know then.
         is_initialized: Whether an initialization has been completed since the start.
+        settings_digest: That of the settings card that `motion` uses, or nothing if it has none.
         contact_time_left: How long until the deadman timer runs out; 0 once it has.
         last_order: The highest number of all mode requests so far, or nothing since the start.
         last_fault: The highest fault number since the start, which an order has to name. It stays
@@ -206,6 +208,7 @@ class MotionReport:
     rate: RadiansPerSecond
     is_stowed: bool
     is_initialized: bool
+    settings_digest: str | None
     contact_time_left: Seconds
     last_order: int | None
     last_fault: int

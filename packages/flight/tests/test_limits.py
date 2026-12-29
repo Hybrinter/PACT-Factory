@@ -245,6 +245,12 @@ def test_limits_have_to_be_positive(field: str, value: float) -> None:
         made(field, value)
 
 
+def test_a_search_has_to_fit_into_an_initialization() -> None:
+    assert made("longest_search", 119.9).longest_search == Seconds(119.9)
+    with pytest.raises(ValueError, match="do not protect"):
+        made("longest_search", 120.0)
+
+
 def test_the_range_has_to_be_wider_than_twice_the_tolerance() -> None:
     narrow = replace(INVENTED, highest=INVENTED.lowest + INVENTED.tolerance * 2.01)
     assert narrow.highest > narrow.lowest
