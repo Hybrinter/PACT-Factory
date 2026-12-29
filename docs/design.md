@@ -64,6 +64,9 @@ orbit.
 - **Each flight process** is a class with a method `step`, in its `loop.py`. It gets its devices and
   messages from outside, so the bench runs the same class as the payload. `flight.drivers.program`
   repeats the step.
+- **What the hardware is** stands in `hardware/`: our parts in `payload.toml`, and what the carrier
+  offers and allows in `carrier.toml` (HAR-001). Settings and code that repeat a value name it there,
+  and the check `hardware` or `settings` compares them.
 - **Decisions** are functions without devices or memory, such as `motion.loop.decide`, so that they
   can be proven for every input.
 - **Device interfaces** go in `common.contracts`, real devices in `flight.drivers`, and simulated ones
