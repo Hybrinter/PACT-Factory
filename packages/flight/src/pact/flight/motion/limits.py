@@ -1,7 +1,8 @@
 """How far and how fast the gimbal may turn. No command and no setting can change this.
 
 **Every movement goes through `limit_move`,** except the search for the reference mark, which does
-not know its angle and may touch a hard stop (SAF-009). It keeps the target within the range, and
+not know its angle and may touch a hard stop (SAF-009). Where the mark lies only decides which way
+the search begins, so an error there does no harm. It keeps the target within the range, and
 lowers the rate near both ends, so that a stop at any moment ends within the range plus a small
 tolerance.
 
@@ -23,6 +24,9 @@ SEARCH_RATE = RadiansPerSecond(math.radians(1))
 DIAGNOSIS_RATE = RadiansPerSecond(math.radians(1))
 SLOWEST_RATE = RadiansPerSecond(math.radians(0.01))
 BRAKING_FACTOR = 4
+REFERENCE = Radians(math.radians(87))
+NEAR_REFERENCE = Radians(math.radians(1))
+LOOK_BACK = Radians(math.radians(5))
 LONGEST_INITIALIZATION = Seconds(120.0)
 LONGEST_DIAGNOSIS = Seconds(300.0)
 LONGEST_STOW = Seconds(300.0)

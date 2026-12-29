@@ -171,6 +171,20 @@ class TaskFinished:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class LastAngle:
+    """The courier tells `motion` after each start of it where the gimbal last pointed (SAF-026).
+
+    It only chooses which way a search begins, and never counts as a position or as a stow. Without
+    this message, `motion` begins as if the gimbal were stowed.
+
+    Attributes:
+        off_nadir_angle: The newest that the courier saved, perhaps from before a power cut.
+    """
+
+    off_nadir_angle: Radians
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class MotionReport:
     """What `motion` tells the others many times a second.
 

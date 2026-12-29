@@ -10,9 +10,14 @@ from pact.flight.motion.limits import (
     LONGEST_DIAGNOSIS,
     LONGEST_INITIALIZATION,
     LONGEST_STOW,
+    LOOK_BACK,
+    NEAR_REFERENCE,
+    REFERENCE,
+    SEARCH_RATE,
     Limits,
 )
 from pact.flight.motion.mode_state import ModeState
+from pact.flight.motion.watch import Order
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -107,6 +112,25 @@ def may_search(state: ModeState, task: Task, uptime: Seconds, limits: Limits) ->
     """
     has_time = task.search_since is None or uptime - task.search_since < limits.longest_search
     return _searches(state) and has_time and not _is_broken(state)
+
+
+def which_search(task: Task, last_angle: Radians | None, uptime: Seconds) -> Order:
+    """Choose which way to search now, so that the gimbal rarely touches a hard stop (SAF-009).
+
+    Args:
+        task: Of the present mode.
+        last_angle: The last one that was known, off nadir, perhaps from before a power cut; or
+            nothing. It may be wrong, as a push can turn the cameras without power (SAF-026).
+        uptime: The present, since the computer started.
+
+    Returns:
+        `LOOK_BACK` while the search is younger than 5 degrees take, if the mark is probably close
+        or lies towards nadir, as after a stow. Otherwise `FIND_REFERENCE`.
+    """
+    began_at = uptime if task.search_since is None else task.search_since
+    is_beyond = last_angle is None or last_angle >= REFERENCE - NEAR_REFERENCE
+    is_short = SEARCH_RATE * (uptime - began_at) < LOOK_BACK
+    return Order.LOOK_BACK if is_beyond and is_short else Order.FIND_REFERENCE
 
 
 def note_angles(

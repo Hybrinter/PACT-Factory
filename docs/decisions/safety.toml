@@ -76,16 +76,17 @@ After a power cut the cameras may have to be stowed, for example for an EVA. Obs
 allow motion and imaging that nobody wants then."""
 
 [SAF-009]
-title = "The search for the reference mark may touch a hard stop"
+title = "The search for the reference mark avoids the hard stops"
 status = "provisional"
-date = 2026-12-26
+date = 2026-12-28
 decision = """
-The controller's own search finds the mark. It turns slowly towards ram first. If it reaches a hard
-stop, it pushes briefly and turns back. It ends at the mark, or when the motor's time limit runs
-out."""
+It turns towards ram, but if the last known angle was near the mark, beyond it or is missing, first
+5 degrees towards nadir. It may touch a hard stop: then it pushes briefly and turns back. It ends at
+the mark, or when the motor's time limit runs out."""
 why = """
-After a power cut nobody knows the angle, so no fixed direction is always right. At 1 degree per
-second the impact is below a millionth of a joule, for a payload within the stage's limits."""
+A stowed gimbal then finds the mark without contact. If the old angle was wrong, the search takes
+about 10 seconds longer or touches a stop once, at 1 degree per second and below a millionth of a
+joule."""
 revisit = "A bench test shows that the motor pushes harder than the payload can take."
 
 [SAF-010]
@@ -251,3 +252,16 @@ why = """
 A stow takes about 45 seconds, and with a long search for the reference mark about 3 minutes.
 Without a limit, a gimbal that is stuck would be driven until its motor switches itself off."""
 code = ["pact.flight.motion.limits.LONGEST_STOW"]
+
+[SAF-026]
+title = "An old angle of the gimbal only chooses where to search first"
+status = "provisional"
+date = 2026-12-28
+decision = """
+The courier saves the last known angle, and the health report shows it with its time. After a loss
+of power it decides only the first direction of the search. It never counts as a position or as a
+stow, and starts no movement."""
+why = """
+Without power, a light push can turn the cameras, and nothing would notice. So the angle is a good
+guess, but only the reference mark is proof."""
+revisit = "Tests show that the angle never changes without power."

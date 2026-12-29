@@ -1,10 +1,11 @@
 """The real loop of `motion` against the simulated gimbal. All limits are invented."""
 
 import math
+from dataclasses import replace
 from typing import override
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from pact.bench.world.clock import SimulatedClock
@@ -29,6 +30,7 @@ from pact.common.contracts.health import Danger, FaultKind, GimbalFault, Mode, O
 from pact.common.contracts.messages import (
     FaultNotice,
     GroundContact,
+    LastAngle,
     ModeRequest,
     MotionReport,
     ObserverReady,
@@ -50,8 +52,8 @@ def radians(degrees: float) -> Radians:
 
 
 MECHANICS = Mechanics(
-    nadir_stop=radians(-5),
-    ram_stop=radians(95),
+    nadir_stop=radians(-0.5),
+    ram_stop=radians(90.5),
     reference=radians(87),
     highest_rate=RadiansPerSecond(math.radians(5)),
     encoder_step=radians(360 / 129_600),
@@ -106,9 +108,9 @@ class TroubledGimbal(SimulatedGimbal):
 class Bench:
     """One payload with only its gimbal, and the ground at hand."""
 
-    def __init__(self, degrees: float) -> None:
+    def __init__(self, degrees: float, mechanics: Mechanics = MECHANICS) -> None:
         self.clock = SimulatedClock(Seconds(0.0), Seconds(0.0))
-        self.gimbal = TroubledGimbal(MECHANICS, self.clock, radians(degrees))
+        self.gimbal = TroubledGimbal(mechanics, self.clock, radians(degrees))
         self.number = 0
         self.replies: list[CommandReply] = []
         self.start()
@@ -209,6 +211,61 @@ def test_a_stow_finds_ram_from_anywhere(degrees: float) -> None:
     assert bench.report.faults == ()
 
 
+@pytest.mark.parametrize(
+    ("degrees", "remembered", "longest", "touches_nadir"),
+    [
+        (90.0, 90.0, 4.0, False),
+        (90.0, None, 4.0, False),
+        (87.2, 86.9, 1.0, False),
+        (45.0, 45.0, 43.0, False),
+        (45.0, 90.0, 53.0, False),
+        (90.0, 45.0, 5.0, False),
+        (3.0, 90.0, 92.0, True),
+    ],
+)
+def test_an_old_angle_only_makes_the_search_shorter(
+    degrees: float, remembered: float | None, longest: float, *, touches_nadir: bool
+) -> None:
+    bench = Bench(degrees)
+    if remembered is not None:
+        bench.step(LastAngle(off_nadir_angle=radians(remembered)))
+        assert bench.report.off_nadir_angle is None
+    assert bench.order(Stow(known=bench.known())) == ""
+    lowest = bench.degrees()
+    for _ in range(round(longest / float(STEP))):
+        bench.step()
+        assert bench.report.mode is Mode.STOW
+        if bench.report.off_nadir_angle is not None:
+            break
+        lowest = min(lowest, bench.degrees())
+    assert bench.report.off_nadir_angle is not None
+    assert (lowest < -0.4) == touches_nadir
+    assert bench.run(100.0).is_stowed
+
+
+@pytest.mark.parametrize("gap", [0.1, 0.5])
+@pytest.mark.parametrize("degrees", [2.0, 45.0, 90.0])
+def test_a_stow_touches_no_stop_even_if_the_stops_are_close(gap: float, degrees: float) -> None:
+    stops = replace(MECHANICS, nadir_stop=radians(-gap), ram_stop=radians(90 + gap))
+    bench = Bench(degrees, stops)
+    assert bench.order(Stow(known=bench.known())) == ""
+    assert bench.run(200.0).is_stowed
+    assert bench.gimbal.stop_contacts() == 0
+    assert bench.report.faults == ()
+
+
+def test_after_a_cut_motion_remembers_by_itself_that_the_gimbal_was_stowed() -> None:
+    bench = Bench(80.0)
+    bench.order(Stow(known=bench.known()))
+    assert bench.run(60.0).is_stowed
+    bench.step(LastAngle(off_nadir_angle=radians(10)))
+    bench.gimbal.cut_power()
+    bench.step()
+    assert bench.order(Stow(known=bench.known())) == ""
+    bench.run(2.0)
+    assert bench.degrees() < 89
+
+
 def test_a_stow_works_while_the_observer_is_frozen() -> None:
     bench = Bench(60.0)
     bench.ready(lasts=125.0)
@@ -245,7 +302,7 @@ def test_nothing_moves_after_a_power_cut_until_the_ground_orders_it() -> None:
 def test_a_lost_position_ends_a_stow_but_not_the_next_one() -> None:
     bench = Bench(80.0)
     bench.order(Stow(known=bench.known()))
-    bench.run(8.0)
+    bench.run(18.0)
     assert bench.report.off_nadir_angle is not None
     bench.gimbal.cut_power()
     bench.step()
@@ -498,7 +555,7 @@ def test_a_diagnosis_searches_after_a_failed_initialization() -> None:
     bench.finish(Process.OBSERVER, Process.COURIER)
     assert (bench.report.mode, bench.report.off_nadir_angle) == (Mode.SAFE, None)
     assert bench.order(Diagnose(known=bench.known(), step=FindReference())) == ""
-    bench.run(8.0)
+    bench.run(18.0)
     assert (bench.report.mode, bench.degrees()) == (Mode.SAFE, pytest.approx(87))
     assert bench.report.off_nadir_angle is not None
 
@@ -559,6 +616,7 @@ def test_an_unusable_angle_counts_as_no_answer() -> None:
     assert "impossible angle" in bench.step().problems[0].text
 
 
+@example(2.0, [(3, 1.0), (8, 2.0), (9, 1.0)])
 @settings(max_examples=60, deadline=None)
 @given(
     st.floats(2, 90),
@@ -567,6 +625,7 @@ def test_an_unusable_angle_counts_as_no_answer() -> None:
 def test_no_sequence_moves_a_gimbal_that_has_to_rest(
     degrees: float, events: list[tuple[int, float]]
 ) -> None:
+    """A silent gimbal hears no stop, so it may turn until the first step that reaches it."""
     bench = Bench(degrees)
     bench.ready(lasts=1e6)
     for choice, seconds in events:
@@ -582,6 +641,8 @@ def test_no_sequence_moves_a_gimbal_that_has_to_rest(
         )
         was_silent = bench.gimbal.is_silent
         bench.gimbal.is_silent = was_silent and choice < len(commands)
+        if was_silent and not bench.gimbal.is_silent:
+            bench.step()
         if choice < len(commands):
             bench.order(commands[choice])
         elif choice == 7:
@@ -607,4 +668,4 @@ def test_no_sequence_moves_a_gimbal_that_has_to_rest(
             bench.step()
             assert not was_resting or is_silent or bench.degrees() == pytest.approx(before)
     assert bench.gimbal.stop_contacts() == 0
-    assert bench.degrees() <= 95
+    assert bench.degrees() <= 90.5

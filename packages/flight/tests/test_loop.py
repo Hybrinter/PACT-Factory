@@ -35,6 +35,7 @@ STOWING = Situation(
     mode=Mode.STOW,
     target=LIMITS.highest,
     may_search=True,
+    search=Order.FIND_REFERENCE,
     has_answer=True,
     angle=Radians(0.5),
     running=MOVE,
@@ -145,16 +146,30 @@ def test_a_search_is_ordered_once_and_ends_when_its_time_is_up() -> None:
             assert decide(replace(now, may_search=False), LIMITS) is Order.STOP
 
 
+def test_a_search_that_has_to_turn_the_other_way_is_ordered_anew() -> None:
+    back = replace(STOWING, angle=None, running=Order.LOOK_BACK, search=Order.LOOK_BACK)
+    assert decide(back, LIMITS) is Order.NOTHING
+    turning = replace(back, search=Order.FIND_REFERENCE)
+    assert decide(turning, LIMITS) is Order.FIND_REFERENCE
+    assert decide(replace(turning, has_answer=False), LIMITS) is Order.NOTHING
+
+
 @given(angles, st.floats(0.001, 0.05))
 def test_the_gimbal_hears_exactly_the_order(angle: Radians, rate: float) -> None:
     move = Move(off_nadir_angle=angle, rate=RadiansPerSecond(rate))
-    words = {move: ["move"], Order.STOP: ["stop"], Order.FIND_REFERENCE: ["search"]}
+    words = {
+        move: ["move"],
+        Order.STOP: ["stop"],
+        Order.FIND_REFERENCE: ["search"],
+        Order.LOOK_BACK: ["search"],
+    }
+    rates = {Order.FIND_REFERENCE: [SLOW], Order.LOOK_BACK: [SLOW * -1]}
     for order in (move, *Order):
         gimbal = Listener()
         carry_out(gimbal, order)
         assert gimbal.told == words.get(order, [])
         assert gimbal.moves == ([move] if order == move else [])
-        assert gimbal.search_rates == ([SLOW] if order is Order.FIND_REFERENCE else [])
+        assert gimbal.search_rates == (rates.get(order, []) if isinstance(order, Order) else [])
 
 
 class Pair:
