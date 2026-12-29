@@ -4,9 +4,12 @@ import os
 import re
 import subprocess
 import sys
+from enum import Enum
 from pathlib import Path
 
 import pytest
+
+from codecheck import worker
 
 TOOL = Path(__file__).resolve().parents[1] / "codecheck/strength.py"
 EXAMPLES = Path(__file__).parent / "examples"
@@ -281,6 +284,52 @@ def test_errors_are_compared_with_the_docstring(tmp_path: Path) -> None:
     assert (code, rules_by_function(printed)) == (1, {"unseen": {"RAISES"}, "silent": {"RAISES"}})
     assert "promises `KeyError`" in printed
     assert "lets `LostError` out" in printed
+
+
+def test_watcher_bounds_ordinary_inputs_and_preserves_finite_exhaustion(tmp_path: Path) -> None:
+    class Digit(Enum):
+        D0 = 0
+        D1 = 1
+        D2 = 2
+        D3 = 3
+        D4 = 4
+        D5 = 5
+        D6 = 6
+        D7 = 7
+        D8 = 8
+        D9 = 9
+
+    def open_ended(value: int) -> int:
+        return value
+
+    watcher = worker.Watcher(tmp_path, [])
+    fact = worker.Fact(tests={0})
+    for number in range(2_000):
+        watcher.note_inputs(fact, open_ended.__code__, {"value": number})
+    assert fact.all_inputs == set()
+    assert not fact.exhausted
+    watcher.in_property = True
+    for number in range(2_000):
+        watcher.note_inputs(fact, open_ended.__code__, {"value": number})
+    assert len(fact.inputs) == worker.MOST_INPUTS
+
+    def finite(first: object, second: object, third: object) -> None:
+        del first, second, third
+
+    finite_fact = worker.Fact(tests={0})
+    watcher.in_property = False
+    for first in Digit:
+        for second in Digit:
+            for third in Digit:
+                given = {"first": first, "second": second, "third": third}
+                watcher.note_inputs(finite_fact, finite.__code__, given)
+    assert len(finite_fact.all_inputs) == 1_000
+    assert finite_fact.exhausted
+    watcher.note_inputs(
+        finite_fact, finite.__code__, {"first": 1, "second": Digit.D0, "third": Digit.D0}
+    )
+    assert finite_fact.all_inputs == set()
+    assert not finite_fact.exhausted
 
 
 def test_no_functions_is_an_error(tmp_path: Path) -> None:

@@ -2,6 +2,8 @@
 
     python tools/codecheck/guard.py                 The working tree against origin/main, or the
                                                     release branch from which the work began.
+    python tools/codecheck/guard.py --report        Report needed labels as notes and fail only on
+                                                    hard refusals or comparison errors.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
 Each change belongs to one of nine guards, and each guard has a label of its own. The owner can so
@@ -847,6 +849,7 @@ def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("base", nargs="?")
     parser.add_argument("head", nargs="?")
+    parser.add_argument("--report", action="store_true")
     given = parser.parse_args(arguments)
     if given.base is None and not Path(".git").exists():
         print("nothing to compare with: this is not a git repository")
@@ -855,16 +858,20 @@ def main(arguments: list[str]) -> int:
         target = given.base or nearest(Path())
         base = shared_base(target, given.head or "HEAD")
         left, now = contents(base), contents(given.head) if given.head else on_disk()
-        found, new = changes(texts(left), texts(now)), texts(now)
+        old, new = texts(left), texts(now)
+        found = changes(old, new)
         refused = flight_ready.refusals(target.removeprefix("origin/"), contents(target), left, now)
     except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
         print(f"could not compare: {error}")
         return 2
     print(f"protected changes: {len(found)}")
     for guard in GUARDS:
-        if any(change.guard is guard for change in found):
+        if mine := [change for change in found if change.guard is guard]:
             print(f"\n{explain(guard, found, base, new)}")
             print(f"  to accept: the owner adds the label `{guard.label}` to the pull request")
+            if given.report:
+                names = ", ".join(summary(guard, mine, old, new))
+                print(f"note: needs label `{guard.label}`: {names}")
     if found:
         print(
             "\nUndo what the owner did not ask for. Say in the pull request why the rest changed."
@@ -872,7 +879,7 @@ def main(arguments: list[str]) -> int:
     if refused:
         print("\nno label accepts these:")
         print("\n".join(f"  {said}" for said in refused))
-    return 1 if found or refused else 0
+    return 1 if refused or (found and not given.report) else 0
 
 
 if __name__ == "__main__":

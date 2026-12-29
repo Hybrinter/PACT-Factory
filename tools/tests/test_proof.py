@@ -313,5 +313,39 @@ def test_a_repository_that_needs_no_proof_passes(
     assert capsys.readouterr().out.strip() == "0 problems"
 
 
+def test_idle_short_circuits_once_one_proof_catches_a_stub(tmp_path: Path) -> None:
+    claims = """
+def prove_a_first_check(mode: Mode, event: Event) -> None:
+    assert module.step(mode, event) is Mode.SAFE or event is not Event.FAULT
+    assert module.step(Mode.IDLE, Event.START) is Mode.TRACK
+
+
+def prove_b_second_check(mode: Mode, event: Event) -> None:
+    assert module.step(mode, event) in set(Mode)
+    assert module.step(Mode.SAFE, Event.ARM) is Mode.IDLE
+"""
+    code, printed = judge(tmp_path, claims, "--jobs", "2")
+    assert (code, found(printed)) == (0, {}), printed
+    assert "2 of 2 claims proven; 1 tried on broken code" in printed
+
+
+def test_idle_tries_later_proofs_when_the_first_does_not_catch_the_stub(tmp_path: Path) -> None:
+    claims = """
+def prove_a_passive_check() -> None:
+    assert (module.halved(0), 1)[1] == 1
+
+
+def prove_b_active_check(count: int) -> None:
+    assert 0 <= count - 2 * module.halved(count) <= 1
+
+
+def prove_c_extra_check(count: int) -> None:
+    assert module.halved(count) == count // 2
+"""
+    code, printed = judge(tmp_path, claims, "--jobs", "2")
+    assert (code, found(printed)) == (0, {}), printed
+    assert "3 of 3 claims proven; 4 tried on broken code" in printed
+
+
 def test_nothing_to_check_is_not_a_pass(tmp_path: Path) -> None:
     assert proof.main([str(tmp_path)]) == 2

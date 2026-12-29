@@ -543,6 +543,25 @@ def test_a_card_that_is_not_ready_fails_here_too(
     (tmp_path / "cards/log.toml").touch()
     assert guard.main(["main"]) == 1
     assert "no label accepts these:\n  cards/ exists only" in capsys.readouterr().out
+    assert guard.main(["--report", "main"]) == 1
+    assert "no label accepts these:\n  cards/ exists only" in capsys.readouterr().out
+
+
+def test_report_mode_lists_needed_labels_as_notes_without_failing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(tmp_path, "init", "--quiet", "--initial-branch", "main")
+    (tmp_path / "docs/decisions").mkdir(parents=True)
+    (tmp_path / MIXED).write_text("[DAT-001]\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    run(tmp_path, "add", "-A")
+    run(tmp_path, "commit", "--quiet", "--message", "x")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / MIXED).write_text("[DAT-002]\n", encoding="utf-8")
+    assert guard.main(["--report", "main"]) == 0
+    printed = capsys.readouterr().out
+    assert "note: needs label `decision-change`: DAT-001, DAT-002" in printed
+    assert guard.main(["main"]) == 1
 
 
 def test_a_version_that_cannot_be_read_never_passes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -550,3 +569,4 @@ def test_a_version_that_cannot_be_read_never_passes(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(guard, "git", Mock(return_value=names))
     monkeypatch.setattr(Path, "exists", Mock(return_value=True))
     assert guard.main([]) == 2
+    assert guard.main(["--report"]) == 2

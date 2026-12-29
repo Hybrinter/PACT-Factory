@@ -12,9 +12,10 @@ import inspect
 import itertools
 import os
 import sys
+import time
 import traceback
 import typing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 from pathlib import Path
 from types import FunctionType, ModuleType
@@ -67,6 +68,7 @@ class Verdict:
     named: frozenset[faults.Place] = field(
         default_factory=frozenset[faults.Place]
     )  # what the claim is about
+    seconds: float = 0.0
 
 
 # --- What a claim is about --------------------------------------------------------------------
@@ -250,13 +252,14 @@ def prove(task: Task) -> Verdict:
 
 def work(task: Task) -> Verdict:
     """Try one claim, and turn anything that goes wrong into an answer."""
+    begun = time.monotonic()
     os.chdir(task.root)
     sys.dont_write_bytecode = True
     sys.path[:0] = [str(path) for path in sorted(task.root.glob("packages/*/src"))]
     faulthandler.dump_traceback_later(task.patience * HANG, exit=True)
     try:
-        return prove(task)
+        return replace(prove(task), seconds=time.monotonic() - begun)
     except BaseException as error:  # noqa: BLE001 - `SystemExit` would end the whole check
-        return Verdict(Answer.BROKEN, 1, spelled(error))
+        return Verdict(Answer.BROKEN, 1, spelled(error), seconds=time.monotonic() - begun)
     finally:
         faulthandler.cancel_dump_traceback_later()
