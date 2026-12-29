@@ -93,18 +93,19 @@ take, and what does the stage do on the bench?"""
 [HAR-009]
 title = "Each mode has a highest speed of its own"
 status = "settled"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
-The gimbal turns at most 3 degrees per second while observing, 2 during a stow, and 1 while it
-searches for its reference mark. These limits are in the code, below that of the driver (HAR-007).
-No setting can change them."""
+The gimbal turns at most 3 degrees per second while observing, 2 during a stow, and 1 during a
+diagnosis or while it searches for its reference mark. These limits are in the code, below that of
+the driver (HAR-007). No setting can change them."""
 why = """
 Tracking needs up to 2.65 degrees per second and a rewind 2. A full stow takes about 45 seconds. A
-search may touch a hard stop (SAF-009), so it is the slowest."""
+search may touch a hard stop (SAF-009), and a diagnosis may follow a fault, so both are slow."""
 code = [
     "pact.flight.motion.limits.OBSERVING_RATE",
     "pact.flight.motion.limits.STOW_RATE",
     "pact.flight.motion.limits.SEARCH_RATE",
+    "pact.flight.motion.limits.DIAGNOSIS_RATE",
 ]
 
 [HAR-010]
