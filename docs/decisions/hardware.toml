@@ -206,17 +206,17 @@ all. Heaters need power, and a small battery is too weak. Do insulation and the 
 suffice, or must we test each part?"""
 
 [HAR-019]
-title = "The hard stops lie a little beyond nadir and ram"
+title = "The hard stops lie exactly at nadir and ram"
 status = "provisional"
-date = 2026-12-28
+date = 2026-12-29
 decision = """
-They are built so that the gimbal reaches both ends of its range without contact, even if it
-overshoots by its tolerance and the mounting is slightly off. Their measured angles are in the
-record."""
+The gimbal can turn only from 0 to 90 degrees off nadir. A stow ends against the stop at ram, which
+foam cushions (SAF-003). Once the stops are built, the angles at which the cameras touch them are
+measured and go into the record."""
 why = """
-A stow ends exactly at ram (SAF-003), and a stop may end slightly outside the range. Only the search
-for the reference mark may touch a hard stop (SAF-009)."""
-revisit = "There is no room beyond ram. A stow then has to end a little before it."
+The foam may hold the cameras slightly short of 90 degrees. The tolerance for a stow has to cover
+that. Otherwise the motor would push on until it switches itself off, and the stow would fail."""
+revisit = "The foam gives way too much or too little, or does not survive vacuum and cold."
 code = ["pact.flight.motion.limits.Limits"]
 
 [HAR-020]

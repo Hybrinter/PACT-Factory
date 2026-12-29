@@ -523,12 +523,18 @@ revisit = "The built stops are measured."
 min = 0
 max = 90
 unit = "deg"
-reason = "What the gimbal has to reach without contact. The stops will be built to fit."
-revisit = "The built stops leave no room beyond one end."
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = "Off nadir. The stops lie exactly at both ends, by design (HAR-019)."
+revisit = "The angles at which the cameras touch the built stops are measured."
 
-[stops.angles]
+[stops.foam]
 status = "open"
-question = "At which angles off nadir does the gimbal touch each stop?"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+question = """
+Which foam cushions the stop at ram, how far does it give, and does it survive vacuum, cold and long
+pressure? Is there foam at nadir too, and may the gimbal touch that stop in normal use?"""
 
 [stops.reference_mark]
 value = 87
