@@ -16,11 +16,11 @@ and the 80% of the proposal."""
 [TRK-002]
 title = "How large may the model be?"
 status = "open"
-date = 2026-12-26
+date = 2026-12-28
 question = """
 There is no limit yet. Compare models by accuracy, speed on the Jetson, and days to upload, then
 choose from the best trade-offs."""
-why = "At 5 MB a weekday, a model of 100 MB takes 20 weekdays to upload."
+why = "With the present limit (DAT-001), a model of 100 MB takes more than 20 weekdays to upload."
 
 [TRK-003]
 title = "How old may the orbit data be?"
