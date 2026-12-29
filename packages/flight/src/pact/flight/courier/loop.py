@@ -5,7 +5,8 @@ from dataclasses import dataclass
 
 from pact.common.contracts.commands import CommandReply
 from pact.common.contracts.devices import Clock, Link, Storage
-from pact.common.contracts.health import HealthReport, ObserverHealth
+from pact.common.contracts.health import ObserverHealth
+from pact.common.contracts.health_report import HealthReport
 from pact.common.contracts.messages import (
     EncounterReport,
     FaultNotice,
@@ -14,11 +15,18 @@ from pact.common.contracts.messages import (
     ModeRequest,
     MotionReport,
     ObserverCommand,
+    SettingsTried,
+    TrySettings,
+    UseSettings,
 )
 from pact.common.contracts.units import Celsius, Unitless
 
-type CourierMessage = ModeRequest | GroundContact | FaultNotice | ObserverCommand
-type News = MotionReport | ImageSaved | EncounterReport | ObserverHealth | CommandReply
+type CourierMessage = (
+    ModeRequest | GroundContact | FaultNotice | ObserverCommand | TrySettings | UseSettings
+)
+type News = (
+    MotionReport | ImageSaved | EncounterReport | ObserverHealth | CommandReply | SettingsTried
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -67,13 +75,17 @@ class CourierLoop:
     def step(self, received: Sequence[News]) -> list[CourierMessage]:
         """Read the link, pass commands on, and send as much as the link takes.
 
-        A mode request goes out in the same step in which it arrives. Devices that fail become a
-        problem in `HealthReport`, not an error; a fault also becomes a `FaultNotice` (SAF-010).
+        A mode request goes out in the same step in which it arrives. Only an order to observe with
+        other settings than the saved ones is refused here. A new settings card is refused outside
+        standby mode and while another one is being tested (DAT-009).
+
+        Devices that fail become a problem in `HealthReport`, not an error; a fault also becomes a
+        `FaultNotice` (SAF-010).
 
         Args:
             received: The messages since the last step, oldest first.
 
         Returns:
-            Messages for `motion` and commands for the observer, in the order they arrived.
+            Messages for `motion` and the observer, in the order they arrived.
         """
         raise NotImplementedError

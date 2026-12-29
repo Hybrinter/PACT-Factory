@@ -2,12 +2,8 @@
 
 from dataclasses import dataclass
 
-from pact.common.contracts.commands import (
-    DiagnosisStep,
-    ModeCommand,
-    UseConfiguration,
-    UseOrbitData,
-)
+from pact.common.contracts.commands import DiagnosisStep, ModeCommand, UseOrbitData
+from pact.common.contracts.configuration import Configuration
 from pact.common.contracts.health import ListedFault, Mode, OtherFault, Problem, Process
 from pact.common.contracts.images import ImageRecord
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
@@ -58,7 +54,57 @@ class ObserverCommand:
     """
 
     number: int
-    command: UseOrbitData | UseConfiguration
+    command: UseOrbitData
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TrySettings:
+    """The courier asks the observer to test new settings in standby mode, before it saves them.
+
+    The observer loads the files that they name and tests the model on the examples kept on board.
+    The settings in use stay the same meanwhile. An observer that has just started gets this before
+    `UseSettings`, so that saved settings that crash it cannot keep better ones out.
+
+    Attributes:
+        number: That of the ground message with the settings card.
+        configuration: What the card holds.
+    """
+
+    number: int
+    configuration: Configuration
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SettingsTried:
+    """The observer tells the courier how a test of new settings ended.
+
+    The courier saves them only if the standby mode in which the test began still lasts: `start`
+    and `mode_order` in the `MotionReport` have to be the same. Then it answers the ground.
+
+    Attributes:
+        number: As in the `TrySettings`.
+        refusal: Why they cannot be used; empty if they can.
+    """
+
+    number: int
+    refusal: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UseSettings:
+    """The courier hands the saved settings to `motion` and to the observer.
+
+    It sends them again for as long as a process reports another digest or none, in every mode
+    except observing. So a process needs no file to start, and `motion` never reads a card itself: a
+    stow has to work whatever a card contains.
+
+    Attributes:
+        settings_digest: The SHA-256 of the settings card, as 64 hexadecimal digits in lower case.
+        configuration: What the card holds.
+    """
+
+    settings_digest: str
+    configuration: Configuration
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -26,6 +26,5 @@ known_first_party = ["pact"]
 [tool.deptry.per_rule_ignores]
 # The initial set, which no code uses yet. Take each off this list with its first use.
 DEP002 = [
-    "pydantic",
     "scipy",
 ]

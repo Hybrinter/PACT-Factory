@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from pact.common.contracts.commands import Command
 from pact.common.contracts.devices import Clock, Link, Storage
-from pact.common.contracts.health import HealthReport
+from pact.common.contracts.health_report import HealthReport
 from pact.common.contracts.messages import EncounterReport
 from pact.common.contracts.transfers import Content
 from pact.ground.catalogue import Entry
