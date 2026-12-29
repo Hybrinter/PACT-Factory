@@ -13,11 +13,11 @@ Power may have been cut for an EVA. The cost is that every outage needs the grou
 [SAF-003]
 title = "Stow is 90 degrees off nadir, facing ram"
 status = "settled"
-date = 2026-12-29
-decision = """
-Stow turns the cameras to 90 degrees off nadir, the direction of flight. There they rest against the
-hard stop, which foam cushions (HAR-019)."""
-why = "The lenses rest there in the launch lock. It is also the end of the range."
+date = 2026-12-26
+decision = "Stow turns the cameras to 90 degrees off nadir, the direction of flight."
+why = """
+The lenses rest there in the launch lock. It is also the end of the allowed range, so the motion
+has to stop there without hitting the hard stop."""
 
 [SAF-004]
 title = "Every angle must be safe without power"

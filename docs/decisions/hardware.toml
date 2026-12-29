@@ -206,17 +206,17 @@ all. Heaters need power, and a small battery is too weak. Do insulation and the 
 suffice, or must we test each part?"""
 
 [HAR-019]
-title = "The hard stops lie exactly at nadir and ram"
+title = "The hard stops lie slightly beyond nadir and ram"
 status = "provisional"
 date = 2026-12-29
 decision = """
-The gimbal can turn only from 0 to 90 degrees off nadir. A stow ends against the stop at ram, which
-foam cushions (SAF-003). Once the stops are built, the angles at which the cameras touch them are
-measured and go into the record."""
+Foam cushions both. The gimbal would come to rest against it at most about 0.5 degrees beyond nadir
+or ram, depending on the foam (HAR-025). Movements still end within 0 to 90 degrees, so a stow does
+not push against a stop."""
 why = """
-The foam may hold the cameras slightly short of 90 degrees. The tolerance for a stow has to cover
-that. Otherwise the motor would push on until it switches itself off, and the stow would fail."""
-revisit = "The foam gives way too much or too little, or does not survive vacuum and cold."
+Foam that began before 90 degrees could keep a stow from ending. The motor would then push on until
+it switches itself off. Only the search for the reference mark may touch a stop (SAF-009)."""
+revisit = "The foam is chosen, or the built stops are measured."
 code = ["pact.flight.motion.limits.Limits"]
 
 [HAR-020]
@@ -278,3 +278,14 @@ same scenes."""
 why = """
 It pays only if the contrast grows. White steam over snow or plants should gain, while smoke may
 lose. The answer fixes the aperture, the exposure and the images for training."""
+
+[HAR-025]
+title = "Which foam cushions the hard stops?"
+status = "open"
+date = 2026-12-29
+question = """
+Both stops get foam, so that the gimbal meets them gently. Which type, how thick and how fixed? It
+must not outgas onto the lenses, must stay soft in the cold, and must not wear or crumble."""
+why = """
+How far it gives decides how far beyond nadir and ram the stops are built (HAR-019). The gap has to
+stay larger than the gimbal's overshoot."""

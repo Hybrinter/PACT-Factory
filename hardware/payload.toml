@@ -525,16 +525,23 @@ max = 90
 unit = "deg"
 source = "owner: answer of 2026-12-29"
 date = 2026-12-29
-reason = "Off nadir. The stops lie exactly at both ends, by design (HAR-019)."
-revisit = "The angles at which the cameras touch the built stops are measured."
+reason = "Off nadir. What the gimbal reaches without touching a stop (HAR-019)."
+revisit = "The angles at which the gimbal touches the built stops are measured."
+
+[stops.distance]
+min = 0
+max = 0.5
+unit = "deg"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = "How far beyond nadir and ram the gimbal rests against the foam. The foam decides it."
+revisit = "The foam is chosen (HAR-025), and both angles are measured on the built stops."
 
 [stops.foam]
 status = "open"
 source = "owner: answer of 2026-12-29"
 date = 2026-12-29
-question = """
-Which foam cushions the stop at ram, how far does it give, and does it survive vacuum, cold and long
-pressure? Is there foam at nadir too, and may the gimbal touch that stop in normal use?"""
+question = "Which foam cushions both stops, and how far does it give (HAR-025)?"
 
 [stops.reference_mark]
 value = 87
