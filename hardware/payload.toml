@@ -698,7 +698,10 @@ other = [
 min = 10
 max = 35
 unit = "V"
-reason = "What the board accepts. Below 18 V the computer does not get its full 25 W."
+date = 2026-12-29
+reason = """
+What the board accepts. Below 21 V on line A (with the visible camera on 19 V; 18 V with it off),
+the computer does not get its full 25 W without risking the 1.54 A trip."""
 revisit = "The built board is measured."
 
 [power_board.current_limit]
@@ -719,11 +722,17 @@ switch. With the computer at 15 W it is about 1.25 A, which one line can carry."
 revisit = "The real devices are measured together."
 
 [power_board.highest_power]
-value = 52.8
+value = 56.7
 unit = "W"
 within = "power.total"
-reason = "Every device at its most. One line cannot surely carry this."
+date = 2026-12-29
+reason = """
+Drawn from the carrier with every device at its most (52.8 W delivered plus 3.9 W board loss).
+One line cannot carry this."""
 revisit = "The real devices are measured together, also while they start."
+other = [
+    { value = 52.8, source = "document: study of the power board, 2026-12-28", why = "Loads only" },
+]
 
 [power_board.computer_voltage]
 value = 19
