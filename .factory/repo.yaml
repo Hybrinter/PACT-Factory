@@ -18,6 +18,7 @@ checks:
   - {id: specs, kind: static, run: "python -P tools/codecheck/specs.py", timeout: 5m}
   - {id: decisions, kind: static, run: "python -P tools/codecheck/decisions.py", timeout: 5m}
   - {id: settings, kind: static, run: "python -P tools/codecheck/books.py", timeout: 5m}
+  - {id: hardware, kind: static, run: "python -P tools/codecheck/hardware.py", timeout: 5m}
   - {id: imports, kind: static, run: "lint-imports --no-cache", timeout: 5m}
   - id: dependencies
     kind: static
@@ -95,6 +96,7 @@ protected:
   - "config/**" # the settings, and below what they mean and how they are read
   - "packages/common/src/pact/common/contracts/configuration.py"
   - "packages/common/src/pact/common/settings_file.py"
+  - "hardware/**" # what the hardware is, and what the carrier allows
   - "cards/**" # flight cards and their evidence, and below what judges them
   - "packages/common/src/pact/common/software.py"
   - "packages/ground/src/pact/ground/checkout.py"
