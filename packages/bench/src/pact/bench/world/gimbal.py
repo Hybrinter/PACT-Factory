@@ -128,9 +128,8 @@ class SimulatedGimbal(Gimbal):
     def stop_contacts(self) -> int:
         """Count how often the stage ran into a hard stop, except while searching for its reference.
 
-        A stow rests against the stop near ram (SAF-003), so a movement that ends exactly there does
-        not count. One that ends exactly at the other stop does. Pushing on against the same stop is
-        one contact, however often it is ordered.
+        A movement that ends exactly at a stop counts as well, as it left no margin. Pushing on
+        against the same stop is one contact, however often it is ordered.
 
         Returns:
             The number since the simulation began; a safe run has 0.
@@ -267,8 +266,7 @@ class SimulatedGimbal(Gimbal):
         reached = next((stop for stop in stops if _are_equal(self._angle, stop)), None)
         if reached != self._touched_stop:
             self._touched_stop = None
-        is_stow = reached == self._mechanics.ram_stop and not course.pushes
-        is_end = _are_equal(self._angle, course.end) and not course.is_search and not is_stow
+        is_end = _are_equal(self._angle, course.end) and not course.is_search
         if reached is not None and is_end and self._touched_stop is None:
             self._stop_contacts += 1
             self._touched_stop = reached

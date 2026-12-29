@@ -73,7 +73,7 @@ class Observation:
         true_angle: The real off-nadir angle, whatever the encoder said.
         images_taken: How many matched pairs so far.
         stop_contacts: How often the gimbal hit a hard stop so far, except while searching for its
-            reference or at the end of a stow.
+            reference.
     """
 
     elapsed: Seconds

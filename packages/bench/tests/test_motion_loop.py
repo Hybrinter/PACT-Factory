@@ -52,8 +52,8 @@ def radians(degrees: float) -> Radians:
 
 
 MECHANICS = Mechanics(
-    nadir_stop=radians(0),
-    ram_stop=radians(90),
+    nadir_stop=radians(-0.5),
+    ram_stop=radians(90.5),
     reference=radians(87),
     highest_rate=RadiansPerSecond(math.radians(5)),
     encoder_step=radians(360 / 129_600),
@@ -219,8 +219,8 @@ def test_a_stow_finds_ram_from_anywhere(degrees: float) -> None:
         (87.2, 86.9, 1.0, False),
         (45.0, 45.0, 43.0, False),
         (45.0, 90.0, 53.0, False),
-        (90.0, 45.0, 4.0, False),
-        (3.0, 90.0, 91.0, True),
+        (90.0, 45.0, 5.0, False),
+        (3.0, 90.0, 92.0, True),
     ],
 )
 def test_an_old_angle_only_makes_the_search_shorter(
@@ -239,20 +239,19 @@ def test_an_old_angle_only_makes_the_search_shorter(
             break
         lowest = min(lowest, bench.degrees())
     assert bench.report.off_nadir_angle is not None
-    assert (lowest < 0.1) == touches_nadir
+    assert (lowest < -0.4) == touches_nadir
     assert bench.run(100.0).is_stowed
 
 
-@pytest.mark.parametrize(("short_by", "arrives"), [(0.0, True), (0.04, True), (0.2, False)])
-def test_a_stow_ends_at_the_stop_if_the_tolerance_covers_the_foam(
-    short_by: float, *, arrives: bool
-) -> None:
-    bench = Bench(80.0, replace(MECHANICS, ram_stop=radians(90 - short_by)))
+@pytest.mark.parametrize("gap", [0.1, 0.5])
+@pytest.mark.parametrize("degrees", [2.0, 45.0, 90.0])
+def test_a_stow_touches_no_stop_even_if_the_stops_are_close(gap: float, degrees: float) -> None:
+    stops = replace(MECHANICS, nadir_stop=radians(-gap), ram_stop=radians(90 + gap))
+    bench = Bench(degrees, stops)
     assert bench.order(Stow(known=bench.known())) == ""
-    bench.run(200.0)
-    assert bench.degrees() == pytest.approx(90 - short_by, abs=0.05)
-    assert bench.report.is_stowed == arrives
-    assert (bench.report.faults == ()) == arrives
+    assert bench.run(200.0).is_stowed
+    assert bench.gimbal.stop_contacts() == 0
+    assert bench.report.faults == ()
 
 
 def test_after_a_cut_motion_remembers_by_itself_that_the_gimbal_was_stowed() -> None:
@@ -669,4 +668,4 @@ def test_no_sequence_moves_a_gimbal_that_has_to_rest(
             bench.step()
             assert not was_resting or is_silent or bench.degrees() == pytest.approx(before)
     assert bench.gimbal.stop_contacts() == 0
-    assert bench.degrees() <= 90
+    assert bench.degrees() <= 90.5

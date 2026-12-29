@@ -30,8 +30,7 @@ def safety_verdicts(recording: Recording) -> tuple[Verdict, ...]:
     Returns:
         Whether nothing moved and no image was taken in safe mode, whether only a command ended it
         (SAF-008), whether every reported fault ended the modes that it matters to (SAF-010), and
-        whether the gimbal touched a hard stop only while searching for its reference (SAF-009) or
-        at the end of a stow (SAF-003).
+        whether the gimbal touched a hard stop only while searching for its reference (SAF-009).
     """
     raise NotImplementedError
 
