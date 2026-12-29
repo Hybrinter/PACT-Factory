@@ -19,7 +19,9 @@ from pact.flight.motion.task import (
     note_angles,
     overdue,
     target_of,
+    which_search,
 )
+from pact.flight.motion.watch import Order
 
 LIMITS = Limits(
     lowest=Radians(math.radians(2)),
@@ -155,3 +157,18 @@ def test_a_new_task_has_done_nothing(*, must_clear: bool, digest: str | None) ->
     task = new_task(must_clear=must_clear, settings_digest=digest)
     assert (task.search_since, task.has_arrived, task.finished) == (None, False, frozenset())
     assert (task.must_clear, task.settings_digest) == (must_clear, digest)
+
+
+@given(st.floats(0, 100), st.floats(0, 100))
+def test_a_search_looks_back_for_5_seconds_unless_the_mark_lies_ahead(
+    degrees: float, passed: float
+) -> None:
+    angle, now = Radians(math.radians(degrees)), Seconds(7.0)
+    began = replace(FRESH, search_since=now)
+    first = Order.FIND_REFERENCE if degrees < 85.99 else Order.LOOK_BACK
+    if not 85.99 <= degrees <= 86.01:
+        assert which_search(FRESH, angle, now) is first
+        later = which_search(began, angle, now + Seconds(passed))
+        if not 4.99 <= passed <= 5.01:
+            assert later is (first if passed < 5 else Order.FIND_REFERENCE)
+    assert which_search(FRESH, None, now) is Order.LOOK_BACK

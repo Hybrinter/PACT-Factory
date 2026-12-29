@@ -29,6 +29,7 @@ from pact.common.contracts.health import Danger, FaultKind, GimbalFault, Mode, O
 from pact.common.contracts.messages import (
     FaultNotice,
     GroundContact,
+    LastAngle,
     ModeRequest,
     MotionReport,
     ObserverReady,
@@ -209,6 +210,50 @@ def test_a_stow_finds_ram_from_anywhere(degrees: float) -> None:
     assert bench.report.faults == ()
 
 
+@pytest.mark.parametrize(
+    ("degrees", "remembered", "longest", "contact"),
+    [
+        (90.0, 90.0, 6.0, False),
+        (90.0, None, 6.0, False),
+        (87.2, 86.9, 3.0, False),
+        (45.0, 45.0, 44.0, False),
+        (45.0, 90.0, 55.0, False),
+        (90.0, 45.0, 16.0, True),
+        (3.0, 90.0, 97.0, False),
+    ],
+)
+def test_an_old_angle_only_makes_the_search_shorter(
+    degrees: float, remembered: float | None, longest: float, *, contact: bool
+) -> None:
+    bench = Bench(degrees)
+    if remembered is not None:
+        bench.step(LastAngle(off_nadir_angle=radians(remembered)))
+        assert bench.report.off_nadir_angle is None
+    assert bench.order(Stow(known=bench.known())) == ""
+    furthest = bench.degrees()
+    for _ in range(round(longest / float(STEP))):
+        bench.step()
+        assert bench.report.mode is Mode.STOW
+        if bench.report.off_nadir_angle is not None:
+            break
+        furthest = max(furthest, bench.degrees())
+    assert bench.report.off_nadir_angle is not None
+    assert (furthest > 94) == contact
+    assert bench.run(100.0).is_stowed
+
+
+def test_after_a_cut_motion_remembers_by_itself_that_the_gimbal_was_stowed() -> None:
+    bench = Bench(80.0)
+    bench.order(Stow(known=bench.known()))
+    assert bench.run(60.0).is_stowed
+    bench.step(LastAngle(off_nadir_angle=radians(10)))
+    bench.gimbal.cut_power()
+    bench.step()
+    assert bench.order(Stow(known=bench.known())) == ""
+    bench.run(2.0)
+    assert bench.degrees() < 89
+
+
 def test_a_stow_works_while_the_observer_is_frozen() -> None:
     bench = Bench(60.0)
     bench.ready(lasts=125.0)
@@ -245,7 +290,7 @@ def test_nothing_moves_after_a_power_cut_until_the_ground_orders_it() -> None:
 def test_a_lost_position_ends_a_stow_but_not_the_next_one() -> None:
     bench = Bench(80.0)
     bench.order(Stow(known=bench.known()))
-    bench.run(8.0)
+    bench.run(18.0)
     assert bench.report.off_nadir_angle is not None
     bench.gimbal.cut_power()
     bench.step()
@@ -498,7 +543,7 @@ def test_a_diagnosis_searches_after_a_failed_initialization() -> None:
     bench.finish(Process.OBSERVER, Process.COURIER)
     assert (bench.report.mode, bench.report.off_nadir_angle) == (Mode.SAFE, None)
     assert bench.order(Diagnose(known=bench.known(), step=FindReference())) == ""
-    bench.run(8.0)
+    bench.run(18.0)
     assert (bench.report.mode, bench.degrees()) == (Mode.SAFE, pytest.approx(87))
     assert bench.report.off_nadir_angle is not None
 

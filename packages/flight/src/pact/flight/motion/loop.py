@@ -18,6 +18,7 @@ from pact.common.contracts.health import (
 from pact.common.contracts.messages import (
     FaultNotice,
     GroundContact,
+    LastAngle,
     ModeRequest,
     MotionReport,
     ObserverReady,
@@ -44,8 +45,10 @@ from pact.flight.motion.task import (
     note_angles,
     overdue,
     target_of,
+    which_search,
 )
 from pact.flight.motion.watch import (
+    SEARCHES,
     FaultLimits,
     Order,
     Reading,
@@ -60,7 +63,13 @@ from pact.flight.motion.watch import (
 )
 
 type MotionInput = (
-    ModeRequest | GroundContact | PointingRequest | FaultNotice | ObserverReady | TaskFinished
+    ModeRequest
+    | GroundContact
+    | PointingRequest
+    | FaultNotice
+    | ObserverReady
+    | TaskFinished
+    | LastAngle
 )
 type MotionMessage = MotionReport | CommandReply
 
@@ -93,6 +102,7 @@ class Situation:
         target: The off-nadir angle where the movement of the mode ends, or nothing if it has none.
         may_search: Whether the mode searches for an unknown position, there is time left for that,
             and no fault of the gimbal is listed.
+        search: Which way a search has to turn now, `FIND_REFERENCE` or `LOOK_BACK`.
         has_answer: Whether the gimbal has answered in this step.
         angle: Where it is, off nadir, or nothing if it has no reference yet.
         running: The last order that it took since the mode began.
@@ -103,6 +113,7 @@ class Situation:
     mode: Mode
     target: Radians | None
     may_search: bool
+    search: Order
     has_answer: bool
     angle: Radians | None
     running: Move | Order
@@ -119,21 +130,21 @@ def decide(situation: Situation, limits: Limits) -> Move | Order:
 
     Returns:
         `STOP` wherever nothing has to turn, at every step again; while observing too, until
-        `motion` can follow requests. A search is `FIND_REFERENCE` once and then `NOTHING`, because
-        a second order would begin it again. A movement is a `Move` from `limit_move`. If one answer
-        is lost, a movement goes on, and at the second it stops. A search goes on, because it ends
-        by itself.
+        `motion` can follow requests. A search is ordered once and then `NOTHING`, because a second
+        order would begin it again; once it has to turn the other way, that is ordered once too. A
+        movement is a `Move` from `limit_move`. If one answer is lost, a movement goes on, and at
+        the second it stops. A search goes on, because it ends by itself.
     """
     if situation.mode in RESTING or situation.has_arrived:
         return Order.STOP
-    is_searching = situation.may_search and situation.running is Order.FIND_REFERENCE
+    is_searching = situation.may_search and situation.running in SEARCHES
     if not situation.has_answer:
         is_moving = isinstance(situation.running, Move) and not situation.has_failed
         return Order.NOTHING if is_searching or is_moving else Order.STOP
     if situation.angle is None:
-        begins = situation.may_search and not is_searching
-        waits = Order.NOTHING if is_searching else Order.STOP
-        return Order.FIND_REFERENCE if begins else waits
+        wanted = situation.search if situation.may_search else Order.STOP
+        is_ordered = is_searching and situation.running is situation.search
+        return Order.NOTHING if is_ordered else wanted
     if situation.target is None:
         return Order.STOP
     if situation.mode is Mode.STOW:
@@ -147,7 +158,7 @@ def carry_out(gimbal: Gimbal, order: Move | Order) -> None:
 
     Args:
         gimbal: Real or simulated.
-        order: From `decide`. A search turns towards ram first (SAF-009).
+        order: From `decide`.
 
     Raises:
         DeviceError: If the gimbal does not take the order.
@@ -159,6 +170,8 @@ def carry_out(gimbal: Gimbal, order: Move | Order) -> None:
             gimbal.stop()
         case Order.FIND_REFERENCE:
             gimbal.find_reference(SEARCH_RATE)
+        case Order.LOOK_BACK:
+            gimbal.find_reference(SEARCH_RATE * -1)
         case Order.NOTHING:
             pass
 
@@ -190,6 +203,7 @@ class MotionLoop:
         self._last_step = uptime
         self._ready: ObserverReady | None = None
         self._lasting: frozenset[FaultKind] = frozenset()
+        self._last_angle: Radians | None = None
 
     def step(self, received: Sequence[MotionInput]) -> list[MotionMessage]:
         """Do everything once: read, note faults, handle orders, and give the gimbal one order.
@@ -261,7 +275,7 @@ class MotionLoop:
         )
 
     def _hear(self, received: Sequence[MotionInput], uptime: Seconds) -> None:
-        """Remember contacts, signs of life and finished parts of the present task.
+        """Remember contacts, signs of life, finished parts of the present task and the old angle.
 
         A contact in the future counts as one now, and one without a finite time not at all.
         """
@@ -275,6 +289,9 @@ class MotionLoop:
                 case TaskFinished(start=self._state.start, mode_order=self._state.mode_order):
                     finished = self._task.finished | {message.process}
                     self._task = replace(self._task, finished=finished)
+                case LastAngle() if math.isfinite(message.off_nadir_angle):
+                    if self._last_angle is None:
+                        self._last_angle = message.off_nadir_angle
                 case _:
                     pass
 
@@ -283,6 +300,7 @@ class MotionLoop:
         before = self._watch
         if reading is not None:
             self._watch = take_reading(before, reading, uptime, self._limits)
+            self._last_angle = self._last_angle if reading.angle is None else reading.angle
             target = target_of(self._state, self._limits)
             self._task = note_angles(self._task, target, before.angle, reading.angle, self._limits)
         lasting = dict(self._lasting_faults(reading, uptime))
@@ -373,6 +391,7 @@ class MotionLoop:
             mode=self._state.mode,
             target=target_of(self._state, self._limits),
             may_search=may_search(self._state, self._task, uptime, self._limits),
+            search=which_search(self._task, self._last_angle, uptime),
             has_answer=reading is not None,
             angle=self._watch.angle,
             running=self._watch.running,
@@ -381,7 +400,7 @@ class MotionLoop:
         )
         refusal = self._clear_motor(reading)
         order = Order.STOP if refusal else decide(situation, self._limits)
-        if order is Order.FIND_REFERENCE and self._task.search_since is None:
+        if order in SEARCHES and self._task.search_since is None:
             self._task = replace(self._task, search_since=uptime)
         trouble = self._try(order) or refusal or trouble
         if trouble == "":

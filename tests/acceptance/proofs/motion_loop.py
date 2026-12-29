@@ -26,6 +26,7 @@ from pact.common.contracts.health import Danger, GimbalFault, Mode, OtherFault, 
 from pact.common.contracts.messages import (
     FaultNotice,
     GroundContact,
+    LastAngle,
     ModeRequest,
     MotionReport,
     ObserverReady,
@@ -42,7 +43,7 @@ from pact.flight.motion.loop import (
     carry_out,
     decide,
 )
-from pact.flight.motion.watch import FaultLimits, Order
+from pact.flight.motion.watch import SEARCHES, FaultLimits, Order
 
 START = "this start"
 DIGEST = "a digest"
@@ -100,7 +101,7 @@ class RecordingGimbal(Gimbal):
     @override
     def find_reference(self, rate: RadiansPerSecond) -> None:
         self.search_rates.append(rate)
-        self._take(Order.FIND_REFERENCE)
+        self._take(Order.FIND_REFERENCE if rate > SLOW_RATE * 0 else Order.LOOK_BACK)
 
     @override
     def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
@@ -131,6 +132,7 @@ def situations(mode: Mode) -> list[Situation]:
             mode=mode,
             target=target,
             may_search=may_search,
+            search=search,
             has_answer=has_answer,
             angle=angle,
             running=running,
@@ -140,6 +142,7 @@ def situations(mode: Mode) -> list[Situation]:
         for target in (None, MIDDLE, HIGHEST)
         for angle in ANGLES
         for running in ORDERS
+        for search in (Order.FIND_REFERENCE, Order.LOOK_BACK)
         for may_search, has_answer, has_failed, has_arrived in product(BOTH, repeat=4)
     ]
 
@@ -172,9 +175,9 @@ def prove_a_search_needs_an_unknown_position_and_time(mode: Mode) -> None:
         order = decide(situation, LIMITS)
         is_unknown = situation.has_answer and situation.angle is None
         is_free = mode in TURNING and situation.may_search and not situation.has_arrived
-        is_running = situation.running is Order.FIND_REFERENCE
-        wants_one = is_unknown and is_free and not is_running
-        assert (order is Order.FIND_REFERENCE) == wants_one
+        wants_one = is_unknown and is_free and situation.running is not situation.search
+        assert (order in SEARCHES) == wants_one
+        assert order not in SEARCHES or order is situation.search
 
 
 def prove_every_movement_is_limited_and_heads_for_the_target(mode: Mode) -> None:
@@ -199,7 +202,7 @@ def prove_the_gimbal_is_left_alone_only_during_a_search_or_after_one_lost_answer
             assert mode in TURNING
             assert not situation.has_arrived
             is_lost = situation.angle is None or not situation.has_answer
-            is_ordered = situation.running is Order.FIND_REFERENCE and situation.may_search
+            is_ordered = situation.running in SEARCHES and situation.may_search
             is_searching = is_lost and is_ordered
             is_moving = isinstance(situation.running, Move)
             is_first_loss = not situation.has_answer and not situation.has_failed
@@ -208,7 +211,7 @@ def prove_the_gimbal_is_left_alone_only_during_a_search_or_after_one_lost_answer
 
 def prove_a_lost_answer_does_not_stop_a_turning_gimbal(mode: Mode) -> None:
     for situation in situations(mode):
-        is_searching = situation.running is Order.FIND_REFERENCE and situation.may_search
+        is_searching = situation.running in SEARCHES and situation.may_search
         if mode in TURNING and not situation.has_arrived and not situation.has_answer:
             assert not is_searching or decide(situation, LIMITS) is Order.NOTHING
         is_first_loss = not situation.has_answer and not situation.has_failed
@@ -226,8 +229,8 @@ def prove_the_gimbal_is_told_exactly_what_was_decided(
         gimbal = RecordingGimbal(MIDDLE)
         carry_out(gimbal, order)
         assert gimbal.orders == ([] if order is Order.NOTHING else [order])
-        is_search = order is Order.FIND_REFERENCE
-        assert gimbal.search_rates == ([SLOW_RATE] if is_search else [])
+        rates = {Order.FIND_REFERENCE: [SLOW_RATE], Order.LOOK_BACK: [SLOW_RATE * -1]}
+        assert gimbal.search_rates == (rates.get(order, []) if isinstance(order, Order) else [])
 
 
 def prove_the_first_step_only_stops() -> None:
@@ -244,6 +247,7 @@ def prove_the_first_step_only_stops() -> None:
             valid_at_uptime=clock.now,
             expires_at_uptime=Seconds(2000.0),
         ),
+        LastAngle(off_nadir_angle=HIGHEST),
     )
     orders = tuple(ModeRequest(number=5, command=command) for command in commands(known))
     for angle in ANGLES:
@@ -284,7 +288,7 @@ def prove_a_stow_needs_only_one_valid_order() -> None:
         *before, order = trial.gimbal.orders
         assert before == ([] if motor is None else [Order.STOP, Order.NOTHING])
         if angle is None:
-            assert order is Order.FIND_REFERENCE
+            assert order is Order.LOOK_BACK
         else:
             wanted = Move(off_nadir_angle=HIGHEST, rate=STOW_RATE)
             assert order == limit_move(wanted, angle, STOW_RATE, LIMITS)
@@ -343,6 +347,7 @@ def prove_an_initialization_never_moves_a_gimbal_that_knows_its_position() -> No
 def prove_a_search_is_ordered_once_and_stopped_when_its_time_is_up() -> None:
     for mode, answers in product((Mode.STOW, Mode.INITIALIZATION), BOTH):
         trial = Trial(None)
+        trial.step(LastAngle(off_nadir_angle=MIDDLE))
         trial.begin(mode)
         assert trial.gimbal.orders == [Order.FIND_REFERENCE]
         trial.gimbal.answers = answers
@@ -358,6 +363,29 @@ def prove_a_search_is_ordered_once_and_stopped_when_its_time_is_up() -> None:
             assert trial.report.faults[0].kind is GimbalFault.REFERENCE_NOT_FOUND
 
 
+def prove_a_search_turns_back_once_if_the_mark_may_lie_behind() -> None:
+    angles = (None, Radians(math.nan), HIGHEST, Radians(math.radians(87)))
+    for mode, angle in product((Mode.STOW, Mode.INITIALIZATION), angles):
+        trial = Trial(None)
+        if angle is not None:
+            trial.step(LastAngle(off_nadir_angle=angle))
+        trial.begin(mode)
+        orders = list(trial.gimbal.orders)
+        for _ in range(96):
+            trial.step(after=1.0)
+            orders += trial.gimbal.orders
+            assert len(trial.gimbal.orders) <= 1
+        assert orders == [Order.LOOK_BACK, Order.FIND_REFERENCE]
+
+
+def prove_an_old_angle_is_no_position_and_starts_nothing() -> None:
+    for angle in (LOWEST, MIDDLE, HIGHEST):
+        trial = Trial(None)
+        report = trial.step(LastAngle(off_nadir_angle=angle))
+        assert (report.off_nadir_angle, report.is_stowed) == (None, False)
+        assert trial.gimbal.orders == [Order.STOP]
+
+
 def prove_another_order_begins_a_search_again() -> None:
     trial = Trial(None)
     trial.begin(Mode.STOW)
@@ -365,7 +393,7 @@ def prove_another_order_begins_a_search_again() -> None:
     assert trial.gimbal.orders == []
     known = Knowledge(start=START, fault_number=0)
     trial.step(ModeRequest(number=6, command=Stow(known=known)))
-    assert trial.gimbal.orders == [Order.FIND_REFERENCE]
+    assert trial.gimbal.orders == [Order.LOOK_BACK]
 
 
 def prove_a_gimbal_that_refuses_to_move_is_told_to_stop() -> None:

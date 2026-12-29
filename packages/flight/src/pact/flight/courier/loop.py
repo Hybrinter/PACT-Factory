@@ -12,6 +12,7 @@ from pact.common.contracts.messages import (
     FaultNotice,
     GroundContact,
     ImageSaved,
+    LastAngle,
     ModeRequest,
     MotionReport,
     ObserverCommand,
@@ -22,7 +23,13 @@ from pact.common.contracts.messages import (
 from pact.common.contracts.units import Celsius, Unitless
 
 type CourierMessage = (
-    ModeRequest | GroundContact | FaultNotice | ObserverCommand | TrySettings | UseSettings
+    ModeRequest
+    | GroundContact
+    | FaultNotice
+    | ObserverCommand
+    | TrySettings
+    | UseSettings
+    | LastAngle
 )
 type News = (
     MotionReport | ImageSaved | EncounterReport | ObserverHealth | CommandReply | SettingsTried
@@ -78,6 +85,9 @@ class CourierLoop:
         A mode request goes out in the same step in which it arrives. Only an order to observe with
         other settings than the saved ones is refused here. A new settings card is refused outside
         standby mode and while another one is being tested (DAT-009).
+
+        The last angle that a `MotionReport` gave stays on the drive of the operating system, and
+        `motion` gets it as a `LastAngle` after each of its starts (SAF-026).
 
         Devices that fail become a problem in `HealthReport`, not an error; a fault also becomes a
         `FaultNotice` (SAF-010).

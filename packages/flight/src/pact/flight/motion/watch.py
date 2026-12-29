@@ -10,11 +10,18 @@ from pact.flight.motion.limits import Limits, Move
 
 
 class Order(StrEnum):
-    """What the gimbal can be told besides a `Move`. `NOTHING` leaves it alone."""
+    """What the gimbal can be told besides a `Move`. `NOTHING` leaves it alone.
+
+    `FIND_REFERENCE` searches towards ram, and `LOOK_BACK` towards nadir.
+    """
 
     NOTHING = "nothing"
     STOP = "stop"
     FIND_REFERENCE = "find_reference"
+    LOOK_BACK = "look_back"
+
+
+SEARCHES = frozenset({Order.FIND_REFERENCE, Order.LOOK_BACK})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

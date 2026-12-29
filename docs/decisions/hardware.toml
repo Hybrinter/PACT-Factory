@@ -42,14 +42,15 @@ code = ["pact.flight.drivers.xdc"]
 [HAR-005]
 title = "The reference mark lies at 87 degrees off nadir"
 status = "provisional"
-date = 2026-12-26
+date = 2026-12-28
 decision = """
 The mark is fixed on the stage, once per turn. Measure where it is first, then mount the payload so
 that the mark passes 3 degrees before the cameras face ram, between the two hard stops."""
 why = """
-A search towards ram then finds it from almost any angle without contact, and a stowed gimbal finds
-it within 3 degrees. Outside the quarter turn that the stops allow, it could never be found."""
+A search towards ram then finds it from almost any angle without contact, and one from the stow
+towards nadir too (SAF-009). Outside the stops, it could never be found."""
 revisit = "The mounting holes do not allow this angle, or 3 degrees is less than the tolerances."
+code = ["pact.flight.motion.limits.REFERENCE"]
 
 [HAR-006]
 title = "May the motor run for a whole encounter?"
