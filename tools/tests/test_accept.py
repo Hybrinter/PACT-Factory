@@ -15,7 +15,7 @@ CHECK = "tools/check.py"
 PLAN = "docs/decisions/safety.toml"
 FILES = {
     ".factory/repo.yaml": f"approvers: [{OWNER}]\n",
-    "pyproject.toml": "",
+    "pyproject.toml": '[tool.codecheck]\nforbid_added = ["#.*noqa"]\n',
     CHECK: "LIMIT = 1\n",
     PLAN: "[SAF-001]\na = 1\n",
     "docs/other.md": "text\n",
@@ -347,6 +347,35 @@ def test_statuses_and_labels_are_read_across_pages(
     monkeypatch.setattr(accept, "MAX_PAGES", 1)
     assert accepted.happen("reopened") == 2
     assert accepted.says()["guard"].startswith("error")
+
+
+def test_approvers_read_from_pyproject_without_factory_and_fail_closed(pull: PullRequest) -> None:
+    pull.git("switch", "--quiet", "--detach", "origin/main")
+    (pull.root / ".factory/repo.yaml").unlink()
+    policy = f'[tool.codecheck]\napprovers = ["{OWNER}"]\nforbid_added = ["#.*noqa"]\n'
+    (pull.root / "pyproject.toml").write_text(policy, encoding="utf-8")
+    pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
+    pull.git("switch", "--quiet", "work")
+    pull.git("reset", "--hard", "origin/main")
+    pull.head = pull.git("rev-parse", "HEAD")
+    (pull.root / "pyproject.toml").write_text(
+        f'[tool.codecheck]\napprovers = ["{OWNER}", "{AGENT}"]\nforbid_added = ["#.*noqa"]\n',
+        encoding="utf-8",
+    )
+    pull.push()
+    pull.label("checker-change", AGENT)
+    assert pull.says()["guard"] == "pending: Waiting for: checker-change"
+    pull.label("checker-change", OWNER)
+    assert pull.says()["guard"] == "success: Accepted: checker-guard"
+
+    pull.git("switch", "--quiet", "--detach", "origin/main")
+    (pull.root / "pyproject.toml").write_text(
+        '[tool.codecheck]\nforbid_added = ["#.*noqa"]\n', encoding="utf-8"
+    )
+    pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
+    pull.git("switch", "--quiet", "work")
+    assert pull.happen("reopened") == 2
+    assert pull.says()["guard"].startswith("error")
 
 
 def test_every_guard_has_a_name_and_label_of_its_own() -> None:

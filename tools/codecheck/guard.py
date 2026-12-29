@@ -28,14 +28,12 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
-import io
 import os
 import re
 import shlex
 import subprocess
 import sys
 import tempfile
-import tokenize
 import tomllib
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
@@ -48,20 +46,25 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 import yaml
 
 from codecheck import books, flight_ready, hardware
+from codecheck.files import without_strings
 from codecheck.scope import is_any, nearest
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
 CONTRACT = ".factory/repo.yaml"
+POLICY = "pyproject.toml"
 LOCK = "uv.lock"
 WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
 DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
+SPELLING = "docs/spelling.txt"
 UNITS = ("packages/*/src/**/units.py",)
 BOOKS = ("config/*.json",)
 FLOWN = ("cards/**",)
 RECORDED = ("hardware/**",)
+# Every change in tests/acceptance/ — new, edited or removed — requires the owner's acceptance.
+APPROVED = ("tests/acceptance/**",)
 # These decide whether a card is ready to fly, together with tools/flight/.
 JUDGING = (
     "packages/common/src/pact/common/software.py",
@@ -92,16 +95,15 @@ WATCHED = (  # any change is reported, new files included
     *FLOWN,
     *JUDGING,
     *RECORDED,
+    *APPROVED,
     WORDS,
+    SPELLING,
     "docs/decisions/**",
 )
 # A number with a name in this code belongs in config/, unless it protects hardware or people.
 SHIPPED = tuple(
     f"packages/{name}/src/**/*.py" for name in ("common", "flight", "ground", "training")
 )
-# What is there must stay. New ones are fine: a finished feature brings the tests that the owner
-# approved with its brief.
-APPROVED = ("tests/acceptance/**",)
 # The checks read Python here and nowhere else.
 CODE = ("packages/*/src/pact/**", "packages/*/tests/**", "tests/**", "tools/**")
 # Code to ship, in a directory whose name makes ruff, `rules` and coverage take it for a test.
@@ -127,7 +129,6 @@ OVERRIDES = {
     ".codespellrc",
     "uv.toml",
 }
-STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE}
 
 type Key = tuple[str, ...]
 type Files = Mapping[str, str]
@@ -443,20 +444,24 @@ def watched(path: str, old: str | None, new: str | None) -> Iterator[str]:
         yield from found or [detail or "changed"]
 
 
-def without_strings(source: str) -> str:
-    """Blank out the text inside strings, which can mention a suppression without being one."""
-    parts: list[str] = []
-    row, column = 1, 0
-    try:
-        for token in tokenize.generate_tokens(io.StringIO(source).readline):
-            if token.start[0] != row:
-                column = 0
-            parts.append(" " * (token.start[1] - column))
-            parts.append("''" if token.type in STRINGS else token.string)
-            row, column = token.end
-    except (tokenize.TokenError, SyntaxError):
-        return source
-    return "".join(parts)
+def policy(files: Files, key: str) -> set[str]:
+    """Read a guard policy list from pyproject.toml, falling back to .factory/repo.yaml."""
+    if text := files.get(POLICY, ""):
+        tool = tomllib.loads(text).get("tool", {})
+        codecheck = tool.get("codecheck", {}) if isinstance(tool, dict) else {}
+        if isinstance(codecheck, dict) and key in codecheck:
+            found = entries(codecheck[key])
+            if not found:
+                raise ValueError(f"{POLICY}: tool.codecheck.{key} is empty")
+            return found
+    if text := files.get(CONTRACT, ""):
+        contract = yaml_settings(text)
+        if (key,) in contract:
+            found = entries(contract[(key,)])
+            if not found:
+                raise ValueError(f"{CONTRACT}: {key} is empty")
+            return found
+    raise ValueError(f"`{key}` is missing from {POLICY} and {CONTRACT}")
 
 
 def suppressions(path: str, old: str | None, new: str, banned: set[str]) -> Iterator[str]:
@@ -507,7 +512,7 @@ def number_changes(path: str, old: str, new: str) -> Iterator[Change]:
         return
     before, after = numbers(old), numbers(new)
     for name in differing(before, after):
-        said = f"the number `{name}` {change(before.get(name), after.get(name))}"
+        said = f"number in code `{name}` {change(before.get(name), after.get(name))}"
         if name not in before:
             said += "; it belongs in config/ unless it protects hardware or people"
         yield Change(CONFIG, path, said)
@@ -517,7 +522,7 @@ def keeper(path: str, old: str | None, new: str | None) -> Guard:
     """Choose the guard of a file of which every change counts."""
     if is_any(path, DECISIONS):
         return DECISION
-    if path == WORDS:
+    if path in {WORDS, SPELLING}:
         return VOCABULARY
     if is_any(path, UNITS) and old is not None and new is not None:
         return UNIT  # a new file of this name would be exempt from a rule, so that is for CHECKER
@@ -533,7 +538,7 @@ def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) 
     if path == flight_ready.LOG:
         entries = flight_ready.log_changes(old or "", new or "")
         yield from (Change(FLIGHT, path, said) for said in entries)
-    elif is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
+    elif is_any(path, WATCHED):
         guard = keeper(path, old, new)
         yield from (Change(guard, path, said, whole=True) for said in watched(path, old, new))
     yield from number_changes(path, old or "", new or "")
@@ -675,8 +680,7 @@ def unseen(files: Files) -> set[str]:
 
 def changes(old: Files, new: Files) -> list[Change]:
     """Compare two versions of the repository and report every protected change."""
-    contract = yaml_settings(old.get(CONTRACT, ""))
-    banned = entries(contract.get(("forbid_added",)))
+    banned = policy(old, "forbid_added")
     found = [
         change
         for path in sorted(old.keys() | new.keys())
@@ -727,11 +731,18 @@ def types(source: str) -> dict[str, object]:
     return found
 
 
+def spelling_words(text: str) -> set[str]:
+    """Read the allowed technical words from a one-word-per-line file."""
+    return {word for line in text.splitlines() if (word := line.strip())}
+
+
 def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
     """Name what changed in a file, in the words that the owner knows it by."""
     found: list[str] = []
     if guard is DECISION:
         found = differing(top_level(old), top_level(new))
+    elif guard is VOCABULARY and path == SPELLING:
+        found = [f"{word} (spelling)" for word in sorted(spelling_words(old) ^ spelling_words(new))]
     elif guard is VOCABULARY:
         before, after = top_level(old), top_level(new)
         freed = sorted(retired(before) - retired(after))
@@ -741,7 +752,7 @@ def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
     elif guard is UNIT:
         found = differing(types(old), types(new))
     elif guard is CONFIG:
-        found = differing(numbers(old), numbers(new))
+        found = [f"{name} (number in code)" for name in differing(numbers(old), numbers(new))]
         found += differing(types(old), types(new)) if is_any(path, CONFIGURED) else []
     return found or [PurePosixPath(path).name or "settings of ruff"]
 

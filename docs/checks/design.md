@@ -41,9 +41,9 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | --- | --- | --- |
 | `checker-guard` | `checker-change` | What the checks consist of or depend on, the instructions for agents, and everything below that fits no other guard |
 | `decision-guard` | `decision-change` | `docs/decisions/*.toml` |
-| `vocabulary-guard` | `vocabulary-change` | `docs/vocabulary.toml` |
+| `vocabulary-guard` | `vocabulary-change` | `docs/vocabulary.toml` and `docs/spelling.txt` |
 | `unit-guard` | `unit-change` | An existing `units.py`. A new one belongs to `checker-guard`, because `specs` exempts files of that name |
-| `acceptance-guard` | `acceptance-change` | Approved tests and proofs that are changed or removed |
+| `acceptance-guard` | `acceptance-change` | Every file in `tests/acceptance/`: new, changed or removed |
 | `config-guard` | `config-change` | Every file in `config/`, the code that says what the settings mean, in which range they may lie and how they are read, and every number that code gives a name, such as `LIMIT = 5`, in `common`, `flight`, `ground` or `training` |
 | `flight-guard` | `flight-change` | `cards/`: new flight cards and results, and withdrawals. Only the next use of a card in `cards/log.toml` needs no label |
 | `hardware-guard` | `hardware-change` | `hardware/payload.toml`: what our hardware is |
@@ -53,7 +53,7 @@ A change to the checks counts also if it looks stricter. Until 2026-12-26 additi
 
 - **What it reports:** any change in `tools/`, `.factory/`, `.github/`, `.githooks/`, `.claude/`, the instructions for agents, `units.py`, the vocabulary, the decisions, the settings and the hardware; tool settings, tool versions and build steps in any `pyproject.toml` or `uv.lock`; a package that does not come from PyPI; and an approved test that was changed or removed.
 - **What the checks would not see:** Python outside `src/pact/`, `tests/` and `tools/`, compiled files, stubs, notebooks, links, files that ruff skips, names that only Windows reads as a tool's settings, code to ship in a directory named `tests`, and new exceptions such as `noqa`.
-- **What passes:** code, tests, documents, libraries from PyPI, and new files in `tests/acceptance/`. A finished feature brings those, and the owner approved them with its brief.
+- **What passes:** code, tests, documents and libraries from PyPI. Every file in `tests/acceptance/` — new, changed or removed — requires `acceptance-change`.
 - **A check cannot be half added.** Tests require each checker to be in `tools/check.py` and the contract, to have tests of its own, and every CI job to count. CI runs whatever `tools/check.py` lists, so a new checker needs no edit of a workflow. No label switches these off.
 - **To accept a change,** the owner adds the label of its guard, and approves the pull request. The status `guard` sums up the others and is the only one that `main` requires, so a new guard needs just a label.
 - **An acceptance covers exactly what the owner saw.** It holds a fingerprint of the pull request and of the files on both sides. It survives a push that leaves them alone, also a rebase. If one of them changes, or the target changed it too, the guard fails again and takes its label off.
