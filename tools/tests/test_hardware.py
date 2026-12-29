@@ -245,7 +245,7 @@ def test_a_retired_model_is_used_nowhere(
 def test_the_exit_code_tells_a_missing_record_from_problems(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert hardware.main([str(tmp_path)]) == 0
+    assert hardware.main([str(tmp_path)]) == 2
     wide = 'value = 201\nunit = "mm"\nwithin = "volume.width"\nconflict = "HAR-002"\n'
     root = build(tmp_path, PART.format(part="", fact=wide))
     assert hardware.main([str(root)]) == 0

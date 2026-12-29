@@ -131,22 +131,23 @@ code = ["pact.common.settings_file.make_card", "pact.common.settings_file.read_c
 [DAT-013]
 title = "Evidence for its exact bytes makes a card ready to fly"
 status = "settled"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
 CI makes the card again and runs all software tests with it. Hardware tests with the same bytes are
-never skipped; their signed result names the digests of card, software, model and calibration. The
-owner then accepts it with the label `flight-change`."""
+never skipped; their signed result names the digests of card, software, model, calibration and
+tested parts. The owner then accepts it with the label `flight-change`."""
 why = """
-A rule that nobody tests proves nothing. Tied to the digest, a result cannot pass for that of
-another card."""
+A rule that nobody tests proves nothing. Tied to the digests, a result cannot pass for that of
+another card or of other hardware."""
 
 [DAT-014]
 title = "After launch, new cards need the tests on a second Jetson"
 status = "provisional"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
 Before launch, the hardware tests run with the stage and the cameras (HIL). Afterwards they run on a
-Jetson on the ground with a simulated stage and cameras (PIL)."""
+Jetson on the ground with a simulated stage and cameras (PIL). The record in hardware/ lists the
+parts of each level."""
 why = "Probably only a second Jetson stays on the ground."
 revisit = "It is known which hardware stays on the ground."
 
@@ -177,14 +178,14 @@ not make every card useless."""
 [DAT-017]
 title = "Results stay, but whether a card is ready is judged anew"
 status = "settled"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
 A card can have several hardware results, and none is ever changed. The card is ready while one of
-them fits the software, tests, level and keys of today. A new card cannot arrive withdrawn, and a
-withdrawal is final."""
+them fits the software, tests, parts, level and keys of today. A new card cannot arrive withdrawn,
+and a withdrawal is final."""
 why = """
-The same card is tested again after a change of the software or the loss of a key. Old evidence must
-neither block other work nor count for more than it shows."""
+The same card is tested again after a change of the software or of a part, or the loss of a key. Old
+evidence must neither block other work nor count for more than it shows."""
 
 [DAT-018]
 title = "The owner signs each hardware result"

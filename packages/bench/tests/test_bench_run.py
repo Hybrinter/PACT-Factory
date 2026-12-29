@@ -19,7 +19,8 @@ from pact.bench.payloads import Loaded, SoftwareOnlyPayload
 from pact.common.contracts.configuration import read_configuration
 from pact.common.settings_file import Purpose, make_card
 from pact.ground.checkout import Checkout
-from pact.ground.evidence import JUDGES, TESTS, is_signed, read_result
+from pact.ground.evidence import JUDGES, TESTS, Level, is_signed, parts_digest, read_result
+from pact.ground.evidence import PARTS as PARTS_FILE
 
 ROOT = Path(__file__).parents[3]
 CARD = make_card((ROOT / "config/flight.json").read_bytes(), read_configuration, Purpose.TEST)
@@ -122,7 +123,7 @@ def test_a_card_that_passes_gets_a_signed_result(
     assert is_signed(path.read_bytes(), signature, signers)
     assert result.card == hashlib.sha256(CARD).hexdigest()
     assert result.commit == "1" * 40
-    assert result.model == result.calibration == ""
+    assert result.model == result.calibration == result.parts == ""
     assert result.report == hashlib.sha256(path.with_suffix(".xml").read_bytes()).hexdigest()
     assert len(result.tests) >= 2
     assert all(result.tests.values())
@@ -158,6 +159,34 @@ def test_the_payload_has_to_be_what_the_result_says(
     with pytest.raises(SystemExit, match=said):
         bench_run.main()
     assert list(bench.rglob("*.sig")) == []
+
+
+@pytest.mark.parametrize(
+    ("record", "said"),
+    [
+        (None, "is missing or cannot be read"),
+        ('[stage]\nmodel = "A"\nin_tests = ["hil"]\n', "or revision of these first: stage$"),
+    ],
+)
+def test_real_parts_are_identified_before_a_long_run(
+    bench: Path, monkeypatch: pytest.MonkeyPatch, record: str | None, said: str
+) -> None:
+    files = bench_run.read_checkout(bench).files
+    if record is not None:
+        files[PARTS_FILE] = record.encode()
+    monkeypatch.setattr(SoftwareOnlyPayload, "level", Level.HIL)
+    monkeypatch.setattr(bench_run, "run_tests", Mock(side_effect=AssertionError))
+    with pytest.raises(SystemExit, match=said):
+        bench_run.main()
+
+
+def test_the_result_names_the_real_parts(bench: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    files = bench_run.read_checkout(bench).files
+    files[PARTS_FILE] = b'[stage]\nserial = "7"\nin_tests = ["hil"]\n'
+    monkeypatch.setattr(SoftwareOnlyPayload, "level", Level.HIL)
+    bench_run.main()
+    (path,) = (bench / "results").glob("*.json")
+    assert read_result(path.read_bytes()).parts == parts_digest({"stage": {"serial": "7"}})
 
 
 def test_the_command_explains_itself(
