@@ -53,14 +53,20 @@ class PullRequest:
         """Answer like GitHub does."""
         if self.fail_on and self.fail_on in f"{method} {path}":
             raise subprocess.CalledProcessError(1, "gh", stderr="no")
-        parts = path.partition("?")[0].split("/")
+        route, _, query = path.partition("?")
+        parts = route.split("/")
+        params = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
+        page = int(params.get("page", "1"))
+        size = int(params.get("per_page", str(accept.PAGE_SIZE)))
+        start, end = (page - 1) * size, page * size
         if method == "POST":
             self.write(parts[1], accept.AUTHOR, **fields)
         elif method == "DELETE":
             self.labels.remove(parts[-1])
         elif parts[0] == "commits":
-            return json.dumps(self.statuses.get(parts[1], []))
-        return json.dumps([{"name": label} for label in self.labels])
+            return json.dumps(self.statuses.get(parts[1], [])[start:end])
+        ordered = [{"name": label} for label in sorted(self.labels)]
+        return json.dumps(ordered[start:end])
 
     def write(self, commit: str, author: str, **fields: str) -> None:
         assert len(fields["description"]) <= accept.LONGEST
@@ -126,15 +132,15 @@ def accepted(pull: PullRequest) -> PullRequest:
 def test_the_owner_accepts_a_decision_and_sends_back_a_check(pull: PullRequest) -> None:
     pull.push(check="LIMIT = 2\n", plan=NEW_PLAN)
     assert pull.says() == {
-        "checker-guard": "failure: Checks changed: check.py. "
+        "checker-guard": "pending: Checks changed: check.py. "
         "Undo, or the owner adds checker-change",
-        "decision-guard": "failure: Decisions changed: SAF-001. "
+        "decision-guard": "pending: Decisions changed: SAF-001. "
         "Undo, or the owner adds decision-change",
-        "guard": "failure: Waiting for: checker-change, decision-change",
+        "guard": "pending: Waiting for: checker-change, decision-change",
     }
     pull.label(DECISION.label)
     assert pull.says()["decision-guard"] == "success: Accepted: SAF-001"
-    assert pull.says()["guard"] == "failure: Waiting for: checker-change"
+    assert pull.says()["guard"] == "pending: Waiting for: checker-change"
     pull.push(check=FILES[CHECK])
     assert pull.says() == {
         "decision-guard": "success: Accepted: SAF-001",
@@ -150,11 +156,11 @@ def test_ordinary_work_shows_only_the_sum(pull: PullRequest) -> None:
 
 def test_a_change_after_the_acceptance_needs_a_new_one(accepted: PullRequest) -> None:
     accepted.push(plan="[SAF-001]\na = 3\n")
-    said = "failure: Changed since it was accepted: SAF-001. The owner adds decision-change again"
+    said = "pending: Changed since it was accepted: SAF-001. The owner adds decision-change again"
     assert accepted.says()["decision-guard"] == said
     assert accepted.labels == set()
     accepted.push(plan=NEW_PLAN)
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.says()["decision-guard"].startswith("pending")
     accepted.label(DECISION.label)
     assert accepted.says()["decision-guard"].startswith("success")
 
@@ -168,7 +174,7 @@ def test_undoing_an_accepted_change_takes_its_label_off(accepted: PullRequest) -
 def test_an_acceptance_survives_a_rebase_unless_main_changed_the_same_file(
     accepted: PullRequest,
 ) -> None:
-    for path, text, state in (("docs/new.md", "x\n", "success"), (PLAN, "# x\n", "failure")):
+    for path, text, state in (("docs/new.md", "x\n", "success"), (PLAN, "# x\n", "pending")):
         before = accepted.head
         accepted.git("switch", "--quiet", "--detach", "origin/main")
         kept = (accepted.root / path).read_text("utf-8") if (accepted.root / path).exists() else ""
@@ -183,18 +189,18 @@ def test_an_acceptance_survives_a_rebase_unless_main_changed_the_same_file(
 
 def test_removing_the_label_withdraws_the_acceptance(accepted: PullRequest) -> None:
     accepted.unlabel(DECISION.label, AGENT)
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.says()["decision-guard"].startswith("pending")
     accepted.label(DECISION.label, AGENT)
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.says()["decision-guard"].startswith("pending")
     assert accepted.labels == set()
 
 
-@pytest.mark.parametrize(("sender", "state"), [(OWNER, "success"), (AGENT, "failure")])
+@pytest.mark.parametrize(("sender", "state"), [(OWNER, "success"), (AGENT, "pending")])
 def test_a_label_that_is_put_back_at_once_is_judged_by_who_did_it(
     accepted: PullRequest, sender: str, state: str
 ) -> None:
     accepted.happen("unlabeled", OWNER, label={"name": DECISION.label})
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.says()["decision-guard"].startswith("pending")
     assert accepted.labels == {DECISION.label}
     accepted.label(DECISION.label, sender)
     assert accepted.says()["decision-guard"].startswith(state)
@@ -204,7 +210,7 @@ def test_a_label_that_is_put_back_at_once_is_judged_by_who_did_it(
 def test_a_removal_whose_run_was_lost_counts_at_the_next_push(accepted: PullRequest) -> None:
     accepted.labels.clear()
     accepted.push(other="new\n")
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.says()["decision-guard"].startswith("pending")
 
 
 @pytest.mark.parametrize(
@@ -221,8 +227,8 @@ def test_nothing_else_counts_as_an_acceptance(
 ) -> None:
     pull.push(plan=NEW_PLAN)
     pull.label(label, sender, attempt)
-    assert pull.says()["decision-guard"].startswith("failure")
-    assert pull.says()["guard"] == "failure: Waiting for: decision-change"
+    assert pull.says()["decision-guard"].startswith("pending")
+    assert pull.says()["guard"] == "pending: Waiting for: decision-change"
 
 
 def test_a_status_by_an_agent_is_ignored(accepted: PullRequest) -> None:
@@ -232,7 +238,7 @@ def test_a_status_by_an_agent_is_ignored(accepted: PullRequest) -> None:
     accepted.write(accepted.head, AGENT, **fields)
     accepted.labels.add(DECISION.label)
     accepted.push(other="new\n")
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.says()["decision-guard"].startswith("pending")
 
 
 def test_an_agent_cannot_make_itself_an_approver(pull: PullRequest) -> None:
@@ -240,7 +246,7 @@ def test_an_agent_cannot_make_itself_an_approver(pull: PullRequest) -> None:
     contract.write_text(f"approvers: [{OWNER}, {AGENT}]\n", encoding="utf-8")
     pull.push()
     pull.label("checker-change", AGENT)
-    assert pull.says()["guard"] == "failure: Waiting for: checker-change"
+    assert pull.says()["guard"] == "pending: Waiting for: checker-change"
 
 
 def test_a_label_in_advance_accepts_nothing(pull: PullRequest) -> None:
@@ -248,7 +254,7 @@ def test_a_label_in_advance_accepts_nothing(pull: PullRequest) -> None:
     pull.label(DECISION.label)
     assert pull.labels == set()
     pull.push(plan=NEW_PLAN)
-    assert pull.says()["decision-guard"].startswith("failure")
+    assert pull.says()["decision-guard"].startswith("pending")
 
 
 def test_a_label_whose_run_was_lost_has_to_be_added_again(pull: PullRequest) -> None:
@@ -278,13 +284,13 @@ def test_a_label_that_cannot_be_removed_still_counts_for_nothing(accepted: PullR
     accepted.push(plan="[SAF-001]\na = 3\n")
     accepted.push(other="new\n")
     assert accepted.labels == {DECISION.label}
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.says()["decision-guard"].startswith("pending")
 
 
 def test_an_acceptance_counts_only_for_its_own_pull_request(accepted: PullRequest) -> None:
     accepted.number = 8
     accepted.label(DECISION.label, AGENT)
-    assert accepted.says()["decision-guard"].startswith("failure")
+    assert accepted.says()["decision-guard"].startswith("pending")
 
 
 def test_a_release_branch_has_statuses_of_its_own(accepted: PullRequest) -> None:
@@ -326,6 +332,21 @@ def test_a_long_list_is_cut_to_what_fits() -> None:
     assert text.endswith(" more. Undo")
     assert accept.LONGEST - 10 < len(text) <= accept.LONGEST
     assert accept.fit("x" * 200, names, "") == "x" * accept.LONGEST
+
+
+def test_statuses_and_labels_are_read_across_pages(
+    accepted: PullRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for index in range(110):
+        accepted.write(
+            accepted.head, AGENT, context=f"other-{index}", state="success", description="ok"
+        )
+        accepted.labels.add(f"tag-{index:03}")
+    accepted.push(other="after-many-pages\n")
+    assert accepted.says()["decision-guard"] == "success: Accepted: SAF-001"
+    monkeypatch.setattr(accept, "MAX_PAGES", 1)
+    assert accepted.happen("reopened") == 2
+    assert accepted.says()["guard"].startswith("error")
 
 
 def test_every_guard_has_a_name_and_label_of_its_own() -> None:

@@ -9,12 +9,14 @@ not run in the factory, which has no older version to compare with. CI uses `--s
 that is added here runs there without an edit of the workflow.
 """
 
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+WORKERS = str(min(os.cpu_count() or 2, 6))
 
 CHECKS: dict[str, list[list[str]]] = {
     "lint": [["ruff", "check"]],
@@ -23,7 +25,7 @@ CHECKS: dict[str, list[list[str]]] = {
     "vocabulary": [[sys.executable, "-P", "tools/codecheck/vocabulary.py"]],
     "rules": [[sys.executable, "-P", "tools/codecheck/rules.py"]],
     "specs": [[sys.executable, "-P", "tools/codecheck/specs.py"]],
-    "guard": [[sys.executable, "-P", "tools/codecheck/guard.py"]],
+    "guard": [[sys.executable, "-P", "tools/codecheck/guard.py", "--report"]],
     "decisions": [[sys.executable, "-P", "tools/codecheck/decisions.py"]],
     "settings": [[sys.executable, "-P", "tools/codecheck/books.py"]],
     "hardware": [[sys.executable, "-P", "tools/codecheck/hardware.py"]],
@@ -38,7 +40,7 @@ CHECKS: dict[str, list[list[str]]] = {
     "cui": [[sys.executable, "-P", "tools/codecheck/cui.py"]],
     "acceptance": [["pytest", "-q", "tests/acceptance"]],
     "proof": [[sys.executable, "-P", "tools/codecheck/proof.py", "--jobs", "4"]],
-    "tests": [["pytest", "-q", "--cov", "-n", "auto"]],
+    "tests": [["pytest", "-q", "--cov", "-n", WORKERS]],
     "strength": [
         [sys.executable, "-P", "tools/codecheck/strength.py", "--since", "nearest"],
     ],

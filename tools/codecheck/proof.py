@@ -124,6 +124,33 @@ def idle(
             yield Finding(task.path, verdict.line, "IDLE", message)
 
 
+def try_broken(
+    pool: ProcessPoolExecutor,
+    root: Path,
+    plan: Plan,
+    proven: dict[Task, Verdict],
+    patience: float,
+) -> dict[Task, Verdict]:
+    """Try each distinct stub fault on fastest proven claims first, stopping once one catches it."""
+    pending: dict[faults.Fault, list[Task]] = {}
+    ordered = sorted(proven.items(), key=lambda pair: (pair[1].seconds, pair[0].path, pair[0].name))
+    for task, verdict in ordered:
+        for place in sorted(verdict.named & set(plan)):
+            for fault in plan[place][1]:
+                if fault.kind is faults.Kind.STUB:
+                    candidate = Task(root, task.path, task.name, patience, fault)
+                    pending.setdefault(fault, []).append(candidate)
+    results: dict[Task, Verdict] = {}
+    while pending:
+        wave = [queue.pop(0) for queue in pending.values()]
+        pending = {fault: queue for fault, queue in pending.items() if queue}
+        for task, verdict in zip(wave, pool.map(prover.work, wave), strict=True):
+            results[task] = verdict
+            if verdict.answer is Answer.FALSE and task.fault is not None:
+                pending.pop(task.fault, None)
+    return results
+
+
 def prove_all(
     root: Path, plan: Plan, jobs: int, patience: float
 ) -> tuple[list[Finding], set[faults.Place]]:
@@ -149,16 +176,9 @@ def prove_all(
         first = dict(zip(tasks, pool.map(prover.work, tasks), strict=True))
         found += filter(None, (judge(task, verdict) for task, verdict in first.items()))
         proven = {task: v for task, v in first.items() if v.answer is Answer.PROVEN}
-        broken = [
-            Task(root, task.path, task.name, patience, fault)
-            for task, verdict in proven.items()
-            for place in sorted(verdict.named & set(plan))
-            for fault in plan[place][1]
-            if fault.kind is faults.Kind.STUB
-        ]
-        results = dict(zip(broken, pool.map(prover.work, broken), strict=True))
+        results = try_broken(pool, root, plan, proven, patience)
     found += idle(plan, proven, results)
-    print(f"{len(proven)} of {len(tasks)} claims proven; {len(broken)} tried on broken code")
+    print(f"{len(proven)} of {len(tasks)} claims proven; {len(results)} tried on broken code")
     return found, {place for verdict in first.values() for place in verdict.named}
 
 

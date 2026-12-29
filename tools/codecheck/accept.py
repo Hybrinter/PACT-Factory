@@ -34,7 +34,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote
 
 # `python -P` leaves out this file's own directory, so that nothing there can hide a library.
@@ -52,6 +52,8 @@ MAIN = "main"
 AUTHOR = "github-actions[bot]"
 MARK = "#accepted-"  # stands in front of the fingerprint, at the end of the link of a status
 LONGEST = 140  # characters that GitHub allows in the text of a status
+PAGE_SIZE = 100
+MAX_PAGES = 50
 
 
 @dataclass(frozen=True)
@@ -186,9 +188,23 @@ def api(path: str, method: str = "GET", **fields: str) -> str:
     return subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
 
 
+def pages(path: str) -> list[dict[str, Any]]:
+    """Read every page of a GitHub list endpoint."""
+    found: list[dict[str, Any]] = []
+    for page in range(1, MAX_PAGES + 1):
+        chunk = cast(
+            "list[dict[str, Any]]",
+            json.loads(api(f"{path}?per_page={PAGE_SIZE}&page={page}")),
+        )
+        found += chunk
+        if len(chunk) < PAGE_SIZE:
+            return found
+    raise ValueError(f"{path} has more than {MAX_PAGES * PAGE_SIZE} entries")
+
+
 def statuses(commit: str) -> dict[str, dict[str, Any]]:
     """Read the newest status of each name that GitHub Actions gave a commit."""
-    listed = json.loads(api(f"commits/{commit}/statuses?per_page=100"))
+    listed = pages(f"commits/{commit}/statuses")
     ours = [status for status in listed if (status["creator"] or {}).get("login") == AUTHOR]
     return {status["context"]: status for status in reversed(ours)}  # GitHub lists the newest first
 
@@ -201,7 +217,7 @@ def recall(event: Event) -> Past:
         for name, status in statuses(event.before).items()
         if name in names and status["state"] == "success" and MARK in str(status["target_url"])
     }
-    labels = json.loads(api(f"issues/{event.number}/labels?per_page=100"))
+    labels = pages(f"issues/{event.number}/labels")
     return Past(
         labels=frozenset(str(label["name"]) for label in labels),
         accepted=accepted,
@@ -267,11 +283,12 @@ def main() -> int:
         post(event.head, title("guard", event.target), "error", said)
         return 2
     for verdict in verdicts:
-        state = "success" if verdict.passed else "failure"
+        state = "success" if verdict.passed else "pending"
         name = title(verdict.guard.name, event.target)
         post(event.head, name, state, verdict.text, verdict.fingerprint)
     passed, text = total(verdicts, refused)
-    post(event.head, title("guard", event.target), "success" if passed else "failure", text)
+    state = "success" if passed else ("failure" if refused else "pending")
+    post(event.head, title("guard", event.target), state, text)
     print(text)
     for verdict in verdicts:
         if verdict.drop_label:

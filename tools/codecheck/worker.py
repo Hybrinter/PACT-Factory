@@ -33,7 +33,8 @@ if TYPE_CHECKING:
 
 TOOL = 4  # an identifier that coverage, debuggers, profilers and Hypothesis leave free
 EXAMPLES = 100
-MOST_INPUTS = 500  # enough to tell; remembering more only costs time
+MOST_INPUTS = 50  # enough to pass `LEAST_INPUTS` with headroom, without holding giant test runs
+MOST_FINITE = 10_000  # enough for real enum/boolean tables, without growing forever
 OPTIONS = [
     "-q",
     *("-p", "no:cacheprovider", "-p", "no:randomly", "-p", "no:cov"),
@@ -141,6 +142,17 @@ def variety(value: object) -> int:
     return 2 if isinstance(value, bool) else sys.maxsize
 
 
+def possible_inputs(arguments: list[object]) -> int:
+    """Count combinations of enum and boolean arguments, or return `sys.maxsize` if open-ended."""
+    possible = 1
+    for argument in arguments:
+        count = variety(argument)
+        if count >= sys.maxsize or possible >= sys.maxsize // max(1, count):
+            return sys.maxsize
+        possible *= count
+    return possible
+
+
 class Watcher:
     """Notes which functions the tests reach, and with which inputs."""
 
@@ -210,8 +222,10 @@ class Watcher:
             self.facts[number].left |= {errors.lineage(error)} - {()}
 
     def note_inputs(self, fact: Fact, code: CodeType, values: object) -> None:
-        """Remember the arguments of a call."""
-        if len(fact.all_inputs) >= MOST_INPUTS and len(fact.inputs) >= MOST_INPUTS:
+        """Remember the arguments of a call, bounding property and finite-domain sets apart."""
+        need_property = self.in_property and len(fact.inputs) < MOST_INPUTS
+        need_finite = fact.possible < sys.maxsize
+        if not need_property and not need_finite:
             return
         starred = bool(code.co_flags & inspect.CO_VARARGS) + bool(
             code.co_flags & inspect.CO_VARKEYWORDS
@@ -219,13 +233,18 @@ class Watcher:
         count = code.co_argcount + code.co_kwonlyargcount + starred
         local = cast("dict[str, object]", values)
         arguments = [local.get(name) for name in code.co_varnames[:count]]
+        if need_finite:
+            fact.possible = max(fact.possible, possible_inputs(arguments))
+            if fact.possible >= sys.maxsize:
+                fact.all_inputs.clear()
+                need_finite = False
+        need_all = need_finite and len(fact.all_inputs) < min(fact.possible, MOST_FINITE)
+        if not need_property and not need_all:
+            return
         text = ", ".join(describe(argument) for argument in arguments)
-        possible = 1
-        for argument in arguments:
-            possible *= variety(argument)
-        fact.possible = max(fact.possible, possible)
-        fact.all_inputs.add(text)
-        if self.in_property:
+        if need_all:
+            fact.all_inputs.add(text)
+        if need_property:
             fact.inputs.add(text)
 
 
