@@ -2,14 +2,16 @@
 # Never reuse a number. Delete a decision that no longer holds; git keeps it.
 
 [HAR-001]
-title = "The hardware is that of the design review"
+title = "The record in hardware/ says what the hardware is"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-28
 decision = """
-JAI GOX-8901C-USB visible and Attollo Phoenix HD5 SWIR cameras, Xeryon XRT-U-60-49-HV stage with
-XD-C controller, and Jetson Orin Nano 8 GB, as in the critical design review of 2026-12-02. The
-stage and its controller have been delivered."""
-why = "Only minor changes are still expected, so interfaces can be built for these devices."
+It lists our parts and what the carrier offers and allows. The owner accepts each change. Code and
+settings repeat a value only where a check compares it with the record. Whoever learns something
+else changes the record first."""
+why = """
+The proposal, the design review, the thermal model and the makers contradict each other. Numbers
+copied from any of them went stale without anybody noticing."""
 
 [HAR-002]
 title = "The imagery drive holds 4 TB"
@@ -139,3 +141,84 @@ date = 2026-12-27
 question = """
 The payload refuses settings made for other software. If software can ever be updated in orbit
 (DAT-008), is the second copy updated too, or is a tested set for its older software kept ready?"""
+
+[HAR-014]
+title = "If sources disagree, the one closest to the hardware counts"
+status = "settled"
+date = 2026-12-28
+decision = """
+For a part: a measurement of ours, then its maker's newest document, then our own documents. For the
+carrier: the newest answer from Aegis, then its guide, then our own. Only the owner decides
+otherwise or goes beyond a maker's limit. The record keeps the losing values."""
+why = """
+Our own documents copied numbers that have changed since. A test that a part survives once does not
+show that its maker's limit is wrong."""
+
+[HAR-015]
+title = "A value that may not be public is marked as withheld"
+status = "settled"
+date = 2026-12-28
+decision = """
+The record then names the fact and where to ask, but no number, not even in a comparison. Code,
+settings, tests and reports do not contain it either. Only the owner releases it, or a public source
+does. Controlled information (CUI) is not mentioned at all."""
+why = """
+This repository is public. A marked gap keeps others from guessing the value or taking it from the
+wrong document."""
+
+[HAR-016]
+title = "Exceeding a limit of the carrier stops new flight cards"
+status = "settled"
+date = 2026-12-28
+decision = """
+The record then names an open decision about it. Other work goes on, but until it is settled no new
+flight card is accepted or sent. It never stops a card that the payload has already used from being
+sent again."""
+why = """
+Bad news has to be recorded at once, not after it is solved. Yet nothing counts as ready to fly
+before that. In orbit, going back to a good card must stay possible."""
+
+[HAR-017]
+title = "The payload is no wider than Aegis's guide allows"
+status = "settled"
+date = 2026-12-28
+decision = """
+The record gives the width. The base plate and everything on it stay within it, also with cables,
+and our layout is redrawn for it. If Aegis allows more in writing, change the record first."""
+why = """
+The plate in the thermal model is 25 mm too wide. Aegis's guide uses the same number for the width
+of an experiment and for the distance between the outermost holes, so more may be allowed."""
+
+[HAR-018]
+title = "How do the parts survive the cold without power?"
+status = "open"
+date = 2026-12-28
+question = """
+The carrier demands that they survive colder than almost every maker allows, the lenses least of
+all. Heaters need power, and a small battery is too weak. Do insulation and the carrier's heat
+suffice, or must we test each part?"""
+
+[HAR-022]
+title = "One signal starts the exposure of both cameras"
+status = "provisional"
+date = 2026-12-28
+decision = """
+The computer sends one pulse to both cameras. The visible camera gets it over a second cable, which
+also brings its power, and the other over a third. The camera with the shorter exposure waits, so
+that the middles of both coincide."""
+why = """
+Within 1 ms, the scene moves by up to 0.75 of a visible pixel during a rewind, counted in groups of
+2 x 2 samples (TRK-013). Nobody knows how evenly orders over USB arrive."""
+revisit = "The five cables pull too hard on the gimbal, or a camera does not obey the pulse."
+
+[HAR-024]
+title = "Does the short-wave infrared camera get a narrow filter?"
+status = "open"
+date = 2026-12-28
+question = """
+A band of about 90 nm at 1610 nm keeps an eighth of the light. With the lens fully open and twice
+the exposure, the signal is the same as without. Do plumes then stand out more? Compare both on the
+same scenes."""
+why = """
+It pays only if the contrast grows. White steam over snow or plants should gain, while smoke may
+lose. The answer fixes the aperture, the exposure and the images for training."""
