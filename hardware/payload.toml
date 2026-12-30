@@ -99,8 +99,8 @@ reason = "Whole frames of 8 bits. More bits are slower."
 [visible_camera.format]
 status = "open"
 question = """
-Which bit depth, region and reversal does the driver use? Each reversal changes the order of the
-colors, which is BayerRG by default."""
+Which bit depth and region does the driver use? Reversing rows and columns puts ram at the top, and
+the colors then come as BayerBG instead of BayerRG."""
 
 [visible_camera.well]
 value = 10000
@@ -403,14 +403,14 @@ status = "open"
 question = "What is the inertia of all that turns, about the stage's axis?"
 
 [camera_fixture.image_orientation]
-value = "Rows run across track. When stowed, the mounting holes of both cameras point to zenith"
+value = "Unflipped, the top of the images faces wake and the right side faces port"
 unit = "none"
 source = "owner: answer of 2026-12-29"
 date = 2026-12-29
 reason = """
-JAI has seven holes below and two on top. If it is the seven, the unflipped image has its top
-towards wake and its right side to port. If it is the two, the top faces ram."""
-revisit = "The owner says which holes, and a picture from each mounted camera shows it."
+When stowed, the seven holes on the bottom of the color camera face zenith, so it hangs upside down.
+The infrared camera is mounted alike. Reversing rows and columns turns ram to the top."""
+revisit = "A picture from each mounted camera shows it. No maker says how the raw image comes out."
 other = [
     { value = "Top to ram, right to starboard", source = "owner: 2026-12-28", why = "Uncertain" },
 ]
