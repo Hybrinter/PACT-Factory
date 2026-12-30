@@ -32,7 +32,7 @@ jobs:
       mode: ${{ steps.plan.outputs.mode }}
       tests: ${{ steps.plan.outputs.tests }}
       tool_tests: ${{ steps.plan.outputs.tool_tests }}
-      matrix: ${{ steps.plan.outputs.matrix }}
+      arm: ${{ steps.plan.outputs.arm }}
       proof: ${{ steps.plan.outputs.proof }}
       strength: ${{ steps.plan.outputs.strength }}
       package: ${{ steps.plan.outputs.package }}
@@ -104,16 +104,12 @@ jobs:
               tools/tests/test_packages.py tools/tests/test_siblings.py
           fi
 
-  test-matrix:
-    name: Tests (${{ matrix.os }})
+  # The payload computer is ARM Linux; development happens on Ubuntu.
+  test-arm:
+    name: Tests (ubuntu-24.04-arm)
     needs: [plan]
-    if: ${{ needs.plan.outputs.matrix == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # The payload computer is ARM Linux; development happens on Windows.
-        os: [ubuntu-24.04-arm, windows-2025]
-    runs-on: ${{ matrix.os }}
+    if: ${{ needs.plan.outputs.arm == 'true' }}
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,7 +119,16 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
       - name: Test with coverage
-        run: uv run pytest --cov -n auto -m "not hardware"
+        env:
+          TOOL_TESTS: ${{ needs.plan.outputs.tool_tests }}
+        run: |
+          if [[ "$TOOL_TESTS" == "true" ]]; then
+            uv run pytest --cov -n auto -m "not hardware"
+          else
+            uv run pytest --cov -n auto -m "not hardware" \
+              packages tests tools/tests/test_books.py tools/tests/test_flight_ready.py \
+              tools/tests/test_packages.py tools/tests/test_siblings.py
+          fi
 
   proof:
     name: Proofs of critical logic
@@ -257,7 +262,7 @@ jobs:
       ${{ (github.base_ref || github.ref_name) == 'main' && 'CI passed'
       || format('CI passed ({0})', github.base_ref || github.ref_name) }}
     if: ${{ always() }}
-    needs: [plan, static, test, test-matrix, proof, package, audit, strength, deep]
+    needs: [plan, static, test, test-arm, proof, package, audit, strength, deep]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -269,7 +274,7 @@ jobs:
           PLAN_REASON: ${{ needs.plan.outputs.reason }}
           CHECK_PAIRS: >-
             test:${{ needs.test.result }}:${{ needs.plan.outputs.tests }}
-            test-matrix:${{ needs.test-matrix.result }}:${{ needs.plan.outputs.matrix }}
+            test-arm:${{ needs.test-arm.result }}:${{ needs.plan.outputs.arm }}
             proof:${{ needs.proof.result }}:${{ needs.plan.outputs.proof }}
             package:${{ needs.package.result }}:${{ needs.plan.outputs.package }}
             audit:${{ needs.audit.result }}:${{ needs.plan.outputs.audit }}
