@@ -148,6 +148,7 @@ exclude = ["specs/**"]
 
 [tool.codespell]
 skip = "uv.lock,.git,.venv,./cards"
+ignore-words = "docs/spelling.txt"
 
 # --- Types ------------------------------------------------------------------------------------
 
@@ -175,6 +176,22 @@ unused-type-ignore = "error"
 # --- Critical code ----------------------------------------------------------------------------
 
 [tool.codecheck]
+# Who may accept a protected change by adding its guard label on GitHub.
+approvers = ["Hybrinter"]
+# Patterns that switch a check or test off; newly adding one is reported under `checker-change`.
+forbid_added = [
+    '#.*\b[nN][oO][qQ][aA]\b',
+    'isort:\s*(skip|off)',
+    '#\s*fmt:\s*(off|skip)',
+    '#\s*type:\s*ignore',
+    '#\s*(pyrefly|pyright|mypy):\s*ignore',
+    '#\s*pragma:\s*no\s*(cover|branch)',
+    'codespell:\s*ignore',
+    '\bmark\.(skip|xfail)',
+    '\bpytest\.(skip|xfail|importorskip)\b',
+    '\bunittest\.(skip|expectedFailure)',
+    '__test__\s*=',
+]
 # Functions and methods in packages/ that can do harm, such as moving the gimbal, changing mode or
 # deleting science data. Whatever uses one needs an approved proof in tests/acceptance/proofs/.
 # Write them in full. Add each before its first use, in a pull request of its own.

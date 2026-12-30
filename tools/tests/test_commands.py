@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import io
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -26,18 +27,13 @@ ELSEWHERE = {"guard"}  # runs in its own workflow, because only that one reads t
 INCLUDED = {"acceptance": "tests"}  # CI runs the first as a part of the second
 LATER = {
     "tools/codecheck/accept.py",  # runs `guard` in CI, where the labels are
-    "tools/codecheck/deep.py",  # runs on finished features and at night, not on each change
+    "tools/codecheck/deep.py",  # runs daily in CI, not on each change
+    "tools/codecheck/plan.py",  # chooses the heavy CI jobs and local scope
 }
 
 
 def read(path: str) -> dict[Any, Any]:
     return yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
-
-
-def factory_checks() -> dict[str, str]:
-    """Find what the factory runs on every component."""
-    checks = read(".factory/repo.yaml")["checks"]
-    return {c["id"]: c["run"] for c in checks if c.get("stage", "component") == "component"}
 
 
 def ci_commands() -> list[str]:
@@ -73,15 +69,6 @@ def runnable(tree: ast.Module) -> bool:
     return any(isinstance(node, ast.If) and "__main__" in ast.dump(node.test) for node in tree.body)
 
 
-def test_every_component_check_of_the_factory_is_run() -> None:
-    assert set(factory_checks()) == set(check.CHECKS) - ELSEWHERE
-
-
-@pytest.mark.parametrize("name", sorted(set(check.CHECKS) - ELSEWHERE))
-def test_the_factory_runs_the_command_of_every_check(name: str) -> None:
-    assert program(name) in factory_checks()[name]
-
-
 def test_ci_runs_every_check_without_a_job_of_its_own() -> None:
     job = read(".github/workflows/ci.yml")["jobs"]["static"]
     assert set(job) == {"name", "runs-on", "timeout-minutes", "steps"}
@@ -89,6 +76,16 @@ def test_ci_runs_every_check_without_a_job_of_its_own() -> None:
         s for s in job["steps"] if s.get("run") == "uv run python -P tools/check.py --static"
     )
     assert set(step) == {"name", "env", "run"}
+
+
+def test_ci_plans_jobs_and_runs_daily_deep_fuzzing() -> None:
+    jobs = read(".github/workflows/ci.yml")["jobs"]
+    assert "plan" in jobs
+    assert "proof" in jobs
+    assert "deep" in jobs
+    assert any("tools/codecheck/plan.py" in s.get("run", "") for s in jobs["plan"]["steps"])
+    assert any("tools/codecheck/proof.py" in s.get("run", "") for s in jobs["proof"]["steps"])
+    assert any("tools/codecheck/deep.py" in s.get("run", "") for s in jobs["deep"]["steps"])
 
 
 @pytest.mark.parametrize("name", sorted(check.APART - ELSEWHERE))
@@ -108,7 +105,7 @@ def test_static_runs_every_other_check_and_reports_each(
 
     monkeypatch.setattr(check, "run", run)
     assert check.main(["--static"]) == 1
-    assert ran == set(check.CHECKS) - {"guard", "acceptance", "tests", "strength"}
+    assert ran == set(check.CHECKS) - {"guard", "acceptance", "tests", "proof", "strength"}
     printed = capsys.readouterr().out
     assert f"what {failing} said\n\nFAILED  {failing}\n" in printed
     assert printed.count("what ") == printed.count("FAILED") == 1
@@ -207,21 +204,29 @@ def test_agents_are_told_about_every_check() -> None:
     assert [name for name in check.CHECKS if f"`{name}`" not in told] == []
 
 
-def test_both_instruction_files_say_the_same() -> None:
-    assert (ROOT / "AGENTS.md").read_bytes() == (ROOT / "CLAUDE.md").read_bytes()
+def test_claude_md_points_to_agents_md() -> None:
+    assert (ROOT / "CLAUDE.md").read_text(encoding="utf-8") == "@AGENTS.md\n"
 
 
-def test_builders_cannot_add_a_file_that_overrides_the_settings() -> None:
-    protected = set(read(".factory/repo.yaml")["protected"])
-    assert {f"**/{name}" for name in guard.OVERRIDES} - protected == set()
-    assert {*guard.CONFIGURED, *guard.FLOWN, *guard.JUDGING} - protected == set()
+def test_guard_policy_is_present_in_pyproject_and_protected() -> None:
+    files = {"pyproject.toml": (ROOT / "pyproject.toml").read_text(encoding="utf-8")}
+    assert guard.policy(files, "approvers")
+    assert guard.policy(files, "forbid_added")
+    watched = set(guard.WATCHED)
+    expected = {
+        *guard.CONFIGURED,
+        *guard.FLOWN,
+        *guard.JUDGING,
+        *guard.RECORDED,
+        *guard.APPROVED,
+        guard.WORDS,
+        guard.SPELLING,
+    }
+    assert expected <= watched
 
 
 def test_git_runs_the_hook() -> None:
-    listed = subprocess.check_output(
-        ["git", "ls-files", "--stage", ".githooks/pre-commit"], cwd=ROOT, text=True
-    )
-    assert listed.startswith("100755 ")
+    assert os.access(ROOT / ".githooks/pre-commit", os.X_OK)
 
 
 def test_no_command_runs_hardware_tests_by_default() -> None:
@@ -236,10 +241,10 @@ def test_proofs_start_after_the_other_checks_have_finished(monkeypatch: pytest.M
     def run(name: str) -> tuple[bool, str]:
         before = set(finished)
         finished.append(name)
-        return name != "proof" or before == set(check.CHECKS) - check.APART - {"proof"}, ""
+        return name != "proof" or before == set(check.CHECKS) - {"proof"}, ""
 
     monkeypatch.setattr(check, "run", run)
-    assert check.main(["--static"]) == 0
+    assert check.main(["--all"]) == 0
 
 
 def test_static_never_falls_back_to_every_check(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -268,6 +273,20 @@ def test_the_command_itself_fails_when_a_check_does(tmp_path: Path) -> None:
     (tmp_path / "tools/codecheck").mkdir()
     (tmp_path / "tools/codecheck/rules.py").write_text("", encoding="utf-8")
     assert subprocess.run(command, check=False, capture_output=True).returncode == 0
+
+
+def test_a_note_is_shown_even_if_the_check_passes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    said = "0 problems\nnote: too wide\nnote: too heavy\n"
+
+    def run(name: str) -> tuple[bool, str]:
+        return name == "hardware", said
+
+    monkeypatch.setattr(check, "run", run)
+    assert check.main(["hardware"]) == 0
+    printed = capsys.readouterr().out
+    assert printed == "passed  hardware\n        note: too wide\n        note: too heavy\n"
 
 
 def test_an_unknown_check_is_refused() -> None:

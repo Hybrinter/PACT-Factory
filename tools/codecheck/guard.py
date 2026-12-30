@@ -2,9 +2,11 @@
 
     python tools/codecheck/guard.py                 The working tree against origin/main, or the
                                                     release branch from which the work began.
+    python tools/codecheck/guard.py --report        Report needed labels as notes and fail only on
+                                                    hard refusals or comparison errors.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
-Each change belongs to one of seven guards, and each guard has a label of its own. The owner can so
+Each change belongs to one of nine guards, and each guard has a label of its own. The owner can so
 accept a decision and send back a change to a check that came with it. A change that fits no other
 guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
@@ -26,14 +28,12 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
-import io
 import os
 import re
 import shlex
 import subprocess
 import sys
 import tempfile
-import tokenize
 import tomllib
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
@@ -45,20 +45,25 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import yaml
 
-from codecheck import books, flight_ready
+from codecheck import books, flight_ready, hardware
+from codecheck.files import without_strings
 from codecheck.scope import is_any, nearest
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
-CONTRACT = ".factory/repo.yaml"
+POLICY = "pyproject.toml"
 LOCK = "uv.lock"
 WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
 DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
+SPELLING = "docs/spelling.txt"
 UNITS = ("packages/*/src/**/units.py",)
 BOOKS = ("config/*.json",)
 FLOWN = ("cards/**",)
+RECORDED = ("hardware/**",)
+# Every change in tests/acceptance/ — new, edited or removed — requires the owner's acceptance.
+APPROVED = ("tests/acceptance/**",)
 # These decide whether a card is ready to fly, together with tools/flight/.
 JUDGING = (
     "packages/common/src/pact/common/software.py",
@@ -75,7 +80,6 @@ CONFIGURED = (
 )
 WATCHED = (  # any change is reported, new files included
     "tools/**",
-    ".factory/**",
     ".github/**",
     ".githooks/**",
     ".claude/**",
@@ -88,16 +92,16 @@ WATCHED = (  # any change is reported, new files included
     *CONFIGURED,
     *FLOWN,
     *JUDGING,
+    *RECORDED,
+    *APPROVED,
     WORDS,
+    SPELLING,
     "docs/decisions/**",
 )
 # A number with a name in this code belongs in config/, unless it protects hardware or people.
 SHIPPED = tuple(
     f"packages/{name}/src/**/*.py" for name in ("common", "flight", "ground", "training")
 )
-# What is there must stay. New ones are fine: a finished feature brings the tests that the owner
-# approved with its brief.
-APPROVED = ("tests/acceptance/**",)
 # The checks read Python here and nowhere else.
 CODE = ("packages/*/src/pact/**", "packages/*/tests/**", "tests/**", "tools/**")
 # Code to ship, in a directory whose name makes ruff, `rules` and coverage take it for a test.
@@ -123,7 +127,6 @@ OVERRIDES = {
     ".codespellrc",
     "uv.toml",
 }
-STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE}
 
 type Key = tuple[str, ...]
 type Files = Mapping[str, str]
@@ -166,7 +169,10 @@ FLIGHT = Guard(
     "Flight cards",
     "Merging this sends nothing to the payload. Compare the digest with that of `pact-card`.",
 )
-GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG, FLIGHT)
+HARDWARE = Guard("hardware-guard", "hardware-change", "Hardware")
+CARRIER = Guard("carrier-guard", "carrier-change", "Carrier")
+RECORDS = {hardware.PAYLOAD: HARDWARE, hardware.CARRIER: CARRIER}
+GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG, FLIGHT, HARDWARE, CARRIER)
 
 
 @dataclass(frozen=True)
@@ -324,7 +330,7 @@ def settings(path: str, old: str, new: str) -> Iterator[str]:
     """Compare a settings file, unless the path is not one."""
     if PurePosixPath(path).name == "pyproject.toml":
         read = tool_settings
-    elif path == CONTRACT or is_any(path, WORKFLOWS):
+    elif is_any(path, WORKFLOWS):
         read = yaml_settings
     else:
         return
@@ -430,26 +436,23 @@ def watched(path: str, old: str | None, new: str | None) -> Iterator[str]:
     elif old is None:
         yield "was added"
     else:
-        compared = book_changes if is_any(path, BOOKS) else settings
+        compared = book_changes if is_any(path, BOOKS) or path in RECORDS else settings
         found = list(compared(path, old, new))
         detail = outline(old, new) if path.endswith(".py") else ""
         yield from found or [detail or "changed"]
 
 
-def without_strings(source: str) -> str:
-    """Blank out the text inside strings, which can mention a suppression without being one."""
-    parts: list[str] = []
-    row, column = 1, 0
-    try:
-        for token in tokenize.generate_tokens(io.StringIO(source).readline):
-            if token.start[0] != row:
-                column = 0
-            parts.append(" " * (token.start[1] - column))
-            parts.append("''" if token.type in STRINGS else token.string)
-            row, column = token.end
-    except (tokenize.TokenError, SyntaxError):
-        return source
-    return "".join(parts)
+def policy(files: Files, key: str) -> set[str]:
+    """Read a guard policy list from `[tool.codecheck]` in pyproject.toml, failing closed."""
+    if text := files.get(POLICY, ""):
+        tool = tomllib.loads(text).get("tool", {})
+        codecheck = tool.get("codecheck", {}) if isinstance(tool, dict) else {}
+        if isinstance(codecheck, dict) and key in codecheck:
+            found = entries(codecheck[key])
+            if not found:
+                raise ValueError(f"{POLICY}: tool.codecheck.{key} is empty")
+            return found
+    raise ValueError(f"`{key}` is missing from [tool.codecheck] in {POLICY}")
 
 
 def suppressions(path: str, old: str | None, new: str, banned: set[str]) -> Iterator[str]:
@@ -500,7 +503,7 @@ def number_changes(path: str, old: str, new: str) -> Iterator[Change]:
         return
     before, after = numbers(old), numbers(new)
     for name in differing(before, after):
-        said = f"the number `{name}` {change(before.get(name), after.get(name))}"
+        said = f"number in code `{name}` {change(before.get(name), after.get(name))}"
         if name not in before:
             said += "; it belongs in config/ unless it protects hardware or people"
         yield Change(CONFIG, path, said)
@@ -510,7 +513,7 @@ def keeper(path: str, old: str | None, new: str | None) -> Guard:
     """Choose the guard of a file of which every change counts."""
     if is_any(path, DECISIONS):
         return DECISION
-    if path == WORDS:
+    if path in {WORDS, SPELLING}:
         return VOCABULARY
     if is_any(path, UNITS) and old is not None and new is not None:
         return UNIT  # a new file of this name would be exempt from a rule, so that is for CHECKER
@@ -518,7 +521,7 @@ def keeper(path: str, old: str | None, new: str | None) -> Guard:
         return CONFIG
     if is_any(path, FLOWN):
         return FLIGHT
-    return ACCEPTANCE if is_any(path, APPROVED) else CHECKER
+    return RECORDS.get(path, ACCEPTANCE if is_any(path, APPROVED) else CHECKER)
 
 
 def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) -> Iterator[Change]:
@@ -526,7 +529,7 @@ def file_changes(path: str, old: str | None, new: str | None, banned: set[str]) 
     if path == flight_ready.LOG:
         entries = flight_ready.log_changes(old or "", new or "")
         yield from (Change(FLIGHT, path, said) for said in entries)
-    elif is_any(path, WATCHED) or (old is not None and is_any(path, APPROVED)):
+    elif is_any(path, WATCHED):
         guard = keeper(path, old, new)
         yield from (Change(guard, path, said, whole=True) for said in watched(path, old, new))
     yield from number_changes(path, old or "", new or "")
@@ -550,7 +553,12 @@ def side_effects(path: str, old: str | None, new: str | None, banned: set[str]) 
 
 
 def book_settings(path: str, text: str) -> dict[str, dict[str, object]]:
-    """Read the fields of every setting in a book: `flight.tracking.exit_angle`."""
+    """Read the fields of every setting in a book: `flight.tracking.exit_angle`.
+
+    In a record of the hardware, these are the parts and the facts: `stage` and `stage.torque`.
+    """
+    if path in RECORDS:
+        return hardware.entries(hardware.read(text))
     found = books.settings(books.read(text)) if text else {}
     return {
         f"{PurePosixPath(path).stem}.{name}": cast("dict[str, object]", fields)
@@ -561,9 +569,12 @@ def book_settings(path: str, text: str) -> dict[str, dict[str, object]]:
 
 
 def amount(fields: Mapping[str, object], key: str = "value") -> str:
-    """Show a value with its unit."""
+    """Show a value with its unit, or a range."""
     unit = fields.get("unit")
-    return f"`{fields.get(key)}`" + (f" {unit}" if unit not in {None, books.NO_UNIT} else "")
+    shown = f"`{fields.get(key)}`"
+    if key == "value" and "min" in fields:
+        shown = f"`{fields['min']}` to `{fields.get('max')}`"
+    return shown + (f" {unit}" if unit not in {None, books.NO_UNIT} else "")
 
 
 def unlike(old: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
@@ -572,21 +583,34 @@ def unlike(old: Mapping[str, object], new: Mapping[str, object]) -> list[str]:
     return sorted(name for name in names if repr(old.get(name)) != repr(new.get(name)))
 
 
-def setting_change(old: Mapping[str, object], new: Mapping[str, object]) -> str:
+def sourced(path: str, text: str, name: str) -> object:
+    """Find the source of a setting. A fact about the hardware may take that of its part."""
+    if path in RECORDS:
+        return hardware.whole(hardware.read(text), name).get("source")
+    return book_settings(path, text)[name].get("source")
+
+
+def setting_change(old: Mapping[str, object], new: Mapping[str, object], source: object) -> str:
     """Say how one setting changed: first what counts most, last the mere explanations."""
     changed = {key for key in old.keys() | new.keys() if repr(old.get(key)) != repr(new.get(key))}
     said: list[str] = []
-    if changed & {"value", "unit"}:
+    if new.get("withheld"):
+        return "is withheld, so look at the file itself"
+    if changed & {"value", "min", "max", "unit"}:
         said.append(f"changed from {amount(old)} to {amount(new)}")
-        if "source" not in changed and new.get("source") is not None:
-            said.append(f"but its source is still `{new['source']}`")
+        if "source" not in changed and source is not None:
+            said.append(f"but its source is still `{source}`")
     if "status" in changed:
         said.append(f"was {old.get('status')} and is now {new.get('status')}")
         if new.get("status") == "settled":
-            said.append(f"with the source `{new.get('source')}`")
+            said.append(f"with the source `{source}`")
     if "bench" in changed:
         said.append(f"is tested with {amount(new, 'bench')} instead of {amount(old, 'bench')}")
-    if rest := changed - {"value", "unit", "status", "bench"}:
+    if "conflict" in changed:
+        said.append(
+            f"names the conflict `{new.get('conflict')}` instead of `{old.get('conflict')}`"
+        )
+    if rest := changed - {"value", "min", "max", "unit", "status", "bench", "conflict"}:
         said.append(f"has another {show(rest)}")
     return ", ".join(said)
 
@@ -602,11 +626,12 @@ def book_changes(path: str, old: str, new: str) -> Iterator[str]:
     for name in unlike(before, after):
         if name not in before:
             fields = after[name]
-            yield f"`{name}` was added as {amount(fields)}, {fields.get('status')}"
+            shown = f" as {amount(fields)}" if fields.keys() & {"value", "min"} else ""
+            yield f"`{name}` was added{shown}, {fields.get('status', 'as certain as its part')}"
         elif name not in after:
             yield f"`{name}` was removed"
         else:
-            yield f"`{name}` {setting_change(before[name], after[name])}"
+            yield f"`{name}` {setting_change(before[name], after[name], sourced(path, new, name))}"
 
 
 def readable(path: str, text: str) -> dict[str, dict[str, object]]:
@@ -646,8 +671,7 @@ def unseen(files: Files) -> set[str]:
 
 def changes(old: Files, new: Files) -> list[Change]:
     """Compare two versions of the repository and report every protected change."""
-    contract = yaml_settings(old.get(CONTRACT, ""))
-    banned = entries(contract.get(("forbid_added",)))
+    banned = policy(old, "forbid_added")
     found = [
         change
         for path in sorted(old.keys() | new.keys())
@@ -698,21 +722,28 @@ def types(source: str) -> dict[str, object]:
     return found
 
 
+def spelling_words(text: str) -> set[str]:
+    """Read the allowed technical words from a one-word-per-line file."""
+    return {word for line in text.splitlines() if (word := line.strip())}
+
+
 def subjects(guard: Guard, path: str, old: str, new: str) -> list[str]:
     """Name what changed in a file, in the words that the owner knows it by."""
     found: list[str] = []
     if guard is DECISION:
         found = differing(top_level(old), top_level(new))
+    elif guard is VOCABULARY and path == SPELLING:
+        found = [f"{word} (spelling)" for word in sorted(spelling_words(old) ^ spelling_words(new))]
     elif guard is VOCABULARY:
         before, after = top_level(old), top_level(new)
         freed = sorted(retired(before) - retired(after))
         found = differing(before, after) + [f"{name} (no longer retired)" for name in freed]
-    elif guard is CONFIG and is_any(path, BOOKS):
+    elif path in RECORDS or (guard is CONFIG and is_any(path, BOOKS)):
         found = unlike(readable(path, old), readable(path, new))
     elif guard is UNIT:
         found = differing(types(old), types(new))
     elif guard is CONFIG:
-        found = differing(numbers(old), numbers(new))
+        found = [f"{name} (number in code)" for name in differing(numbers(old), numbers(new))]
         found += differing(types(old), types(new)) if is_any(path, CONFIGURED) else []
     return found or [PurePosixPath(path).name or "settings of ruff"]
 
@@ -756,6 +787,9 @@ def explain(guard: Guard, found: Iterable[Change], base: str, new: Files) -> str
         lines.append(f"  note: {guard.note}")
     if guard is CONFIG:
         lines += [f"  note: {said}" for said in footing(new)]
+    if guard in {HARDWARE, CARRIER}:
+        record = hardware.readable(new.get(hardware.PAYLOAD, ""))
+        lines += [f"  note: {said}" for said in hardware.conflicts(record)]
     return "\n".join(lines)
 
 
@@ -817,6 +851,7 @@ def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("base", nargs="?")
     parser.add_argument("head", nargs="?")
+    parser.add_argument("--report", action="store_true")
     given = parser.parse_args(arguments)
     if given.base is None and not Path(".git").exists():
         print("nothing to compare with: this is not a git repository")
@@ -825,16 +860,20 @@ def main(arguments: list[str]) -> int:
         target = given.base or nearest(Path())
         base = shared_base(target, given.head or "HEAD")
         left, now = contents(base), contents(given.head) if given.head else on_disk()
-        found, new = changes(texts(left), texts(now)), texts(now)
+        old, new = texts(left), texts(now)
+        found = changes(old, new)
         refused = flight_ready.refusals(target.removeprefix("origin/"), contents(target), left, now)
     except (subprocess.CalledProcessError, yaml.YAMLError, ValueError) as error:
         print(f"could not compare: {error}")
         return 2
     print(f"protected changes: {len(found)}")
     for guard in GUARDS:
-        if any(change.guard is guard for change in found):
+        if mine := [change for change in found if change.guard is guard]:
             print(f"\n{explain(guard, found, base, new)}")
             print(f"  to accept: the owner adds the label `{guard.label}` to the pull request")
+            if given.report:
+                names = ", ".join(summary(guard, mine, old, new))
+                print(f"note: needs label `{guard.label}`: {names}")
     if found:
         print(
             "\nUndo what the owner did not ask for. Say in the pull request why the rest changed."
@@ -842,7 +881,7 @@ def main(arguments: list[str]) -> int:
     if refused:
         print("\nno label accepts these:")
         print("\n".join(f"  {said}" for said in refused))
-    return 1 if found or refused else 0
+    return 1 if refused or (found and not given.report) else 0
 
 
 if __name__ == "__main__":

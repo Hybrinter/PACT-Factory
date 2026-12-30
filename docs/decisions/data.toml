@@ -2,13 +2,13 @@
 # Never reuse a number. Delete a decision that no longer holds; git keeps it.
 
 [DAT-001]
-title = "The ground can send 5 MB per weekday"
+title = "Everything that goes up shares one limit per weekday"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-28
 decision = """
-Commands, orbit data and models share 5 MB per weekday. An upload of any size is split, checked
-and resumed after an interruption."""
-why = "The proposal gives this limit. The 100 MB in the design review is wrong."
+Commands, orbit data and models share what the carrier takes up on a weekday, as the record in
+hardware/ gives it. An upload of any size is split, checked and resumed after an interruption."""
+why = "Aegis's guide and the proposal both say 5 MB. The 100 MB in the design review is wrong."
 
 [DAT-002]
 title = "An image is downlinked or stored, never both"
@@ -38,14 +38,15 @@ why = "Models should cope with outliers without learning mostly from them."
 [DAT-005]
 title = "A full drive keeps as many images without plumes as with them"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-28
 decision = """
-The drive may fill before the mission ends. Then delete images without plumes first, but only
-until they are half of what is stored. After that, delete from both kinds alike, the plume images
-of lowest quality first."""
+The drive may fill before the mission ends. Then delete images without plumes first, but only until
+they are half of what is stored. After that, delete from both kinds alike, the plume images of
+lowest quality first."""
 why = """
-The model learns the difference only from both kinds. Four terabytes last about 120 days if images
-shrink to a third, and 80 if only to half."""
+The model learns the difference only from both kinds. If whole matched pairs are stored, one per
+second, the drive fills within weeks. If only tiles with plumes are stored, it takes months
+(DAT-024)."""
 revisit = "Training shows that a share other than half works better."
 
 [DAT-006]
@@ -81,15 +82,16 @@ code = ["pact.common.contracts.configuration.Configuration"]
 [DAT-009]
 title = "Settings change only in standby mode"
 status = "provisional"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
-The payload accepts a new set only in standby mode, and checks it, with its model, first. The set
-replaces the old one completely or not at all; if it is refused, the ground hears why. Every process
-reports the digest of the set in use, and an order to observe names the one it expects."""
+The courier checks a new card, the observer tests its model, and the courier saves it in one step if
+the same standby still lasts. Otherwise the old card stays, and the ground hears why. An order to
+observe names a card, and is refused unless the courier, the observer and `motion` all use it."""
 why = """
 The model then never changes during an encounter, and the payload cannot observe with settings that
 the ground does not expect. The cost is a pause for every change."""
 revisit = "Daily changes of the exposure cost too much observing time."
+code = ["pact.common.contracts.messages.TrySettings", "pact.common.contracts.messages.UseSettings"]
 
 [DAT-010]
 title = "Each release branch records which settings flew"
@@ -130,22 +132,23 @@ code = ["pact.common.settings_file.make_card", "pact.common.settings_file.read_c
 [DAT-013]
 title = "Evidence for its exact bytes makes a card ready to fly"
 status = "settled"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
 CI makes the card again and runs all software tests with it. Hardware tests with the same bytes are
-never skipped; their signed result names the digests of card, software, model and calibration. The
-owner then accepts it with the label `flight-change`."""
+never skipped; their signed result names the digests of card, software, model, calibration and
+tested parts. The owner then accepts it with the label `flight-change`."""
 why = """
-A rule that nobody tests proves nothing. Tied to the digest, a result cannot pass for that of
-another card."""
+A rule that nobody tests proves nothing. Tied to the digests, a result cannot pass for that of
+another card or of other hardware."""
 
 [DAT-014]
 title = "After launch, new cards need the tests on a second Jetson"
 status = "provisional"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
 Before launch, the hardware tests run with the stage and the cameras (HIL). Afterwards they run on a
-Jetson on the ground with a simulated stage and cameras (PIL)."""
+Jetson on the ground with a simulated stage and cameras (PIL). The record in hardware/ lists the
+parts of each level."""
 why = "Probably only a second Jetson stays on the ground."
 revisit = "It is known which hardware stays on the ground."
 
@@ -176,14 +179,14 @@ not make every card useless."""
 [DAT-017]
 title = "Results stay, but whether a card is ready is judged anew"
 status = "settled"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
 A card can have several hardware results, and none is ever changed. The card is ready while one of
-them fits the software, tests, level and keys of today. A new card cannot arrive withdrawn, and a
-withdrawal is final."""
+them fits the software, tests, parts, level and keys of today. A new card cannot arrive withdrawn,
+and a withdrawal is final."""
 why = """
-The same card is tested again after a change of the software or the loss of a key. Old evidence must
-neither block other work nor count for more than it shows."""
+The same card is tested again after a change of the software or of a part, or the loss of a key. Old
+evidence must neither block other work nor count for more than it shows."""
 
 [DAT-018]
 title = "The owner signs each hardware result"
@@ -238,3 +241,24 @@ the evidence and compares the software digest with that of the payload."""
 why = """
 The payload accepts any complete card marked for flight, so a mistake at the console could otherwise
 send one that nobody approved."""
+
+[DAT-023]
+title = "How often and how fast can the payload and the ground reach each other?"
+status = "open"
+date = 2026-12-28
+question = """
+Aegis's guide describes data coming down nearly all the time, and commands sent by hand in working
+hours. Does this hold for our payload? How late does each arrive, and can an urgent order go up at
+night or on a weekend?"""
+why = """
+A lost chunk, a new card and the end of safe mode each wait for an answer. It also decides how often
+to send health reports, where hourly is the first guess, and what to leave to the logs."""
+
+[DAT-024]
+title = "Does the payload store whole images or only some of their tiles?"
+status = "open"
+date = 2026-12-28
+question = """
+The design review drops tiles without plumes, which saves most of the space. Whole images show what
+the model missed. Which are stored, and does a tile count as an image for the shares in DAT-005 and
+DAT-007?"""

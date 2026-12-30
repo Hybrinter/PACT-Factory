@@ -24,7 +24,7 @@ from typing import cast
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from codecheck import files
-from codecheck.guard import without_strings
+from codecheck.files import without_strings
 from codecheck.rules import Finding
 
 VOCABULARY = "docs/vocabulary.toml"
@@ -57,11 +57,16 @@ def spelling(name: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![A-Za-z0-9])(?i:{loose})(?=s?(?![A-Za-z0-9]))|{camel}(?=s?(?![a-z]))")
 
 
+def lines_matching(text: str, pattern: re.Pattern[str]) -> list[int]:
+    """List the lines of a text that match a compiled pattern."""
+    return [text.count("\n", 0, found.start()) + 1 for found in pattern.finditer(text)]
+
+
 def uses(path: str, text: str, name: str) -> list[int]:
     """List the lines of a file that use a name."""
     if "_" not in name:
         text = without_strings(text) if path.endswith(".py") else ""
-    return [text.count("\n", 0, found.start()) + 1 for found in spelling(name).finditer(text)]
+    return lines_matching(text, spelling(name))
 
 
 def entry_problems(name: str, entry: Entry, units: str) -> list[str]:
@@ -112,16 +117,26 @@ def check(root: Path) -> list[Finding]:
     units = (root / UNITS).read_text(encoding="utf-8")
     found = [Finding(VOCABULARY, 1, "ENTRY", p) for p in vocabulary_problems(entries, units)]
     renamed = {word: name for name, entry in entries.items() for word in retired(entry)}
+    single = [(word, name, spelling(word)) for word, name in renamed.items() if "_" not in word]
+    multi = [(word, name, spelling(word)) for word, name in renamed.items() if "_" in word]
     for path in files.tracked(root):
         if path.startswith(SKIPPED):
             continue
         text = files.read(root / path) or ""
-        for word, name in renamed.items():
+        for word, name, pattern in multi:
             message = f"`{word}` is retired; write `{name}`"
-            lines = uses(path, text, word)
-            if "_" in word and spelling(word).search(path):
+            lines = lines_matching(text, pattern)
+            if pattern.search(path):
                 lines.append(1)
             found += [Finding(path, line, "RETIRED", message) for line in lines]
+        if single and path.endswith(".py"):
+            code = without_strings(text)
+            for word, name, pattern in single:
+                message = f"`{word}` is retired; write `{name}`"
+                found += [
+                    Finding(path, line, "RETIRED", message)
+                    for line in lines_matching(code, pattern)
+                ]
     return sorted(set(found))
 
 

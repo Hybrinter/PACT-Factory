@@ -41,14 +41,15 @@ would leave the cameras where they were."""
 revisit = "Tests on the Jetson show that a hung model can always be stopped in time."
 
 [SAF-006]
-title = "The gimbal holds its angle without power"
+title = "In orbit, the gimbal holds its angle without power"
 status = "settled"
-date = 2026-12-26
+date = 2026-12-28
 decision = """
-The cameras stay at the angle where they were when power was lost. Nothing has to act for this."""
+The cameras stay at the angle where they were when power was lost. Nothing has to act for this. On
+the ground, it holds only if they are balanced (HAR-020)."""
 why = """
-A piezoelectric motor grips its rotor when it is off. Xeryon states a holding torque of at least 90
-mNm for this stage."""
+A piezoelectric motor grips its rotor when it is off. In orbit, nothing pulls steadily on the
+cameras. On the ground, their weight can exceed the holding torque that Xeryon states."""
 
 [SAF-007]
 title = "Enter safe mode after three weeks without contact"
@@ -75,16 +76,17 @@ After a power cut the cameras may have to be stowed, for example for an EVA. Obs
 allow motion and imaging that nobody wants then."""
 
 [SAF-009]
-title = "The search for the reference mark may touch a hard stop"
+title = "The search for the reference mark avoids the hard stops"
 status = "provisional"
-date = 2026-12-26
+date = 2026-12-28
 decision = """
-The controller's own search finds the mark. It turns slowly towards ram first. If it reaches a hard
-stop, it pushes briefly and turns back. It ends at the mark, or when the motor's time limit runs
-out."""
+It turns towards ram, but if the last known angle was near the mark, beyond it or is missing, first
+5 degrees towards nadir. It may touch a hard stop: then it pushes briefly and turns back. It ends at
+the mark, or when the motor's time limit runs out."""
 why = """
-After a power cut nobody knows the angle, so no fixed direction is always right. At 1 degree per
-second the impact is below a millionth of a joule, for a payload within the stage's limits."""
+A stowed gimbal then finds the mark without contact. If the old angle was wrong, the search takes
+about 10 seconds longer or touches a stop once, at 1 degree per second and below a millionth of a
+joule."""
 revisit = "A bench test shows that the motor pushes harder than the payload can take."
 
 [SAF-010]
@@ -110,12 +112,17 @@ coming back becomes a fault; each kind needs a limit for that."""
 why = "If every small failure led to safe mode, the payload would often wait for the ground."
 
 [SAF-012]
-title = "What does the gimbal do when only the computer fails?"
-status = "open"
-date = 2026-12-26
-question = """
-Its controller has a power supply of its own, and its manual names no reaction to a silent computer.
-Ask Xeryon, and test that a movement then ends at its target or at the motor's time limit."""
+title = "Without its computer, the gimbal loses its power"
+status = "provisional"
+date = 2026-12-29
+decision = """
+The power board supplies the gimbal's controller only while `motion` gives a sign of life. If the
+computer has no power, restarts or hangs, the board cuts the supply within seconds. The motor gets
+its power only from the controller, so it stops and grips. Only an order turns it on again."""
+why = """
+The controller would otherwise finish its movement alone. The carrier can cut the power at any time,
+so the stage has to endure a cut anyway. The search for its mark afterwards costs little."""
+revisit = "A test shows that a cut during a movement harms the stage."
 
 [SAF-013]
 title = "An order proves that the ground knew the situation"
@@ -156,13 +163,15 @@ outdated. Clearing them one by one would cost a contact each."""
 [SAF-017]
 title = "A restart does not erase what went wrong before it"
 status = "settled"
-date = 2026-12-27
+date = 2026-12-28
 decision = """
-The courier stores the list of faults whenever it changes. After a restart it reports the last one
-beside the new, empty list."""
+The courier stores the list of faults whenever it changes. After a restart it reports the faults of
+all earlier starts beside the new, empty list: each kind once, with its date and the start in which
+it last happened. They stay until observing begins."""
 why = """
-If the cameras moved without an order and `motion` then crashed, the ground would otherwise see an
-empty list and move them again."""
+If the cameras moved without an order and `motion` then crashed twice, the ground would otherwise
+see an empty list. An order to observe names the present start, which only a report can tell."""
+code = ["pact.common.contracts.health_report.EarlierFault"]
 
 [SAF-018]
 title = "Initialization finds the gimbal's position and checks the payload"
@@ -231,3 +240,28 @@ date = 2026-12-27
 question = """
 How far or how fast must the gimbal turn without an order, so that noise of the sensor or an
 astronaut's touch is no danger? Measure the noise at rest, then choose a limit clearly above it."""
+
+[SAF-025]
+title = "A stow that takes 5 minutes has failed"
+status = "settled"
+date = 2026-12-28
+decision = """
+If the cameras do not face ram 5 minutes after the order, the gimbal stops, the payload lists a
+fault of the gimbal and enters safe mode. The ground can order the stow again."""
+why = """
+A stow takes about 45 seconds, and with a long search for the reference mark about 3 minutes.
+Without a limit, a gimbal that is stuck would be driven until its motor switches itself off."""
+code = ["pact.flight.motion.limits.LONGEST_STOW"]
+
+[SAF-026]
+title = "An old angle of the gimbal only chooses where to search first"
+status = "provisional"
+date = 2026-12-28
+decision = """
+The courier saves the last known angle, and the health report shows it with its time. After a loss
+of power it decides only the first direction of the search. It never counts as a position or as a
+stow, and starts no movement."""
+why = """
+Without power, a light push can turn the cameras, and nothing would notice. So the angle is a good
+guess, but only the reference mark is proof."""
+revisit = "Tests show that the angle never changes without power."

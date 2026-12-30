@@ -1,6 +1,6 @@
 # Checks that shape what agents write
 
-Date: 2026-12-23. Status: approved by the owner. Section 8 says what is built.
+Date: 2026-12-23 (updated 2026-12-29: `software-factory` retired; development runs through T3 Code agents and pull requests reviewed by the owner). Status: approved by the owner. Section 8 says what is built.
 
 Merged by Claude Opus 5.6 (chair) from two rounds of designs by Claude Opus 5.6 and Gemini Neon, six research reports, and the owner's decisions of the same day. "Tested" means the chair ran it. "Reported" means a designer ran it and the chair did not repeat it. Everything else is judgment.
 
@@ -20,6 +20,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `tests` | Every component | Tests pass and cover 90% of branches. The tests of the checkers run only in `tests-all` and CI. Once the repository is large: only tests of changed modules and of the modules that import them directly |
 | `decisions` | Every component | Every decision in `docs/decisions/` has the fields that its status needs, stays within the length limits and names code and tests that exist. It cannot tell whether the code follows it |
 | `settings` | Every component | Every setting in the code is explained in a settings book, `config/*.json`, with its value, unit, status, source and reason. Each text has a length limit, each setting has one possible unit, and each meaning is that of the docstring, which `tools/fix.py` copies. A few values, listed in the check, are settled only by a measurement with a report in this repository (DAT-021). It cannot tell whether a source really says so |
+| `hardware` | Every component | `hardware/payload.toml` says what our hardware is and `hardware/carrier.toml` what Aegis allows. Each fact has a value, unit, status, source and date, or a question. A constant in the code that a fact names is the same number. What exceeds a limit of the carrier names an open decision, which every run prints. A retired model name is used nowhere. `settings` compares a setting that names a fact as its source. Neither can tell whether a fact is true |
 | `acceptance` | Every component | The acceptance tests approved in the brief, run alone in their own container |
 | `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
 | `proof` | Every component | Critical logic meets approved proofs, and code that uses a powerful call has one (section 5) |
@@ -34,33 +35,36 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 - **`strength-nightly` uses the usual inputs.** With more, the tests would notice more faults, so it would be more lenient than the check on each component. With new ones, a function close to the limit would pass one night and fail the next.
 - A test that sets its own `max_examples` keeps it in all of these runs.
 
-**`guard`: only the owner accepts a protected change.** It compares a pull request with its target, `main` or a release branch, and sorts what it finds under seven guards. Each has a label of its own, so the owner can accept a decision and send back a change to a check that came with it.
+**`guard`: only the owner accepts a protected change.** It compares a pull request with its target, `main` or a release branch, and sorts what it finds under nine guards. Each has a label of its own, so the owner can accept a decision and send back a change to a check that came with it.
 
 | Guard | Label | Protects |
 | --- | --- | --- |
 | `checker-guard` | `checker-change` | What the checks consist of or depend on, the instructions for agents, and everything below that fits no other guard |
 | `decision-guard` | `decision-change` | `docs/decisions/*.toml` |
-| `vocabulary-guard` | `vocabulary-change` | `docs/vocabulary.toml` |
+| `vocabulary-guard` | `vocabulary-change` | `docs/vocabulary.toml` and `docs/spelling.txt` |
 | `unit-guard` | `unit-change` | An existing `units.py`. A new one belongs to `checker-guard`, because `specs` exempts files of that name |
-| `acceptance-guard` | `acceptance-change` | Approved tests and proofs that are changed or removed |
+| `acceptance-guard` | `acceptance-change` | Every file in `tests/acceptance/`: new, changed or removed |
 | `config-guard` | `config-change` | Every file in `config/`, the code that says what the settings mean, in which range they may lie and how they are read, and every number that code gives a name, such as `LIMIT = 5`, in `common`, `flight`, `ground` or `training` |
 | `flight-guard` | `flight-change` | `cards/`: new flight cards and results, and withdrawals. Only the next use of a card in `cards/log.toml` needs no label |
+| `hardware-guard` | `hardware-change` | `hardware/payload.toml`: what our hardware is |
+| `carrier-guard` | `carrier-change` | `hardware/carrier.toml`: what Aegis offers, allows and demands |
 
 A change to the checks counts also if it looks stricter. Until 2026-12-26 additions passed. That was wrong: a new file in `tools/codecheck/` could end every checker with a success code, and one line added to a test file could remove the tests above it (tested).
 
-- **What it reports:** any change in `tools/`, `.factory/`, `.github/`, `.githooks/`, `.claude/`, the instructions for agents, `units.py`, the vocabulary, the decisions and the settings; tool settings, tool versions and build steps in any `pyproject.toml` or `uv.lock`; a package that does not come from PyPI; and an approved test that was changed or removed.
+- **What it reports:** any change in `tools/`, `.github/`, `.githooks/`, `.claude/`, the instructions for agents, `units.py`, the vocabulary and `docs/spelling.txt`, the decisions, the settings, `hardware/` and `tests/acceptance/`; tool settings, tool versions and build steps in any `pyproject.toml` or `uv.lock`; and a package that does not come from PyPI.
 - **What the checks would not see:** Python outside `src/pact/`, `tests/` and `tools/`, compiled files, stubs, notebooks, links, files that ruff skips, names that only Windows reads as a tool's settings, code to ship in a directory named `tests`, and new exceptions such as `noqa`.
-- **What passes:** code, tests, documents, libraries from PyPI, and new files in `tests/acceptance/`. A finished feature brings those, and the owner approved them with its brief.
+- **What passes:** code, tests, documents and libraries from PyPI. Every file in `tests/acceptance/` — new, changed or removed — requires `acceptance-change`.
 - **A check cannot be half added.** Tests require each checker to be in `tools/check.py` and the contract, to have tests of its own, and every CI job to count. CI runs whatever `tools/check.py` lists, so a new checker needs no edit of a workflow. No label switches these off.
 - **To accept a change,** the owner adds the label of its guard, and approves the pull request. The status `guard` sums up the others and is the only one that `main` requires, so a new guard needs just a label.
-- **An acceptance covers exactly what the owner saw.** It holds a fingerprint of the pull request and of the files on both sides. It survives a push that leaves them alone, also a rebase. If one of them changes, or the target changed it too, the guard fails again and takes its label off.
+- **An acceptance covers exactly what the owner saw.** It holds a fingerprint of the pull request and of the files on both sides (or, for `docs/decisions/*.toml`, each changed decision entry with its file mode and header verified, so merging an unrelated decision from `main` keeps an accepted `decision-change` label intact). It survives a push that leaves them alone, also a rebase. If one of them changes, or the target changed it too, the guard waits again and takes its label off. A single display-only sticky comment summarizes the active guards, details, notes and undo commands on pull requests that touch guarded files, while commit statuses remain the sole acceptance store.
 - **Agents cannot accept anything.** `Quoraxial` can add labels and write statuses, but a label counts only when an approver added it, and a status only when GitHub Actions wrote it. Anyone can take a label off, which withdraws the acceptance.
 - **Two milder labels can loosen a check:** a name that is no longer retired is allowed again, and `specs` relies on the types in `units.py`. The guard says so when it lists the change.
 - **A setting is shown with its old and new value.** `config-guard` also says if the number changed but its source did not, and names the source of a value that becomes settled. It counts the settled values that rest on a guess or a simulation, so that they do not pile up before launch. A setting can name its decision, but a decision lists no settings: it holds the rule, and the settings book holds the number. Only numbers that protect hardware or people stay in code, so the guard also reports a named number there that is new, changed or gone. It cannot see a number written straight into a function.
-- **No label accepts a flight card that is not ready.** `flight_ready.py` makes the card again from the settings book, and checks its signed result, its level and its digests with the rules and public keys in `tools/flight/`. All of these are those of the release branch, so a pull request that brings a card may change only `config/` and `cards/`. Cards and results are never changed or removed. While there is no public key, no card can be ready. The status `guard` then says "No label accepts this". After launch, it also refuses a change of the software in orbit.
+- **A fact about the hardware is shown in the same way.** If its value changed but its source did not, the guard says so, also when the source is that of the whole part. It lists what exceeds a limit of the carrier for now. It does not print a value that is withheld.
+- **No label accepts a flight card that is not ready.** `flight_ready.py` makes the card again from the settings book, and checks its signed result, its level, its tested parts and its digests with the rules and public keys in `tools/flight/`. All of these are those of the release branch, so a pull request that brings a card may change only `config/` and `cards/`. No new card is accepted while the payload exceeds a limit of the carrier. Cards and results are never changed or removed. While there is no public key, no card can be ready. The status `guard` then says "No label accepts this". After launch, it also refuses a change of the software in orbit.
 - **It judges itself safely.** CI runs the version on the target branch, and only reads the pull request.
 - **A status names its branch.** GitHub attaches a status to a commit, and one commit can be in several pull requests. A success for one branch must not count for another, so a release branch has `guard (release/1.0)` and `CI passed (release/1.0)`. A pull request whose target changes needs a push before it can merge.
-- **It depends on three GitHub settings.** The seven labels exist, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
+- **It depends on three GitHub settings.** The nine labels exist, the `main-ci` ruleset requires the status `guard`, and an Actions policy (Settings > Actions > Policies) lets `guard.yml` use `pull_request_target`, which GitHub blocks on public repositories by default. The policy covers that one file and only the accounts it lists: `Hybrinter`, `Quoraxial` and the factory's bot. A pull request from any other account gets no `guard` status and cannot merge.
 - **It is not in the factory's gate,** which has no older version to compare with. The factory's builders cannot change the checkers at all, so this is mainly for agents working in chat.
 - **Its limits:** a new library from PyPI can run its own code during the checks, and `guard` does not look inside it. A workflow could report `guard` as passed itself, so agents cannot push workflows (below).
 
@@ -75,7 +79,7 @@ A change to the checks counts also if it looks stricter. Until 2026-12-26 additi
 
 **Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings. Files in `specs/` are left out: ruff also formats Python samples in Markdown, and no builder may edit a brief.
 
-**Instructions stay short.** `AGENTS.md` and `CLAUDE.md` say how to run the fixer and the checks, with one line for each check. The factory gives its builders only `CLAUDE.md`, so a test keeps the two identical.
+**Instructions stay short.** `AGENTS.md` says how to run the fixer and the checks, with one line for each check. `CLAUDE.md` imports it with `@AGENTS.md`, and a test enforces that pointer.
 
 Two changes to the factory support this: it formats before it commits, and it tells checks which files changed.
 

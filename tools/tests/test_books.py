@@ -174,6 +174,47 @@ def test_every_value_that_needs_a_measurement_exists() -> None:
     assert set(books.TO_MEASURE) <= names
 
 
+FACTS = """
+[drive]
+status = "provisional"
+[drive.size]
+value = 15
+unit = "s"
+status = "settled"
+[drive.limit]
+value = 15
+unit = "s"
+[drive.speed]
+status = "open"
+"""
+
+
+@pytest.mark.parametrize(
+    ("gap", "said"),
+    [
+        ({"source": "document: hardware/payload.toml#drive.size"}, []),
+        ({"source": "document: hardware/payload.toml#drive.limit"}, []),
+        ({"value": 16}, ["`hardware/payload.toml` says 15 s for `drive.size`"]),
+        ({"value": 15.0}, ["`hardware/payload.toml` says 15 s for `drive.size`"]),
+        ({"status": "settled"}, ["this cannot be more certain than `drive.size` of"]),
+        ({"source": "document: hardware/payload.toml#drive.speed"}, ["has no single value"]),
+        ({"source": "document: hardware/payload.toml#drive.mass"}, ["has no fact `drive.mass`"]),
+        ({"source": "document: hardware/payload.toml#drive"}, ["has no fact `drive`"]),
+        ({"source": "document: hardware/payload.toml"}, ["has no fact ``"]),
+        ({"source": "document: hardware/carrier.toml#a.b"}, ["`hardware/carrier.toml` cannot be"]),
+        ({"source": "document: hardware/x.toml#a.b"}, ["there is no record `hardware/x.toml`"]),
+    ],
+)
+def test_a_setting_agrees_with_the_hardware(tmp_path: Path, gap: Fields, said: list[str]) -> None:
+    (tmp_path / "hardware").mkdir()
+    for name, text in {"payload": FACTS, "carrier": "[", "x": ""}.items():
+        (tmp_path / f"hardware/{name}.toml").write_text(text, encoding="utf-8")
+    source = {"source": "document: hardware/payload.toml#drive.size"}
+    found = messages(tmp_path, book(**source | gap))
+    assert len(found) == len(said)
+    assert all(text in one for text, one in zip(said, found, strict=True))
+
+
 @pytest.mark.parametrize("name", ["unit", "source", "reason", "revisit"])
 def test_no_field_may_be_left_out(tmp_path: Path, name: str) -> None:
     said = f"SHAPE inner.gap: a value that is provisional needs `{name}`"

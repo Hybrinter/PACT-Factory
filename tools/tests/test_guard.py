@@ -15,7 +15,6 @@ from codecheck import guard
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS = "pyproject.toml"
-CONTRACT = ".factory/repo.yaml"
 CI = ".github/workflows/ci.yml"
 RULES = "tools/codecheck/rules.py"
 TESTS = "tools/tests/test_rules.py"
@@ -54,7 +53,7 @@ name = "torch"
 version = "2.1"
 source = { registry = "https://download.pytorch.org/whl" }
 """
-READ = (SETTINGS, CONTRACT, CI, RULES, TESTS, CODE, PACKAGE, APPROVED, ".gitignore", "CODEOWNERS")
+READ = (SETTINGS, CI, RULES, TESTS, CODE, PACKAGE, APPROVED, ".gitignore", "CODEOWNERS")
 FILES = {path: (ROOT / path).read_text(encoding="utf-8") for path in READ} | {
     "tools/tests/examples/bad.txt": "while True: ...\n",
     LOCK: LOCKED,
@@ -96,13 +95,9 @@ def edit(path: str, old: str, new: str) -> list[str]:
         (SETTINGS, "[tool.ruff]", "[tool.ruff", "cannot be read"),
         (SETTINGS, '"ruff>=0.16"', '"ruff>=0.17"', "gained `ruff>=0.17`"),
         (SETTINGS, "package = false", 'package = false\nindex-url = "x"', "index-url` was added"),
-        (CONTRACT, "  - {id: rules,", "  - {id: other,", "`checks rules` was removed"),
-        (CONTRACT, "checks:\n", 'checks:\n  - {id: new, run: "x"}\n', "`checks new` was added"),
-        (CONTRACT, "timeout: 10m", "timeout: 20m", "from `10m` to `20m`"),
-        (CONTRACT, "protected:\n", 'protected:\n  - "docs/**"\n', "gained `docs/**`"),
-        (CONTRACT, "  - '#\\s*type:\\s*ignore'\n", "", "forbid_added` lost"),
-        (CONTRACT, "approvers: [", "approvers: [someone, ", "`approvers` gained `someone`"),
-        (CONTRACT, "# The factory runs", "# It runs", "repo.yaml: changed"),
+        (SETTINGS, 'approvers = ["Hybrinter"]', 'approvers = ["Hybrinter", "someone"]', "someone"),
+        (SETTINGS, "    '#\\s*type:\\s*ignore',\n", "", "forbid_added` lost"),
+        (SETTINGS, 'ignore-words = "docs/spelling.txt"', "", "ignore-words` was removed"),
         (
             CI,
             "      - name: Every static check\n",
@@ -116,7 +111,7 @@ def edit(path: str, old: str, new: str) -> list[str]:
             "New` was added",
         ),
         (CI, "check.py --static", "check.py --static || true", "Every static check run` changed"),
-        (CI, "package, audit, strength]", "package, strength]", "lost `audit`"),
+        (CI, "package, audit, strength, deep]", "package, strength, deep]", "lost `audit`"),
         (
             CI,
             "@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -174,7 +169,7 @@ def test_ordinary_changes_are_not_reported(path: str, old: str, new: str) -> Non
     assert edit(path, old, new) == []
 
 
-@pytest.mark.parametrize("path", [SETTINGS, CONTRACT, CI])
+@pytest.mark.parametrize("path", [SETTINGS, CI])
 def test_no_setting_can_disappear_unnoticed(path: str) -> None:
     read = guard.tool_settings if path == SETTINGS else guard.yaml_settings
     settings = read(FILES[path])
@@ -187,7 +182,7 @@ def test_no_setting_can_disappear_unnoticed(path: str) -> None:
     assert silent == []
 
 
-@pytest.mark.parametrize("path", [CONTRACT, CI, RULES, TESTS, APPROVED, "CODEOWNERS"])
+@pytest.mark.parametrize("path", [CI, RULES, TESTS, APPROVED, "CODEOWNERS"])
 def test_a_removed_file_is_reported(path: str) -> None:
     left = {name: content for name, content in FILES.items() if name != path}
     assert f"{path}: was removed" in problems(FILES, left)
@@ -220,6 +215,8 @@ def test_a_removed_file_is_reported(path: str) -> None:
         (".claude/settings.json", "{}", "was added"),
         ("docs/decisions/safety.toml", "", "was added"),
         ("docs/vocabulary.toml", "", "was added"),
+        ("docs/spelling.txt", "indx\n", "was added"),
+        ("tests/acceptance/test_new.py", "X = 1\n", "was added"),
         ("packages/flight/CLAUDE.md", "", "was added"),
         ("packages/new/src/pact/new/units.py", "", "was added"),
         ("tools/codecheck/__init__.py", "", "was added"),
@@ -245,7 +242,6 @@ def test_a_new_file_that_could_affect_the_checks_is_reported(
     [
         ("packages/new/src/pact/new/core.py", "X = 1\n"),
         ("packages/new/tests/test_core.py", "X = 1\n"),
-        ("tests/acceptance/test_new.py", "X = 1\n"),
         ("docs/new.md", "New\n"),
     ],
 )
@@ -278,6 +274,8 @@ def test_a_commit_is_read_with_its_links(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 MIXED = "docs/decisions/data.toml"
+PAYLOAD = "hardware/payload.toml"
+CARRIER = "hardware/carrier.toml"
 UNIT = "packages/common/src/pact/common/contracts/units.py"
 
 
@@ -293,6 +291,8 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         ("docs/decisions/conftest.py", None, "", ["checker-guard"] * 3),
         ("docs/decisions/a.toml", None, guard.LINK + "x", ["decision-guard", "checker-guard"]),
         (guard.WORDS, "a", "b", ["vocabulary-guard"]),
+        (guard.SPELLING, None, "indx\n", ["vocabulary-guard"]),
+        (guard.SPELLING, "indx\n", "indx\nswir\n", ["vocabulary-guard"]),
         (UNIT, "a", "b", ["unit-guard"]),
         (UNIT, "", "import os  # noqa: F401", ["unit-guard", "checker-guard"]),
         ("packages/new/src/pact/new/units.py", None, "", ["checker-guard"]),
@@ -302,6 +302,7 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         ("config/new.json", None, "{}", ["config-guard"]),
         (RECORDS, "a", "b", ["config-guard"]),
         ("packages/common/src/pact/common/settings_file.py", "a", "b", ["config-guard"]),
+        (APPROVED, None, "a", ["acceptance-guard"]),
         (APPROVED, "a", "b", ["acceptance-guard"]),
         (APPROVED, "a", None, ["acceptance-guard"]),
         (APPROVED, "", "import os  # noqa: F401", ["acceptance-guard", "checker-guard"]),
@@ -311,6 +312,12 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         ("cards/log.toml", None, "[", ["flight-guard"]),
         ("cards/a.py", None, "", ["flight-guard", "checker-guard"]),
         ("packages/ground/src/pact/ground/readiness.py", "a", "b", ["checker-guard"]),
+        (PAYLOAD, None, "[a]\n", ["hardware-guard"]),
+        (PAYLOAD, "[a]", "[a", ["hardware-guard"]),
+        (PAYLOAD, "[a]", None, ["hardware-guard"]),
+        (CARRIER, "[a]", "[b]", ["carrier-guard"] * 2),
+        ("hardware/notes.md", None, "", ["checker-guard"]),
+        ("hardware/a/payload.toml", None, "", ["checker-guard"]),
         (CODE, "a", "b", []),
     ],
 )
@@ -333,6 +340,7 @@ def test_every_change_has_the_right_guard(
             "[stow]\nretired = ['park']",
             ["stow", "rest (no longer retired)"],
         ),
+        (guard.SPELLING, "indx\n", "indx\nswir\n", ["swir (spelling)"]),
         (UNIT, "class A: ...", "if x:\n    class B: ...\nclass A: ...", ["B"]),
         (UNIT, "type Unitless = float", "type Unitless = int", ["Unitless"]),
         (RULES, "a = 1", "a = 2", ["rules.py"]),
@@ -345,6 +353,8 @@ def test_every_change_has_the_right_guard(
         (BOOK, '{"a": 1}', '{"a":1}', ["flight.json"]),
         (BOOK, '{"a": 1}', '{"a": ', ["flight.a"]),
         (RECORDS, "class A: ...", "class A:\n    x = 1", ["A"]),
+        (PAYLOAD, "[a]\n[a.b]\nvalue = 1", "[a]\n[a.b]\nvalue = 2\n[c]", ["a.b", "c"]),
+        (CARRIER, "[a]", "# x\n[a]", ["carrier.toml"]),
     ],
 )
 def test_changes_are_named_as_the_owner_knows_them(
@@ -391,6 +401,41 @@ def test_a_changed_setting_is_shown_with_what_counts(edit: dict[str, object], sa
     assert f"`flight.t.a` {said}" in str(found[0])
 
 
+PART = '[a]\nstatus = "settled"\nsource = "datasheet: x"\n[a.b]\nunit = "V"\n'
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "said"),
+    [
+        ("value = 1", "value = 2", "`a.b` changed from `1` V to `2` V, but its source is still"),
+        (
+            "value = 1",
+            'value = 2\nsource = "owner: y"',
+            "from `1` V to `2` V, has another `source`",
+        ),
+        ("min = 1\nmax = 2", "min = 1\nmax = 3", "`a.b` changed from `1` to `2` V to `1` to `3` V"),
+        ("value = 1", 'value = 1\nconflict = "HAR-1"', "names the conflict `HAR-1` instead of"),
+        ("value = 1", "value = 1\n[a.c]\nvalue = 3", "`a.c` was added as `3`, as certain as"),
+        ("value = 1", "value = 1\n[c]\nstatus = 'open'", "`c` was added, open"),
+        ("value = 71", "withheld = true", "`a.b` is withheld, so look at the file itself"),
+    ],
+)
+def test_a_changed_fact_is_shown_with_what_counts(old: str, new: str, said: str) -> None:
+    found = [str(one) for one in guard.file_changes(PAYLOAD, PART + old, PART + new, set())]
+    assert len(found) == 1
+    assert said in found[0]
+    assert "71" not in found[0]
+
+
+def test_the_owner_sees_what_exceeds_the_carrier() -> None:
+    text = '[a]\n[a.b]\nwithin = "c.d"\nconflict = "HAR-017"\n'
+    for kind, path in ((guard.HARDWARE, PAYLOAD), (guard.CARRIER, CARRIER)):
+        found = [guard.Change(kind, path, "changed", whole=True)]
+        said = guard.explain(kind, found, "0" * 40, {PAYLOAD: text})
+        assert "note: a.b exceeds c.d of the carrier: HAR-017" in said
+        assert "note:" not in guard.explain(kind, found, "0" * 40, {PAYLOAD: "["})
+
+
 @pytest.mark.parametrize(
     ("old", "new", "said"),
     [
@@ -428,13 +473,17 @@ def test_the_owner_sees_how_many_settled_values_are_weak() -> None:
 @pytest.mark.parametrize(
     ("old", "new", "said"),
     [
-        ("A = 1", "A = 2", ["the number `A` changed from `1` to `2`"]),
-        ("A: float = 0.5", "", ["the number `A` was removed"]),
-        ("", "A = B = Seconds(21 * 24)", ["the number `A` was added", "the number `B` was added"]),
-        ("", "A = {'x': 1.5}", ["the number `A` was added"]),
+        ("A = 1", "A = 2", ["number in code `A` changed from `1` to `2`"]),
+        ("A: float = 0.5", "", ["number in code `A` was removed"]),
+        (
+            "",
+            "A = B = Seconds(21 * 24)",
+            ["number in code `A` was added", "number in code `B` was added"],
+        ),
+        ("", "A = {'x': 1.5}", ["number in code `A` was added"]),
         ("A = 1", "\nA = 1  # moved", []),
         ("", "A = 'text'\nB = True\nC: int\ndef f():\n    x = 1", []),
-        ("A = 1", "A = (", ["the number `A` was removed"]),
+        ("A = 1", "A = (", ["number in code `A` was removed"]),
     ],
 )
 def test_a_named_number_in_code_is_reported(old: str, new: str, said: list[str]) -> None:
@@ -442,7 +491,7 @@ def test_a_named_number_in_code_is_reported(old: str, new: str, said: list[str])
     assert [text for text in said if text not in "\n".join(map(str, found))] == []
     assert [change.guard.name for change in found] == ["config-guard"] * len(said)
     names = guard.summary(guard.CONFIG, found, {CODE: old}, {CODE: new})
-    assert names == [text.split("`")[1] for text in said]
+    assert names == [f"{text.split('`')[1]} (number in code)" for text in said]
 
 
 @pytest.mark.parametrize("path", ["packages/bench/src/pact/bench/a.py", "tests/test_a.py"])
@@ -455,6 +504,9 @@ def test_a_file_that_was_skipped_before_is_not_reported_again() -> None:
     assert problems(old, old | {"docs/new.md": ""}) == []
 
 
+MINIMAL_POLICY = '[tool.codecheck]\nforbid_added = ["#.*noqa"]\n'
+
+
 def test_the_changes_are_listed_by_guard(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -462,7 +514,7 @@ def test_the_changes_are_listed_by_guard(
     (tmp_path / "docs/decisions").mkdir(parents=True)
     (tmp_path / "tools").mkdir()
     (tmp_path / MIXED).write_text("[DAT-001]\n", encoding="utf-8")
-    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(MINIMAL_POLICY, encoding="utf-8")
     run(tmp_path, "add", "-A")
     run(tmp_path, "commit", "--quiet", "--message", "x")
     monkeypatch.chdir(tmp_path)
@@ -489,7 +541,7 @@ def test_the_owner_sees_the_digest_of_a_new_card() -> None:
 def test_a_card_that_is_not_ready_fails_here_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (tmp_path / "pyproject.toml").touch()
+    (tmp_path / "pyproject.toml").write_text(MINIMAL_POLICY, encoding="utf-8")
     run(tmp_path, "init", "--quiet", "--initial-branch", "main")
     run(tmp_path, "add", "-A")
     run(tmp_path, "commit", "--quiet", "--message", "x")
@@ -498,6 +550,36 @@ def test_a_card_that_is_not_ready_fails_here_too(
     (tmp_path / "cards/log.toml").touch()
     assert guard.main(["main"]) == 1
     assert "no label accepts these:\n  cards/ exists only" in capsys.readouterr().out
+    assert guard.main(["--report", "main"]) == 1
+    assert "no label accepts these:\n  cards/ exists only" in capsys.readouterr().out
+
+
+def test_report_mode_lists_needed_labels_as_notes_without_failing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(tmp_path, "init", "--quiet", "--initial-branch", "main")
+    (tmp_path / "docs/decisions").mkdir(parents=True)
+    (tmp_path / MIXED).write_text("[DAT-001]\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(MINIMAL_POLICY, encoding="utf-8")
+    run(tmp_path, "add", "-A")
+    run(tmp_path, "commit", "--quiet", "--message", "x")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / MIXED).write_text("[DAT-002]\n", encoding="utf-8")
+    assert guard.main(["--report", "main"]) == 0
+    printed = capsys.readouterr().out
+    assert "note: needs label `decision-change`: DAT-001, DAT-002" in printed
+    assert guard.main(["main"]) == 1
+
+
+def test_policy_reads_pyproject_and_fails_closed() -> None:
+    assert guard.policy({SETTINGS: MINIMAL_POLICY}, "forbid_added") == {"#.*noqa"}
+    for empty in (
+        {SETTINGS: ""},
+        {SETTINGS: "[tool.codecheck]\nforbid_added = []\n"},
+        {SETTINGS: "[tool.codecheck]\n"},
+    ):
+        with pytest.raises(ValueError, match="forbid_added"):
+            guard.policy(empty, "forbid_added")
 
 
 def test_a_version_that_cannot_be_read_never_passes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -505,3 +587,4 @@ def test_a_version_that_cannot_be_read_never_passes(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(guard, "git", Mock(return_value=names))
     monkeypatch.setattr(Path, "exists", Mock(return_value=True))
     assert guard.main([]) == 2
+    assert guard.main(["--report"]) == 2

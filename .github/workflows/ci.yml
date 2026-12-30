@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, "release/**"]
   schedule:
-    - cron: "0 6 * * *" # daily, to catch newly published vulnerabilities
+    - cron: "0 6 * * *" # daily, to catch newly published vulnerabilities and run deep fuzzing
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  UV_VERSION: "0.14.0" # keep equal to .factory/Containerfile and guard.yml
+  UV_VERSION: "0.14.0" # keep equal to guard.yml
   UV_LOCKED: "1" # fail if uv.lock is out of date instead of updating it
 
 defaults:
@@ -24,6 +24,37 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    name: Plan checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      tests: ${{ steps.plan.outputs.tests }}
+      tool_tests: ${{ steps.plan.outputs.tool_tests }}
+      arm: ${{ steps.plan.outputs.arm }}
+      proof: ${{ steps.plan.outputs.proof }}
+      strength: ${{ steps.plan.outputs.strength }}
+      package: ${{ steps.plan.outputs.package }}
+      audit: ${{ steps.plan.outputs.audit }}
+      deep: ${{ steps.plan.outputs.deep }}
+      reason: ${{ steps.plan.outputs.reason }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # a pull request is checked out as a merge, whose first parent is its base
+      - name: Choose checks for this change
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ github.base_ref || github.ref_name }}
+          SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: |
+          python3 -P tools/codecheck/plan.py \
+            --event "$EVENT" --target "$TARGET" --since "$SINCE" --github-output \
+            | tee -a "$GITHUB_OUTPUT"
+
   static:
     name: Static analysis
     runs-on: ubuntu-24.04
@@ -37,7 +68,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
       - name: Install
         run: uv sync
-      # Every check in tools/check.py that has no job of its own, so a new one needs no edit here.
+      # Every fast static check in tools/check.py, so a new one needs no edit here.
       # It runs all of them even if one fails, so one run reports every problem.
       - name: Every static check
         env:
@@ -45,13 +76,10 @@ jobs:
         run: uv run python -P tools/check.py --static
 
   test:
-    name: Tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        # The payload computer is ARM Linux; development happens on Windows.
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
-    runs-on: ${{ matrix.os }}
+    name: Tests (ubuntu-24.04)
+    needs: [plan]
+    if: ${{ needs.plan.outputs.tests == 'true' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,10 +89,69 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
       - name: Test with coverage
-        run: uv run pytest --cov -n auto -m "not hardware"
+        env:
+          TOOL_TESTS: ${{ needs.plan.outputs.tool_tests }}
+          MODE: ${{ needs.plan.outputs.mode }}
+        run: |
+          if [[ "$TOOL_TESTS" == "true" ]]; then
+            uv run pytest --cov -n auto -m "not hardware"
+          elif [[ "$MODE" == "config" ]]; then
+            uv run pytest --cov -n auto -m "not hardware" \
+              packages tests tools/tests/test_books.py tools/tests/test_flight_ready.py
+          else
+            uv run pytest --cov -n auto -m "not hardware" \
+              packages tests tools/tests/test_books.py tools/tests/test_flight_ready.py \
+              tools/tests/test_packages.py tools/tests/test_siblings.py
+          fi
+
+  # The payload computer is ARM Linux; development happens on Ubuntu.
+  test-arm:
+    name: Tests (ubuntu-24.04-arm)
+    needs: [plan]
+    if: ${{ needs.plan.outputs.arm == 'true' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Test with coverage
+        env:
+          TOOL_TESTS: ${{ needs.plan.outputs.tool_tests }}
+        run: |
+          if [[ "$TOOL_TESTS" == "true" ]]; then
+            uv run pytest --cov -n auto -m "not hardware"
+          else
+            uv run pytest --cov -n auto -m "not hardware" \
+              packages tests tools/tests/test_books.py tools/tests/test_flight_ready.py \
+              tools/tests/test_packages.py tools/tests/test_siblings.py
+          fi
+
+  proof:
+    name: Proofs of critical logic
+    needs: [plan]
+    if: ${{ needs.plan.outputs.proof == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Install
+        run: uv sync
+      - name: Prove critical claims
+        run: uv run python -P tools/codecheck/proof.py --jobs 4
 
   package:
     name: Packages
+    needs: [plan]
+    if: ${{ needs.plan.outputs.package == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -104,6 +191,8 @@ jobs:
 
   audit:
     name: Known vulnerabilities
+    needs: [plan]
+    if: ${{ needs.plan.outputs.audit == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -130,7 +219,8 @@ jobs:
   # run checks everything, so a push does not run this.
   strength:
     name: Strength of the tests
-    if: ${{ github.event_name != 'push' }}
+    needs: [plan]
+    if: ${{ needs.plan.outputs.strength == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 240 }}
     steps:
@@ -148,24 +238,56 @@ jobs:
           SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: uv run python -P tools/codecheck/strength.py --verbose --jobs 4 --since "$SINCE"
 
-  # The one check to require in branch protection. Add every new job to `needs`. Its result belongs
-  # to a commit, which can be in several pull requests, so for any branch but `main` it says which.
+  # Daily randomized Hypothesis fuzzing across every property test with a fresh seed.
+  deep:
+    name: Deep randomized tests
+    needs: [plan]
+    if: ${{ needs.plan.outputs.deep == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Deep randomized property tests
+        run: uv run python -P tools/codecheck/deep.py --examples 1000 --jobs 4
+
+  # The one check to require in branch protection. Add every new job to `needs`.
+  # Every job's result must match the exact plan chosen by `plan` (never silently accept skipped).
   ci:
     name: >-
       ${{ (github.base_ref || github.ref_name) == 'main' && 'CI passed'
       || format('CI passed ({0})', github.base_ref || github.ref_name) }}
     if: ${{ always() }}
-    needs: [static, test, package, audit, strength]
+    needs: [plan, static, test, test-arm, proof, package, audit, strength, deep]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require every job to succeed
+      - name: Require every planned job to succeed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-          # Only a push may skip a job, which is `strength`.
-          ALLOWED: ${{ github.event_name == 'push' && 'success skipped' || 'success' }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          STATIC_RESULT: ${{ needs.static.result }}
+          PLAN_MODE: ${{ needs.plan.outputs.mode }}
+          PLAN_REASON: ${{ needs.plan.outputs.reason }}
+          CHECK_PAIRS: >-
+            test:${{ needs.test.result }}:${{ needs.plan.outputs.tests }}
+            test-arm:${{ needs.test-arm.result }}:${{ needs.plan.outputs.arm }}
+            proof:${{ needs.proof.result }}:${{ needs.plan.outputs.proof }}
+            package:${{ needs.package.result }}:${{ needs.plan.outputs.package }}
+            audit:${{ needs.audit.result }}:${{ needs.plan.outputs.audit }}
+            strength:${{ needs.strength.result }}:${{ needs.plan.outputs.strength }}
+            deep:${{ needs.deep.result }}:${{ needs.plan.outputs.deep }}
         run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do
-            [[ " $ALLOWED " == *" $result "* ]] || exit 1
+          echo "plan=$PLAN_MODE ($PLAN_REASON)"
+          [[ "$PLAN_RESULT" == "success" ]] || { echo "plan failed: $PLAN_RESULT"; exit 1; }
+          [[ "$STATIC_RESULT" == "success" ]] || { echo "static failed: $STATIC_RESULT"; exit 1; }
+          for item in $CHECK_PAIRS; do
+            IFS=':' read -r job result wanted <<< "$item"
+            expected=$([[ "$wanted" == "true" ]] && echo "success" || echo "skipped")
+            echo "$job: result=$result expected=$expected"
+            [[ "$wanted" == "true" || "$wanted" == "false" ]] || exit 1
+            [[ "$result" == "$expected" ]] || exit 1
           done

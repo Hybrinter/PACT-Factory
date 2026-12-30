@@ -1,7 +1,7 @@
 """Signed results of hardware tests, which are the evidence that a card is ready to fly (DAT-013).
 
-A result names the exact card, software and tests by their digests, so that it cannot pass for that
-of another. The owner signs it on the bench computer with `ssh-keygen` (DAT-018).
+A result names the exact card, software, tests and tested parts by their digests, so that it cannot
+pass for that of another. The owner signs it on the bench computer with `ssh-keygen` (DAT-018).
 """
 
 import hashlib
@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import tempfile
+import tomllib
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from enum import StrEnum
@@ -18,6 +19,8 @@ from typing import Any, cast
 SIGNER = "pact-bench"
 PURPOSE = "pact-hardware-result"
 TESTS = "tests/acceptance/hardware/"
+PARTS = "hardware/payload.toml"
+IDENTITY = ("model", "serial", "revision")
 JUDGES = (
     "packages/bench/src/",
     "packages/ground/src/pact/ground/checkout.py",
@@ -53,6 +56,7 @@ class HardwareResult:
         system: The payload's operating system and GPU libraries, as it reported them.
         model: The digest of the model that the payload loaded, or empty if none.
         calibration: The digest of the calibration that the payload loaded, or empty if none.
+        parts: The digest of the parts that were tested, or empty if none was real.
         bench: The digest of the tests, the simulator and the program that ran them.
         report: The digest of the detailed report, which stays outside the repository.
         tests: Whether each test passed, by file and name.
@@ -66,6 +70,7 @@ class HardwareResult:
     system: str
     model: str
     calibration: str
+    parts: str
     bench: str
     report: str
     tests: Mapping[str, bool]
@@ -104,11 +109,11 @@ def read_result(data: bytes) -> HardwareResult:
     except (KeyError, RecursionError, TypeError, ValueError) as error:
         raise ValueError(f"this is not a hardware result: {error}") from error
     digests = (result.card, result.software, result.bench, result.report)
-    loaded = (result.model, result.calibration)
-    texts = (*digests, *loaded, result.date, result.commit, result.system)
+    others = (result.model, result.calibration, result.parts)
+    texts = (*digests, *others, result.date, result.commit, result.system)
     if not same or not all(isinstance(text, str) for text in texts):
         raise ValueError("this is not a hardware result, or somebody edited it")
-    if not all(re.fullmatch(DIGEST, digest) for digest in (*digests, *filter(None, loaded))):
+    if not all(re.fullmatch(DIGEST, digest) for digest in (*digests, *filter(None, others))):
         raise ValueError("a digest has 64 digits from 0 to f")
     if not result.tests or not all(type(passed) is bool for passed in result.tests.values()):
         raise ValueError("every test has to say whether it passed")
@@ -131,6 +136,63 @@ def bench_digest(repository: Mapping[str, bytes]) -> str:
         if path.startswith(JUDGES)
     }
     return hashlib.sha256(json.dumps(contents, sort_keys=True).encode()).hexdigest()
+
+
+def real_parts(repository: Mapping[str, bytes], level: Level) -> dict[str, dict[str, object]]:
+    """List the real parts on which the hardware tests run.
+
+    Args:
+        repository: The content of its files by path. Only hardware/payload.toml counts.
+        level: What the tests run on. At `SIL`, no part is real.
+
+    Returns:
+        The model, serial number and revision of each part, as far as the record gives them, by the
+        name of the part. Nobody can tell from this whether these parts were really on the bench.
+
+    Defaults:
+        A part that names no tests in `in_tests` belongs to none, so it is not listed.
+
+    Raises:
+        ValueError: If the record is missing, cannot be read or lists no part for this level.
+    """
+    if level is Level.SIL:
+        return {}
+    try:
+        record = tomllib.loads(repository[PARTS].decode())
+    except (KeyError, ValueError) as error:
+        raise ValueError(f"{PARTS} is missing or cannot be read: {error}") from error
+    found = {
+        name: {key: part[key] for key in IDENTITY if key in part}
+        for name, part in record.items()
+        if level in part.get("in_tests", [])
+    }
+    if not found:
+        raise ValueError(f"{PARTS} lists no part for tests at the level {level.upper()}")
+    return found
+
+
+def parts_digest(parts: Mapping[str, Mapping[str, object]]) -> str:
+    """Name the tested parts, so that a result does not count for others.
+
+    Args:
+        parts: What `real_parts` lists.
+
+    Returns:
+        A SHA-256 as 64 hexadecimal digits, or nothing if there are no parts.
+    """
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest() if parts else ""
+
+
+def interchangeable(parts: Mapping[str, Mapping[str, object]]) -> tuple[str, ...]:
+    """List the parts that could be swapped without anybody noticing.
+
+    Args:
+        parts: What `real_parts` lists.
+
+    Returns:
+        The names of those with neither a serial number nor a revision.
+    """
+    return tuple(sorted(name for name, part in parts.items() if not part.keys() - {"model"}))
 
 
 def is_signed(data: bytes, signature: bytes, signers: bytes) -> bool:

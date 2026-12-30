@@ -16,7 +16,16 @@ import pytest
 
 from pact.bench.payloads import PayloadUnderTest, SoftwareOnlyPayload
 from pact.ground.checkout import Checkout, read_checkout
-from pact.ground.evidence import PURPOSE, TESTS, HardwareResult, bench_digest, write_result
+from pact.ground.evidence import (
+    PURPOSE,
+    TESTS,
+    HardwareResult,
+    bench_digest,
+    interchangeable,
+    parts_digest,
+    real_parts,
+    write_result,
+)
 from pact.ground.software import expected_software
 
 FOLDER = Path("build/results")
@@ -90,6 +99,9 @@ def _examine(
     software = payload.software()
     if software != expected_software(checkout.files):
         raise ValueError("the payload has other software than this checkout; install it first")
+    parts = real_parts(checkout.files, payload.level)
+    if unknown := interchangeable(parts):
+        raise ValueError(f"note the serial number or revision of these first: {', '.join(unknown)}")
     payload.use_card(card)
     tests = run_tests(payload, card, Path(TESTS), report)
     loaded = payload.loaded()
@@ -104,6 +116,7 @@ def _examine(
         system=payload.system(),
         model=loaded.model,
         calibration=loaded.calibration,
+        parts=parts_digest(parts),
         bench=bench_digest(checkout.files),
         report=hashlib.sha256(report.read_bytes()).hexdigest(),
         tests=tests,

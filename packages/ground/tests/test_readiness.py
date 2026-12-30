@@ -16,7 +16,16 @@ from hypothesis import strategies as st
 from pact.common.contracts.configuration import read_configuration
 from pact.common.settings_file import Purpose, make_card, read_card
 from pact.common.software import LIBRARIES
-from pact.ground.evidence import PURPOSE, HardwareResult, Level, bench_digest, write_result
+from pact.ground.evidence import (
+    PARTS,
+    PURPOSE,
+    HardwareResult,
+    Level,
+    bench_digest,
+    parts_digest,
+    real_parts,
+    write_result,
+)
 from pact.ground.readiness import (
     LOG,
     RULES,
@@ -28,6 +37,7 @@ from pact.ground.readiness import (
     card_path,
     card_to_send,
     obstacles,
+    open_conflicts,
     read_log,
     read_rules,
     required_tests,
@@ -41,6 +51,8 @@ TEST = "tests/acceptance/hardware/test_a.py"
 SOURCE = "packages/flight/src/pact/flight/a.py"
 DIGESTS = st.from_regex("[0-9a-f]{64}", fullmatch=True)
 COMMIT = "1" * 40
+STAGE = b'[stage]\nmodel = "A"\nserial = "7"\nin_tests = ["hil", "pil"]\n'
+TOO_WIDE = STAGE + b'[stage.width]\nvalue = 9\nconflict = "HAR-017"\n'
 
 
 def settle(entry: dict[str, object]) -> dict[str, object]:
@@ -83,6 +95,7 @@ class Release:
             RULES: rules(),
             SIGNERS: b"pact-bench " + key.with_suffix(".pub").read_bytes(),
             card_path(DIGEST): CARD,
+            PARTS: STAGE,
         }
         self.result = HardwareResult(
             level=Level.HIL,
@@ -93,6 +106,7 @@ class Release:
             system="Linux",
             model=RECORD.model.sha256,
             calibration=RECORD.calibration.sha256,
+            parts=parts_digest(real_parts(self.files, Level.HIL)),
             bench=bench_digest(self.files),
             report="e" * 64,
             tests={f"{TEST}::test_a": True, f"{TEST}::test_b": True},
@@ -193,7 +207,9 @@ def test_a_card_has_the_name_that_pact_card_gives_it(digest: str) -> None:
 @given(system=st.text())
 def test_a_result_is_named_after_its_card_and_content(system: str) -> None:
     tests = {"a": True}
-    digests = dict.fromkeys(("software", "model", "calibration", "bench", "report"), "b" * 64)
+    digests = dict.fromkeys(
+        ("software", "model", "calibration", "parts", "bench", "report"), "b" * 64
+    )
     data = write_result(
         HardwareResult(
             **digests,
@@ -263,7 +279,8 @@ def test_a_card_is_ready_with_one_result_at_a_high_enough_level(
     release = Release(key)
     release.files[RULES] = rules(required)
     for level in levels:
-        release.add(level=level)
+        parts = "" if level is Level.SIL else release.result.parts
+        release.add(level=level, parts=parts)
     enough = {"pil": {Level.PIL, Level.HIL}, "hil": {Level.HIL}}[required]
     found = obstacles(CARD, release.files)
     assert (not found) == bool(levels & enough)
@@ -278,7 +295,9 @@ def test_a_card_is_ready_with_one_result_at_a_high_enough_level(
     ("fields", "said"),
     [
         ({"card": DIGEST[:8] + "0" * 56}, "it is about another card"),
-        ({"level": Level.SIL}, "it ran at the level SIL, not HIL"),
+        ({"level": Level.SIL, "parts": ""}, "it ran at the level SIL, not HIL"),
+        ({"parts": ""}, "it ran with other parts"),
+        ({"parts": "2" * 64}, "it ran with other parts"),
         ({"software": "0" * 64}, "it ran with other software"),
         ({"bench": "0" * 64}, "the hardware tests have changed since"),
         ({"model": ""}, "it ran with another model"),
@@ -308,6 +327,7 @@ def change(path: str, data: bytes) -> Callable[[Release], None]:
     [
         (change(SOURCE, b"a = 2\n"), "it ran with other software"),
         (change(TEST, b"def test_a(): assert 1\n"), "the hardware tests have changed since"),
+        (change(PARTS, STAGE.replace(b"7", b"8")), "it ran with other parts"),
         (change(SIGNERS, b""), "no key that is accepted today has signed it"),
         (change(card_path(DIGEST), b""), "it is not in cards/flight-"),
         (change(LOG, withdrawn().encode()), "it was withdrawn"),
@@ -328,6 +348,44 @@ def test_the_software_in_orbit_can_get_new_cards(release: Release) -> None:
     release.add()
     release.files[RULES] = rules(software=release.result.software)
     assert obstacles(CARD, release.files) == ()
+
+
+def test_parts_that_nobody_can_tell_apart_prove_nothing(release: Release) -> None:
+    release.files[PARTS] = STAGE.replace(b'serial = "7"\n', b"")
+    path = release.add(parts=parts_digest(real_parts(release.files, Level.HIL)))
+    said = "these parts have neither a serial number nor a revision: stage"
+    assert obstacles(CARD, release.files) == (f"{path}: {said}",)
+
+
+def test_an_open_conflict_is_named_with_its_decision() -> None:
+    assert open_conflicts({PARTS: STAGE}) == ()
+    said = "stage.width exceeds a limit of the carrier (HAR-017)"
+    assert open_conflicts({PARTS: TOO_WIDE}) == (said,)
+
+
+@given(
+    facts=st.dictionaries(
+        st.from_regex("[a-z]{1,8}", fullmatch=True), st.none() | st.integers(100, 999)
+    )
+)
+def test_every_open_conflict_is_listed(facts: dict[str, int | None]) -> None:
+    lines = [
+        f"[stage.{name}]\nvalue = 1\n" + ("" if number is None else f"conflict = 'HAR-{number}'\n")
+        for name, number in facts.items()
+    ]
+    expected = tuple(
+        f"stage.{name} exceeds a limit of the carrier (HAR-{number})"
+        for name, number in facts.items()
+        if number is not None
+    )
+    text = "[stage]\nmodel = 'A'\n" + "".join(lines)
+    assert open_conflicts({PARTS: text.encode()}) == expected
+
+
+@pytest.mark.parametrize("files", [{}, {PARTS: b"["}, {PARTS: b"\xff"}])
+def test_conflicts_need_a_record(files: dict[str, bytes]) -> None:
+    with pytest.raises(ValueError, match="missing or cannot be read"):
+        open_conflicts(files)
 
 
 def test_a_test_card_is_never_ready(release: Release) -> None:
@@ -381,3 +439,19 @@ def test_only_a_ready_card_for_this_software_is_sent(
             for digest, said in ((DIGEST[:8] + "0" * 56, "another digest"), ("0" * 64, "there is")):
                 with pytest.raises(ValueError, match=said):
                     card_to_send(root, digest, software)
+
+
+@pytest.mark.parametrize("flown", [False, True])
+def test_a_conflict_stops_only_a_card_that_never_flew(
+    release: Release, tmp_path: Path, *, flown: bool
+) -> None:
+    release.add()
+    release.files[PARTS] = TOO_WIDE
+    release.files[LOG] = used(DIGEST if flown else "0" * 64).encode()
+    save(tmp_path, release.files)
+    git(tmp_path, "update-ref", "refs/remotes/origin/release/1.0", "HEAD")
+    if flown:
+        assert card_to_send(tmp_path, DIGEST, release.result.software) == CARD
+    else:
+        with pytest.raises(ValueError, match=r"no new card may be sent: stage\.width exceeds"):
+            card_to_send(tmp_path, DIGEST, release.result.software)

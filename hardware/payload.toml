@@ -1,0 +1,857 @@
+# What our hardware is. Only the owner accepts a change. Change an entry here before using another
+# number anywhere else. The check `hardware` compares code, settings and limits with it.
+#
+# A part is a table, and each fact is a table below it. A fact has the status, source and date of
+# its part unless it states its own. `date` is when it was last checked. `within` names the fact of
+# carrier.toml that limits it. `other` holds values that lost, and why.
+
+[assembly]
+what = "The whole payload, as mounted on the carrier"
+status = "provisional"
+source = "computed: thermal model v3 at ac98778"
+date = 2026-12-28
+revisit = "The design changes, or the finished payload is measured."
+
+[assembly.mass]
+value = 8.607
+unit = "kg"
+within = "volume.mass"
+reason = "One sum over the model. The power board, cables and small parts in it are estimates."
+revisit = "The payload is weighed."
+
+[assembly.length]
+value = 381
+unit = "mm"
+within = "volume.length"
+reason = "The base plate, across the direction of flight. Nothing is left for cables or tolerances."
+revisit = "The payload is measured with its cables."
+
+[assembly.width]
+value = 228.6
+unit = "mm"
+within = "volume.width"
+date = 2026-12-29
+reason = """
+The base plate, along the direction of flight. It leaves about 6 mm on each side for cables and
+tolerances (HAR-017)."""
+revisit = "The payload is measured with its cables."
+other = [
+    { value = 203.2, source = "owner: answer of 2026-12-28", why = "That was the holes" },
+]
+
+[assembly.height]
+value = 178
+unit = "mm"
+within = "volume.height"
+reason = "The highest point of the visible lens while the gimbal turns. Cables are missing."
+revisit = "The payload is measured with its cables, at every angle."
+
+[assembly.design_load]
+value = 9
+unit = "g"
+status = "settled"
+source = "owner: answer of 2026-12-28"
+reason = "In any direction, before the safety factor."
+other = [
+    { value = 9.3, source = "document: design review, requirements", why = "The owner chose 9" },
+]
+
+[assembly.safety_factor]
+value = 2
+unit = "none"
+status = "settled"
+source = "owner: answer of 2026-12-28"
+
+[assembly.cold_survival]
+status = "open"
+question = """
+Without power, it has to survive colder than any maker allows for its part, except that of the
+infrared camera (HAR-018). What protects the others?"""
+
+[visible_camera]
+what = "Color camera"
+model = "JAI GOX-8901C-USB"
+on_hand = 1
+in_tests = ["hil"]
+status = "settled"
+source = "datasheet: JAI Go-X USB manual, specifications"
+date = 2026-12-28
+retired = ["AP-3200T-USB"]
+
+[visible_camera.columns]
+value = 4096
+unit = "px"
+reason = "The whole sensor. A smaller region is a setting."
+
+[visible_camera.rows]
+value = 2160
+unit = "px"
+
+[visible_camera.pitch]
+value = 3.45
+unit = "um"
+
+[visible_camera.fastest_rate]
+value = 32
+unit = "Hz"
+reason = "Whole frames of 8 bits. More bits are slower."
+
+[visible_camera.format]
+status = "open"
+question = """
+Which bit depth, region and reversal does the driver use? Each reversal changes the order of the
+colors, which is BayerRG by default."""
+
+[visible_camera.usb_power]
+value = 4.7
+unit = "W"
+reason = "The most it draws at 5 V. That is more than a USB port of the computer is meant to give."
+other = [
+    { value = 4.35, source = "datasheet: JAI GOX-8901-USB", why = "Typical, not the most" },
+]
+
+[visible_camera.plug_voltage]
+min = 10
+max = 25
+unit = "V"
+reason = "On the 6-pin plug, which also has the trigger input, isolated by an optocoupler."
+
+[visible_camera.plug_power]
+value = 4.9
+unit = "W"
+reason = "The most it draws on the 6-pin plug."
+
+[visible_camera.own_temperature]
+value = "DeviceTemperature"
+unit = "none"
+reason = "What the driver can read. It is that of the main board, not of the air or the housing."
+
+[visible_camera.operating_temperature]
+min = -5
+max = 45
+unit = "degC"
+reason = "Of its surroundings. How the main board's temperature relates to it is not measured."
+
+[visible_camera.storage_temperature]
+min = -25
+max = 60
+unit = "degC"
+
+[visible_camera.usb_vbus]
+status = "open"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Does the camera enumerate with USB VBUS open when fed 19 V on the 6-pin plug (HAR-026)?"""
+
+[visible_lens]
+what = "Lens of the color camera, with fixed aperture"
+model = "Edmund Optics 15-521"
+on_hand = 1
+in_tests = ["hil"]
+status = "provisional"
+source = "datasheet: Edmund Optics 15-521"
+date = 2026-12-28
+revisit = "A test of heat, cold or sharpness fails."
+
+[visible_lens.focal_length]
+value = 100
+unit = "mm"
+status = "settled"
+
+[visible_lens.f_number]
+value = 2.8
+unit = "none"
+status = "settled"
+reason = "It cannot be changed, so only exposure and gain set the brightness."
+other = [
+    { value = 11, source = "document: component spreadsheet", why = "This lens has no iris" },
+]
+
+[visible_lens.storage_temperature]
+min = -20
+max = 60
+unit = "degC"
+status = "settled"
+reason = "The maker names no range for operation."
+other = [
+    { value = 70, source = "document: thermal model v3", why = "The maker's page says 60" },
+]
+
+[swir_camera]
+what = "Short-wave infrared camera"
+model = "Attollo Phoenix HD5"
+on_hand = 1
+in_tests = ["hil"]
+status = "settled"
+source = "datasheet: Attollo XM000049, R.2025.09.26"
+date = 2026-12-28
+
+[swir_camera.columns]
+value = 1280
+unit = "px"
+
+[swir_camera.rows]
+value = 1024
+unit = "px"
+
+[swir_camera.pitch]
+value = 5
+unit = "um"
+
+[swir_camera.fastest_rate]
+value = 55
+unit = "Hz"
+reason = "Whole frames."
+
+[swir_camera.low_gain_well]
+value = 180000
+unit = "electron"
+reason = "The most light that a pixel can hold at low gain. More saturates it."
+
+[swir_camera.high_gain_well]
+value = 40000
+unit = "electron"
+reason = "The same at high gain, which has less noise."
+
+[swir_camera.voltage]
+min = 4.5
+max = 5.5
+unit = "V"
+
+[swir_camera.power]
+value = 2
+unit = "W"
+reason = "At 60 Hz. At 30 Hz it is 1.6 W."
+
+[swir_camera.operating_temperature]
+min = -40
+max = 71
+unit = "degC"
+
+[swir_camera.storage_temperature]
+min = -50
+max = 85
+unit = "degC"
+
+[swir_camera.video_connector]
+value = "USB-C, which also powers the camera"
+unit = "none"
+source = "document: Attollo ICD000500, revision 05"
+
+[swir_camera.control_connector]
+value = "USB Micro-B, which is a serial port for commands"
+unit = "none"
+source = "document: Attollo ICD000500, revision 05"
+
+[swir_camera.control_rate]
+value = 115200
+unit = "baud"
+source = "document: Attollo ICD000500, revision 05"
+reason = "8 data bits, no parity, 1 stop bit. A line feed ends each command."
+
+[swir_camera.trigger_connector]
+value = "MMCX, one for the input and one for the output"
+unit = "none"
+source = "document: Attollo ICD000500, revision 05"
+date = 2026-12-29
+reason = """
+Images and commands flex across the gimbal; Sync-In can use a short fixed jumper at the head
+(HAR-022)."""
+
+[swir_camera.trigger_voltage]
+value = 3.3
+unit = "V"
+source = "document: Attollo ICD000500, revision 05"
+
+[swir_camera.trigger_impedance]
+status = "open"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Is Sync-In high-impedance or 50 ohm terminated, and what is its delay from edge to exposure?"""
+
+[swir_camera.control_vbus]
+status = "open"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Does Micro-B VBUS power the command bridge or back-power the camera when USB-C is off (HAR-026)?"""
+
+[swir_camera.trigger]
+status = "open"
+question = "Does our camera start an exposure at a pulse on its trigger input (HAR-022)? Try it."
+
+[swir_camera.replacement]
+value = "None, the maker no longer makes this model"
+unit = "none"
+source = "owner: answer of 2026-12-28"
+reason = "So protect the one that we have, above all in the tests of cold and vibration."
+
+[swir_camera.documents]
+value = "Their values may be published, the documents themselves not"
+unit = "none"
+source = "owner: answer of 2026-12-28"
+reason = "The owner has cleared this with Attollo. Ask the owner for the documents."
+
+[swir_lens]
+what = "Lens of the short-wave infrared camera, with adjustable iris"
+model = "Edmund Optics 23-224"
+on_hand = 1
+in_tests = ["hil"]
+status = "provisional"
+source = "datasheet: Edmund Optics 23-224"
+date = 2026-12-28
+revisit = "A test of heat, cold or sharpness fails."
+
+[swir_lens.focal_length]
+value = 50
+unit = "mm"
+status = "settled"
+other = [
+    { value = 100, source = "document: design review", why = "The lens that we have is shorter" },
+]
+
+[swir_lens.f_number]
+status = "open"
+question = """
+At which aperture is the iris locked? The lens allows 2 to 22. Fully open, bright land may saturate
+the camera at the exposure in config/."""
+
+[swir_lens.filter]
+status = "open"
+question = "Does the lens get a filter, and which one (HAR-024)?"
+
+[swir_lens.storage_temperature]
+min = -20
+max = 60
+unit = "degC"
+status = "settled"
+reason = "The maker names no range for operation."
+
+[camera_fixture]
+what = "Everything that turns with the gimbal and is not a camera, a lens or a cable"
+on_hand = 0
+in_tests = ["hil"]
+status = "provisional"
+source = "computed: thermal model v3 at ac98778"
+date = 2026-12-28
+revisit = "The finished fixture is measured."
+
+[camera_fixture.moving_mass]
+value = 0.82
+unit = "kg"
+reason = "Everything on the rotor, with cameras and lenses, without cables."
+revisit = "It is weighed with its cables."
+
+[camera_fixture.offset]
+value = 20
+unit = "mm"
+source = "owner: answer of 2026-12-28"
+reason = """
+From the stage's axis to the center of mass. On the ground that is about 160 mNm of torque, more
+than the motor can hold."""
+revisit = "It is measured with the cables and the thermal strap."
+other = [
+    { value = 5.5, source = "document: component spreadsheet", why = "The owner trusts it less" },
+]
+
+[camera_fixture.inertia]
+status = "open"
+question = "What is the inertia of all that turns, about the stage's axis?"
+
+[camera_fixture.image_orientation]
+value = "The top of both images faces ram, and the right side faces starboard"
+unit = "none"
+source = "owner: answer of 2026-12-28"
+revisit = "A picture from each mounted camera shows it. The owner was not certain."
+
+[camera_harness]
+what = "Two flexing cables per camera across the gimbal, plus a fixed trigger jumper at the head"
+on_hand = 0
+in_tests = ["hil"]
+status = "open"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Which cables and potted connectors (incl. MMCX) survive vacuum, AO/UV, -46 degC and flexing, what
+torque do they add when cold, and how is USB VBUS isolated (HAR-026)?"""
+
+[thermal_strap]
+what = "Flexible copper strap from the cameras to a fixed wall"
+on_hand = 0
+in_tests = ["hil"]
+status = "open"
+source = "document: thermal model v3 at ac98778"
+date = 2026-12-28
+question = "Which strap is it, and how much does it pull on the gimbal at each angle?"
+
+[thermal_joints]
+what = "What carries heat between parts: indium sheets, epoxy and pads"
+on_hand = 1
+status = "open"
+source = "owner: answer of 2026-12-28"
+date = 2026-12-28
+question = """
+Which material goes into which joint? We have indium sheets and the epoxy Master Bond EP29LPSP. An
+epoxy that cures hotter than 60 degC cannot be used at a camera or a lens."""
+
+[counterweight]
+what = "Balances the cameras during tests on the ground, and does not fly"
+on_hand = 0
+in_tests = ["hil"]
+status = "open"
+source = "owner: answer of 2026-12-28"
+date = 2026-12-28
+question = "Which weight, at which distance, leaves less torque than `stage.unbalanced_torque`?"
+
+[stage]
+what = "Turns the cameras: a rotation stage with a piezoelectric motor, for vacuum"
+model = "Xeryon XRT-U-60-49-HV"
+on_hand = 1
+in_tests = ["hil"]
+status = "settled"
+source = "datasheet: Xeryon XRT-U V4.0"
+date = 2026-12-28
+retired = ["XRT-U-60-109", "XRT-U-40"]
+
+[stage.supply]
+value = "Only through its controller"
+unit = "none"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = "A controller without power leaves the motor without power, which then grips (SAF-012)."
+
+[stage.counts_per_turn]
+value = 129600
+unit = "count"
+code = ["pact.flight.drivers.xdc.COUNTS_PER_TURN"]
+reason = "The 49 in its name is a rounded step in microradians. Always convert with this number."
+
+[stage.longest_run]
+value = 120
+unit = "s"
+reason = "Only for the vacuum versions. What counts as running is open (HAR-006)."
+
+[stage.largest_duty]
+value = 0.5
+unit = "none"
+reason = "Only for the vacuum versions."
+
+[stage.torque]
+value = 90
+unit = "mNm"
+reason = "The least that it drives and holds, also without power."
+
+[stage.unbalanced_torque]
+value = 30
+unit = "mNm"
+reason = "The most that the maker advises if the axis is level: a third of the driving torque."
+
+[stage.largest_inertia]
+value = 2500
+unit = "kg*mm2"
+
+[stage.largest_force]
+value = 100
+unit = "N"
+reason = "Along the axis and across it."
+
+[stage.largest_tilt]
+value = 1
+unit = "Nm"
+
+[stage.operating_temperature]
+min = -30
+max = 70
+unit = "degC"
+other = [
+    { value = -20, source = "document: thermal model v3", why = "Written without a datasheet" },
+]
+
+[stage.dead_time]
+status = "open"
+question = "How long does the loaded stage take to begin to obey (TRK-015)?"
+
+[stage.lag]
+status = "open"
+question = "How slowly does the loaded stage reach a new speed (TRK-015)?"
+
+[stage.reading_age]
+status = "open"
+question = "How old is a reading of the encoder when `motion` gets it (TRK-015)?"
+
+[controller]
+what = "Drives the stage and reads its encoder"
+model = "Xeryon XD-C"
+on_hand = 1
+in_tests = ["hil"]
+status = "settled"
+source = "datasheet: Xeryon XD-C manual of 2026-02-20"
+date = 2026-12-28
+retired = ["XD-OEM"]
+
+[controller.voltage]
+value = 48
+unit = "V"
+
+[controller.power]
+value = 5
+unit = "W"
+reason = "From the maker. Nobody has measured it with the loaded stage."
+other = [
+    { value = 10, source = "document: design review, Fig. 67", why = "For another controller" },
+]
+
+[controller.usb_baud_rate]
+value = 115200
+unit = "baud"
+code = ["pact.flight.drivers.xdc.BAUD_RATE"]
+reason = "The highest. The controller finds the rate by itself."
+
+[controller.uart_baud_rate]
+min = 2400
+max = 76800
+unit = "baud"
+reason = "Has to be set and saved in the controller. If the UART is off, only USB can turn it on."
+
+[controller.speed_steps_per_turn]
+value = 36000
+unit = "count"
+code = ["pact.flight.drivers.xdc.SPEED_STEPS_PER_TURN"]
+reason = "It takes speeds in hundredths of a degree per second."
+
+[controller.longest_motor_time]
+value = 65535
+unit = "s"
+code = ["pact.flight.drivers.xdc.LONGEST_MOTOR_TIME"]
+reason = "The highest time limit that it accepts, far above what the stage may run."
+
+[controller.operating_temperature]
+min = -30
+max = 70
+unit = "degC"
+
+[controller_harness]
+what = "Cables between controller, stage, computer and power board"
+on_hand = 0
+in_tests = ["hil"]
+status = "open"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+question = """
+Which cables and connectors carry the 3.3 V UART1 link (J12 pins 8/10, HAR-021), 48 V supply and
+watchdog line (SAF-012)?"""
+
+[stops]
+what = "The two hard stops and the reference mark between them"
+on_hand = 0
+in_tests = ["hil"]
+status = "provisional"
+source = "owner: answer of 2026-12-28"
+date = 2026-12-28
+revisit = "The built stops are measured."
+
+[stops.travel]
+min = 0
+max = 90
+unit = "deg"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = "Off nadir. What the gimbal reaches without touching a stop (HAR-019)."
+revisit = "The angles at which the gimbal touches the built stops are measured."
+
+[stops.distance]
+min = 0
+max = 0.5
+unit = "deg"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = "How far beyond nadir and ram the gimbal rests against the foam. The foam decides it."
+revisit = "The foam is chosen (HAR-025), and both angles are measured on the built stops."
+
+[stops.foam]
+status = "open"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+question = "Which foam cushions both stops, and how far does it give (HAR-025)?"
+
+[stops.reference_mark]
+value = 87
+unit = "deg"
+source = "document: HAR-005"
+revisit = "The mark is measured on the mounted stage."
+
+[launch_lock]
+what = "Holds the cameras during launch and return"
+on_hand = 0
+status = "open"
+source = "document: design review and thermal model v3"
+date = 2026-12-28
+question = """
+Does it take enough load off the stage? Alone at the design load, without the safety factor, the
+stage would carry about 73 N of the allowed 100, and about 3 Nm of tilt of the allowed 1."""
+
+[launch_lock.release]
+status = "open"
+question = "How does the payload know that the lock is off before the gimbal first moves?"
+
+[computer]
+what = "Flight computer, on the board of its developer kit, without fan and Wi-Fi"
+model = "NVIDIA Jetson Orin Nano Developer Kit 8 GB"
+on_hand = 1
+in_tests = ["hil"]
+status = "settled"
+source = "datasheet: NVIDIA SP-11324-001 v1.3"
+date = 2026-12-28
+
+[computer.voltage]
+min = 9
+max = 20
+unit = "V"
+
+[computer.usb_port_current]
+value = 0.5
+unit = "A"
+reason = "What NVIDIA plans for each USB-A port. The switches on the board allow more."
+
+[computer.usb_ports]
+value = "J6 port 1 visible, J7 ports 1-2 infrared, J6 port 2 empty, J5 recovery"
+unit = "none"
+status = "provisional"
+source = "datasheet: NVIDIA SP-11324-001 v1.3, Table 5-1"
+date = 2026-12-29
+reason = """
+Each dual-stacked USB-A connector (J6, J7) shares one AP22811AW5-7 load switch (2.0 A continuous,
+2.2-3.2 A limit)."""
+revisit = "Bench tests confirm enumeration, 10 Gbps hub speed and independent reset."
+
+[computer.lowest_temperature]
+value = -20
+rated = 0
+unit = "degC"
+status = "provisional"
+source = "owner: accepted for the thermal model on 2026-12-03"
+reason = "Colder than NVIDIA allows. It holds for running, not yet for starting."
+revisit = "Our computer has started and run at this temperature."
+
+[computer.highest_temperature]
+value = 35
+unit = "degC"
+status = "provisional"
+reason = "Of the air around the kit, with its fan. In vacuum it says little."
+revisit = "A test in vacuum gives a limit for the chip and the board."
+
+[computer.power]
+value = 15
+unit = "W"
+status = "provisional"
+source = "owner: answer of 2026-12-28"
+reason = "The owner expects this mode. The power board is planned for 25."
+revisit = "The model is too slow at 15 W, or the computer gets too hot."
+other = [
+    { value = 25, source = "document: design review, Fig. 67", why = "Probably too hot" },
+]
+
+[computer.system]
+status = "open"
+question = "Which JetPack is installed? Python 3.12 comes with version 7.2 or later."
+
+[system_drive]
+what = "Holds the operating system"
+model = "WD Black SN770M 2 TB"
+on_hand = 1
+in_tests = ["hil"]
+status = "settled"
+source = "datasheet: WD Black SN770M, July 2025"
+date = 2026-12-28
+
+[system_drive.capacity]
+value = 2000000000000
+unit = "byte"
+
+[system_drive.operating_temperature]
+min = 0
+max = 85
+unit = "degC"
+reason = "As the drive itself measures it. The computer may start colder than this."
+
+[system_drive.storage_temperature]
+min = -40
+max = 85
+unit = "degC"
+reason = "The maker does not promise that the data survives."
+
+[imagery_drive]
+what = "Holds the images"
+model = "WD Blue SN5100 4 TB"
+on_hand = 1
+in_tests = ["hil"]
+status = "settled"
+source = "datasheet: WD Blue SN5100"
+date = 2026-12-28
+retired = ["SN850X"]
+
+[imagery_drive.capacity]
+value = 4000000000000
+unit = "byte"
+reason = "Of the bare drive. Formatted, a few percent less can be used."
+other = [
+    { value = 8000000000000, source = "document: design review", why = "An older selection" },
+]
+
+[imagery_drive.operating_temperature]
+min = 0
+max = 85
+unit = "degC"
+reason = "As the drive itself measures it. The computer may start colder than this."
+
+[imagery_drive.storage_temperature]
+min = -40
+max = 85
+unit = "degC"
+reason = "The maker does not promise that the data survives."
+
+[power_board]
+what = "Turns the two lines of the carrier into what each device needs"
+on_hand = 0
+in_tests = ["hil"]
+status = "provisional"
+source = "computed: study of the power board, 2026-12-28"
+date = 2026-12-28
+revisit = "The owner approves the design, or the built board is measured."
+
+[power_board.requested_voltage]
+value = 28
+unit = "V"
+within = "power.highest_voltage"
+reason = "For both lines."
+revisit = "Aegis confirms it, with its tolerance."
+other = [
+    { value = 20, source = "document: design review, Fig. 67", why = "Too low for one line alone" },
+]
+
+[power_board.input_voltage]
+min = 10
+max = 35
+unit = "V"
+date = 2026-12-29
+reason = """
+What the board accepts. Below 21 V on line A (with the visible camera on 19 V; 18 V with it off),
+the computer does not get its full 25 W without risking the 1.54 A trip."""
+revisit = "The built board is measured."
+
+[power_board.current_limit]
+min = 1.54
+max = 1.93
+unit = "A"
+within = "power.current_per_line"
+reason = "Where the switch of each line trips, from its lowest to its highest tolerance."
+revisit = "Both switches are measured, hot and cold."
+
+[power_board.usual_power]
+value = 45.5
+unit = "W"
+within = "power.total"
+reason = """
+Drawn from the carrier with the computer at 25 W. On one line that is 1.63 A and may trip its
+switch. With the computer at 15 W it is about 1.25 A, which one line can carry."""
+revisit = "The real devices are measured together."
+
+[power_board.highest_power]
+value = 56.7
+unit = "W"
+within = "power.total"
+date = 2026-12-29
+reason = """
+Drawn from the carrier with every device at its most (52.8 W delivered plus 3.9 W board loss).
+One line cannot carry this."""
+revisit = "The real devices are measured together, also while they start."
+other = [
+    { value = 52.8, source = "document: study of the power board, 2026-12-28", why = "Loads only" },
+]
+
+[power_board.computer_voltage]
+value = 19
+unit = "V"
+revisit = "The built board is measured under load."
+
+[power_board.visible_camera_voltage]
+value = 19
+unit = "V"
+reason = """
+The rail of the computer, through a switch of its own (< 20 V transient ceiling for the Jetson)."""
+revisit = "The built board is measured at the camera."
+other = [
+    { value = 12, source = "document: study of the camera cables", why = "Needs one more rail" },
+]
+
+[power_board.swir_camera_voltage]
+value = 5.15
+unit = "V"
+reason = "A little above 5 V, for what the cable loses."
+revisit = "It is measured at the camera."
+
+[power_board.trigger_buffer]
+value = "Buffered 3.3 V pulse driver, sized for >= 80 mA until Sync-In impedance is confirmed"
+unit = "none"
+status = "provisional"
+source = "document: study of the camera cables, 2026-12-29"
+date = 2026-12-29
+reason = """
+Jetson J12 GPIO09 drives only 20 uA; 80 mA covers a 50 ohm input at 3.3 V plus the visible
+camera's optocoupler."""
+revisit = "Attollo Sync-In impedance and JAI Line5 LED current are measured or confirmed."
+
+[power_board.controller_voltage]
+value = 48
+unit = "V"
+revisit = "The built board is measured while the stage moves."
+
+[radiator]
+what = "Plate above the computer and the power board, facing starboard"
+on_hand = 0
+status = "provisional"
+source = "owner: chosen for the thermal model on 2026-12-03"
+date = 2026-12-28
+revisit = "The thermal analysis or a test asks for another surface."
+
+[outer_finish]
+what = "White paint on the outer surfaces, against the heat of the Sun"
+on_hand = 0
+status = "provisional"
+source = "owner: answer of 2026-12-28"
+date = 2026-12-28
+revisit = "The thermal analysis with this finish fails, or a surface cannot be prepared for it."
+
+[outer_finish.name]
+value = "AZ-93"
+unit = "none"
+reason = "Only on aluminum, which has to be prepared chemically for it."
+revisit = "The thermal analysis with this finish fails."
+other = [
+    { value = "Silver Teflon", source = "document: thermal model v3", why = "Owner chose AZ-93" },
+]
+
+[outer_finish.surfaces]
+status = "open"
+question = """
+Which aluminum surfaces get it, and which stay bare for contact, screws or grounding? The thermal
+model has it only on the housing under the radiator, and has to be run again."""
+
+[temperature_sensors]
+what = "Sensors for parts that cannot measure themselves, such as lenses and motor"
+on_hand = 0
+status = "open"
+source = "owner: answer of 2026-12-28"
+date = 2026-12-28
+question = "Which ones, where do they sit, and how does the computer read them (HAR-003)?"
+
+[ground_computer]
+what = "The computer on which new cards are tested after launch (DAT-014)"
+on_hand = 0
+in_tests = ["pil"]
+status = "open"
+source = "document: DAT-014"
+date = 2026-12-28
+question = "Which computer stays on the ground, and is it the same model as the one that flies?"

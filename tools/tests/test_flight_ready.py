@@ -13,7 +13,17 @@ from codecheck import flight_ready
 from pact.common.contracts.configuration import read_configuration
 from pact.common.settings_file import Purpose, make_card, read_card
 from pact.common.software import LIBRARIES
-from pact.ground.evidence import PURPOSE, SIGNER, HardwareResult, Level, bench_digest, write_result
+from pact.ground.evidence import (
+    PARTS,
+    PURPOSE,
+    SIGNER,
+    HardwareResult,
+    Level,
+    bench_digest,
+    parts_digest,
+    real_parts,
+    write_result,
+)
 from pact.ground.readiness import RULES, SIGNERS, card_path, read_rules
 from pact.ground.software import expected_software
 
@@ -36,13 +46,20 @@ def settled(entry: dict[str, object]) -> dict[str, object]:
     return entry
 
 
-OPEN = (ROOT / flight_ready.BOOK).read_bytes()
-BOOK = json.dumps(json.loads(OPEN, object_hook=settled)).encode()
+def provisional(entry: dict[str, object]) -> dict[str, object]:
+    """Pretend that no setting is settled."""
+    return entry | {"status": "provisional"} if "status" in entry else entry
+
+
+BOOK = json.dumps(json.loads((ROOT / flight_ready.BOOK).read_bytes(), object_hook=settled)).encode()
+OPEN = json.dumps(json.loads(BOOK, object_hook=provisional)).encode()
 CARD = make_card(BOOK, read_configuration, Purpose.FLIGHT)
 DIGEST = hashlib.sha256(CARD).hexdigest()
 PATH = card_path(DIGEST)
 RESULT = "RESULT"  # stands for the path of the result
 OTHER = "0" * 64
+STAGE = b'[stage]\nmodel = "A"\nserial = "7"\nin_tests = ["hil"]\n'
+TOO_WIDE = STAGE + b'[stage.width]\nvalue = 9\nconflict = "HAR-017"\n'
 
 
 def rules(software: str = "") -> bytes:
@@ -66,6 +83,7 @@ def before(own_key: Path) -> Files:
         SOURCE: b"",
         "uv.lock": "".join(locked).encode(),
         TEST: b"def test_a(): ...\n",
+        PARTS: STAGE,
         RULES: rules(),
         SIGNERS: f"{SIGNER} {own_key.with_suffix('.pub').read_text()}".encode(),
     }
@@ -84,6 +102,7 @@ def evidence(own_key: Path, before: Files) -> Files:
         system="Linux",
         model=wanted.model.sha256,
         calibration=wanted.calibration.sha256,
+        parts=parts_digest(real_parts(before, Level.HIL)),
         bench=bench_digest(before),
         report="f" * 64,
         tests={f"{TEST}::test_a": True},
@@ -203,6 +222,14 @@ def test_the_newest_version_of_the_branch_judges(before: Files, after: Files) ->
     without = {path: data for path, data in after.items() if path != RULES}
     (said,) = flight_ready.refusals(BRANCH, gone, gone, without)
     assert f"there is no {RULES}" in said
+
+
+def test_no_new_card_comes_while_the_payload_exceeds_a_limit(before: Files, after: Files) -> None:
+    wide = {PARTS: TOO_WIDE}
+    (said,) = flight_ready.refusals(BRANCH, before | wide, before | wide, after | wide)
+    assert said == f"{PATH}: stage.width exceeds a limit of the carrier (HAR-017)"
+    old = after | wide
+    assert flight_ready.refusals(BRANCH, old, old, old | {LOG: entry("used")}) == []
 
 
 def test_software_in_orbit_stays(before: Files, after: Files) -> None:

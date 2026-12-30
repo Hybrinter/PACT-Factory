@@ -13,13 +13,23 @@ from pact.common.contracts.messages import (
     MotionReport,
     ObserverCommand,
     PointingRequest,
+    SettingsTried,
+    TrySettings,
+    UseSettings,
 )
 from pact.common.vision.model import Model
 from pact.flight.tracking.geometry import View
 
 type ObserverMessage = (
-    PointingRequest | FaultNotice | ImageSaved | EncounterReport | ObserverHealth | CommandReply
+    PointingRequest
+    | FaultNotice
+    | ImageSaved
+    | EncounterReport
+    | ObserverHealth
+    | CommandReply
+    | SettingsTried
 )
+type ObserverInput = MotionReport | ObserverCommand | TrySettings | UseSettings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -46,9 +56,10 @@ class ObserverLoop:
     """Holds the cameras, the model and the encounter between steps."""
 
     def __init__(self, devices: ObserverDevices, view: View) -> None:
-        """Load the last settings, calibration, orbit data and model. The cameras stay off.
+        """Load the last orbit data. The cameras stay off.
 
-        Whatever cannot be loaded becomes a problem in the next `ObserverHealth`.
+        The settings come from the courier, and name the calibration and the model to load. What
+        cannot be loaded becomes a problem in the next `ObserverHealth`.
 
         Args:
             devices: Real or simulated.
@@ -56,12 +67,12 @@ class ObserverLoop:
         """
         raise NotImplementedError
 
-    def step(self, received: Sequence[MotionReport | ObserverCommand]) -> list[ObserverMessage]:
+    def step(self, received: Sequence[ObserverInput]) -> list[ObserverMessage]:
         """Take and examine at most one pair, then ask for the next angle.
 
-        New settings count only if the model that they name passes `may_fly` on the examples kept
-        on board; otherwise the former settings and model stay. An `EncounterReport` waits until its
-        encounter can no longer go on (TRK-006).
+        New settings pass a test only if the model that they name passes `may_fly` on the examples
+        kept on board. They count from the `UseSettings` that follows. An `EncounterReport` waits
+        until its encounter can no longer go on (TRK-006).
 
         Devices or a model that fail become a problem in `ObserverHealth`, not an error;
         a fault also becomes a `FaultNotice` for `motion` (SAF-010).

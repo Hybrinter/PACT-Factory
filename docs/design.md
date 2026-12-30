@@ -64,6 +64,9 @@ orbit.
 - **Each flight process** is a class with a method `step`, in its `loop.py`. It gets its devices and
   messages from outside, so the bench runs the same class as the payload. `flight.drivers.program`
   repeats the step.
+- **What the hardware is** stands in `hardware/`: our parts in `payload.toml`, and what the carrier
+  offers and allows in `carrier.toml` (HAR-001). Settings and code that repeat a value name it there,
+  and the check `hardware` or `settings` compares them.
 - **Decisions** are functions without devices or memory, such as `motion.loop.decide`, so that they
   can be proven for every input.
 - **Device interfaces** go in `common.contracts`, real devices in `flight.drivers`, and simulated ones
@@ -71,8 +74,8 @@ orbit.
 - **The link to the carrier** is confidential and has its own private repository. Only an invented
   stand-in belongs here.
 - **Images, datasets, trained models and test evidence** stay out of git.
-- **Dependencies** are declared by the package that imports them. The factory cannot change
-  `pyproject.toml`, so the owner adds them before a feature starts. The initial set comes from the
+- **Dependencies** are declared by the package that imports them. Changing a package's tool
+  settings or `uv.lock` tool versions triggers `checker-change`. The initial set comes from the
   earlier PACT repository and may change.
 - **`DEP002`** in a package's `pyproject.toml` lists what `deptry` must not report as unused: sibling
   packages, whose use it cannot see, and libraries of the initial set that no code uses yet. Take a
@@ -94,11 +97,13 @@ orbit.
   radians. `uv run pact-card` makes a test card in `build/` and shows its SHA-256. A short code for
   all names and units makes the payload refuse a card for other software.
 - **A card is ready to fly** once its exact bytes have passed every test (DAT-013), at the level that
-  is required today, with the software and the keys of today (DAT-017). The check for that does not
-  exist yet.
+  is required today, with the software, parts and keys of today (DAT-017). `pact.ground.readiness`
+  judges this for the guard of a release branch and before a card is sent. While the payload exceeds
+  a limit of the carrier, no new card is accepted or sent (HAR-016).
 - **`uv run pact-bench CARD --key KEY` runs the hardware tests,** which are all functions in
   `tests/acceptance/hardware/`, and signs a result if all pass. Until there is a Jetson it uses a
-  stand-in, takes test cards and signs for the level `sil`, which never counts for flight.
+  stand-in, takes test cards and signs for the level `sil`, which never counts for flight. On real
+  parts, it first asks for the serial number or revision of each in `hardware/payload.toml`.
 - **Going back to an earlier card** needs no new test if it passed with the same software. The book
   has to go back too, or the next card would bring the bad values back.
 - **The code that uses a setting takes it as an argument,** in the records of
@@ -110,5 +115,5 @@ orbit.
 
 ## Python version
 
-Everything runs on Python 3.12, the version that the payload uses. The factory and CI therefore test
-the code as it flies.
+Everything runs on Python 3.12, the version that the payload uses. Local environments and CI
+therefore test the code as it flies.

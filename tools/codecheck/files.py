@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
+import tokenize
 from pathlib import Path
 
 # Folders that are never part of the repository, for where git cannot say what is.
 CACHES = {"__pycache__", "build", "dist"}
-HIDDEN = {".claude", ".factory", ".githooks", ".github"}
+HIDDEN = {".claude", ".githooks", ".github"}
+STRINGS = {tokenize.STRING, tokenize.FSTRING_MIDDLE}
 
 
 def tracked(root: Path) -> list[str]:
     """List every file that git tracks or would add, as paths below the root.
 
-    The factory's container has no git history. There, every file counts except those in caches.
+    Outside a git repository (for example, in isolated temporary-directory tests), every file
+    counts except those in caches.
     """
     command = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
     if (root / ".git").exists():
@@ -37,3 +41,19 @@ def read(path: Path) -> str | None:
         return content.decode("utf-8")
     except UnicodeDecodeError:
         return None
+
+
+def without_strings(source: str) -> str:
+    """Blank out the text inside strings, which can mention a name or suppression safely."""
+    parts: list[str] = []
+    row, column = 1, 0
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.start[0] != row:
+                column = 0
+            parts.append(" " * (token.start[1] - column))
+            parts.append("''" if token.type in STRINGS else token.string)
+            row, column = token.end
+    except (tokenize.TokenError, SyntaxError):
+        return source
+    return "".join(parts)

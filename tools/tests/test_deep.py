@@ -40,7 +40,7 @@ def test_rare(x: int) -> None:
 
 
 def deep(root: Path, tests: str, *options: str) -> tuple[int, str]:
-    """Run the command as the factory does, which sets `CI`."""
+    """Run the command with `CI` set, as GitHub Actions does."""
     (root / "test_it.py").write_text(tests, encoding="utf-8")
     (root / "pyproject.toml").write_text(SETTINGS, encoding="utf-8")
     done = subprocess.run(

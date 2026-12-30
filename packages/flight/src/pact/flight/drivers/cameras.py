@@ -1,4 +1,4 @@
-"""The JAI visible and Attollo SWIR cameras, triggered together (HAR-001)."""
+"""The JAI visible and Attollo SWIR cameras, both triggered by one signal (HAR-022)."""
 
 from typing import override
 
