@@ -66,28 +66,26 @@ def _attitude_between(before: Attitude, after: Attitude, share: Unitless) -> Att
 
 @cache
 def _recorded() -> tuple[tuple[Seconds, Attitude], ...]:
-    """Read how the station was turned, and add the fixed turn of the mount."""
-    mount = _turn(Attitude(yaw=Radians(0.0), pitch=_MOUNT, roll=Radians(0.0)))
+    """Read how the station was turned."""
     with _RECORDED.open(encoding="utf-8", newline="") as file:
         rows = [tuple(map(float, row)) for row in list(csv.reader(file))[1:]]
     return tuple(
         (
             Seconds(moment),
-            _attitude(
-                _both(
-                    _turn(
-                        Attitude(
-                            yaw=Radians(math.radians(yaw)),
-                            pitch=Radians(math.radians(pitch)),
-                            roll=Radians(math.radians(roll)),
-                        )
-                    ),
-                    mount,
-                )
+            Attitude(
+                yaw=Radians(math.radians(yaw)),
+                pitch=Radians(math.radians(pitch)),
+                roll=Radians(math.radians(roll)),
             ),
         )
         for moment, yaw, pitch, roll in rows
     )
+
+
+def _on_the_mount(station: Attitude) -> Attitude:
+    """Add the fixed turn of the mount to how the station is turned."""
+    mount = Attitude(yaw=Radians(0.0), pitch=_MOUNT, roll=Radians(0.0))
+    return _attitude(_both(_turn(station), _turn(mount)))
 
 
 def true_attitude(moment: Seconds) -> Attitude:
@@ -108,4 +106,5 @@ def true_attitude(moment: Seconds) -> Attitude:
     last = len(recorded) - 1
     following = bisect_right(recorded, moment, 1, last, key=lambda entry: entry[0])
     (before_at, before), (after_at, after) = recorded[following - 1], recorded[following]
-    return _attitude_between(before, after, (moment - before_at) / (after_at - before_at))
+    share = (moment - before_at) / (after_at - before_at)
+    return _on_the_mount(_attitude_between(before, after, share))
