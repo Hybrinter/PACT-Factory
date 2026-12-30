@@ -73,6 +73,8 @@ orbit.
   devices in `flight.drivers`, and simulated ones in `bench`.
 - **The link to the carrier** is confidential and has its own private repository. Only an invented
   stand-in belongs here.
+- **Whatever has to arrive complete** travels between payload and ground as a parcel, one file with its
+  metadata (DAT-026). How each kind of data becomes one is still open (DAT-025).
 - **Images, datasets, trained models and test evidence** stay out of git.
 - **Dependencies** are declared by the package that imports them. Changing a package's tool
   settings or `uv.lock` tool versions triggers `checker-change`. The initial set comes from the

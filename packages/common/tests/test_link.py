@@ -30,7 +30,7 @@ from pact.common.contracts.link import (
     write_message,
 )
 from pact.common.contracts.orbit import OrbitData
-from pact.common.contracts.transfers import Chunk, Receipt
+from pact.common.contracts.parcels import Answer, Gap, Missing, Piece, Question, Refusal
 from pact.common.contracts.units import Seconds
 
 type Message = GroundMessage | PayloadMessage
@@ -74,8 +74,38 @@ KINDS = [
 ]
 
 
+IDS = st.binary(min_size=32, max_size=32).map(bytes.hex)
+
+
+@st.composite
+def gaps(draw: st.DrawFn) -> Gap:
+    start = draw(st.integers(min_value=0))
+    return Gap(start=start, end=start + draw(st.integers(min_value=1)))
+
+
+@st.composite
+def pieces(draw: st.DrawFn) -> Piece:
+    start, data = draw(st.integers(min_value=0)), draw(st.binary())
+    size = start + len(data) + draw(st.integers(min_value=1))
+    return Piece(parcel_id=draw(IDS), size=size, start=start, data=data)
+
+
+PARCEL_MESSAGES: dict[type, st.SearchStrategy[object]] = {
+    Piece: pieces(),
+    Question: st.builds(Question, parcel_id=IDS, size=st.integers(min_value=1)),
+    Answer: st.builds(
+        Answer,
+        stored=st.lists(IDS).map(tuple),
+        missing=st.lists(
+            st.builds(Missing, parcel_id=IDS, gaps=st.lists(gaps(), min_size=1).map(tuple))
+        ).map(tuple),
+        refused=st.lists(st.builds(Refusal, parcel_id=IDS)).map(tuple),
+    ),
+}
+
+
 def messages(envelope: type, kind: type) -> st.SearchStrategy[Message]:
-    bodies: st.SearchStrategy[object] = st.from_type(kind)
+    bodies = PARCEL_MESSAGES.get(kind, st.from_type(kind))
     times = st.floats()
     if envelope is GroundMessage:
         times = st.floats(allow_nan=False, allow_infinity=False)
@@ -94,8 +124,9 @@ def ground(body: object, *, number: int = 7, sent_at: float = 1.5) -> GroundMess
     return GroundMessage(number=number, sent_at=Seconds(sent_at), body=cast("EnterSafeMode", body))
 
 
-CHUNK = ground(Chunk(transfer_id="a", index=3, data=b"one\ntwo\n\x00\xff"))
-RECEIPT = ground(Receipt(transfer_id="a", missing=(1, 2), intact=False))
+ID = "0f" * 32
+PIECE = ground(Piece(parcel_id=ID, size=20, start=3, data=b"one\ntwo\n\x00\xff"))
+QUESTION = ground(Question(parcel_id=ID, size=20))
 
 
 @pytest.mark.parametrize(("envelope", "kind"), KINDS)
@@ -109,9 +140,9 @@ def test_every_message_arrives_as_it_was_sent(
 
 
 def test_the_form_is_the_one_described() -> None:
-    assert write_message(CHUNK) == sealed(
-        b'["GroundMessage",7,1.5,"Chunk"]\n'
-        b'[{"transfer_id":"a","index":3,"data":""}]\n'
+    assert write_message(PIECE) == sealed(
+        b'["GroundMessage",7,1.5,"Piece"]\n'
+        b'[{"parcel_id":"' + ID.encode() + b'","size":20,"start":3,"data":""}]\n'
         b"one\ntwo\n\x00\xff"
     )
     assert write_message(ground(UseConfiguration(card=b'{\n"a": 1\n}\n'))) == sealed(
@@ -134,7 +165,7 @@ def test_nothing_in_a_body_can_be_taken_for_something_else(envelope: type, kind:
 
 @given(st.data())
 def test_any_damage_is_noticed(data: st.DataObject) -> None:
-    whole = write_message(CHUNK)
+    whole = write_message(PIECE)
     place = data.draw(st.integers(0, len(whole) - 1))
     change = data.draw(st.integers(1, 255))
     damaged = whole[:place] + bytes([whole[place] ^ change]) + whole[place + 1 :]
@@ -144,23 +175,23 @@ def test_any_damage_is_noticed(data: st.DataObject) -> None:
 
 
 def test_each_end_refuses_what_is_meant_for_the_other() -> None:
-    receipt = Receipt(transfer_id="a", missing=(), intact=True)
-    with pytest.raises(ValueError, match="holds a Receipt of a GroundMessage"):
-        read_payload_message(write_message(ground(receipt)))
-    down = PayloadMessage(number=1, sent_at=Seconds(1.0), body=receipt)
-    with pytest.raises(ValueError, match="holds a Receipt of a PayloadMessage"):
+    answer = Answer(stored=(ID,), missing=(), refused=())
+    with pytest.raises(ValueError, match="holds a Answer of a GroundMessage"):
+        read_payload_message(write_message(ground(answer)))
+    down = PayloadMessage(number=1, sent_at=Seconds(1.0), body=answer)
+    with pytest.raises(ValueError, match="holds a Answer of a PayloadMessage"):
         read_ground_message(write_message(down))
 
 
-HEAD = b'["GroundMessage",7,1.5,"Receipt"]'
-BODY = b'[{"transfer_id":"a","missing":[1,2],"intact":false}]'
+HEAD = b'["GroundMessage",7,1.5,"Question"]'
+BODY = b'[{"parcel_id":"' + ID.encode() + b'","size":20}]'
 
 
 @pytest.mark.parametrize(
     ("head", "body", "rest", "problem"),
     [
-        (HEAD.replace(b"Receipt", b"CommandReply"), BODY, b"", "holds a CommandReply"),
-        (HEAD.replace(b"Receipt", b"Nothing"), BODY, b"", "holds a Nothing"),
+        (HEAD.replace(b"Question", b"CommandReply"), BODY, b"", "holds a CommandReply"),
+        (HEAD.replace(b"Question", b"Nothing"), BODY, b"", "holds a Nothing"),
         (HEAD.replace(b"7", b"-7"), BODY, b"", "greater than or equal to 0"),
         (HEAD.replace(b"7", b"7.0"), BODY, b"", "valid integer"),
         (HEAD.replace(b"7", b'"7"'), BODY, b"", "valid integer"),
@@ -168,13 +199,13 @@ BODY = b'[{"transfer_id":"a","missing":[1,2],"intact":false}]'
         (HEAD.replace(b"1.5", b"Infinity"), BODY, b"", "finite"),
         (HEAD.replace(b"1.5", b"1.50"), BODY, b"", "one form"),
         (HEAD.replace(b"7,", b"7, "), BODY, b"", "one form"),
-        (HEAD, BODY.replace(b',"intact":false', b""), b"", "required"),
-        (HEAD, BODY.replace(b"false", b'false,"more":1'), b"", "[Uu]nexpected"),
-        (HEAD, BODY.replace(b"false", b"0"), b"", "valid boolean"),
-        (HEAD, BODY.replace(b"[1,2]", b'["1",2]'), b"", "valid integer"),
-        (HEAD, BODY.replace(b"[1,2]", b"[true,2]"), b"", "valid integer"),
-        (HEAD, BODY.replace(b'"intact"', b'"intact":true,"intact"'), b"", "one form"),
-        (HEAD, BODY.replace(b"[1,2]", b"[1, 2]"), b"", "one form"),
+        (HEAD, BODY.replace(b',"size":20', b""), b"", "required"),
+        (HEAD, BODY.replace(b"20", b'20,"more":1'), b"", "[Uu]nexpected"),
+        (HEAD, BODY.replace(b"20", b'"20"'), b"", "valid integer"),
+        (HEAD, BODY.replace(b"20", b"true"), b"", "valid integer"),
+        (HEAD, BODY.replace(b"20", b"0"), b"", "no parcel has 0 bytes"),
+        (HEAD, BODY.replace(b'"size"', b'"size":21,"size"'), b"", "one form"),
+        (HEAD, BODY.replace(b":20", b": 20"), b"", "one form"),
         (HEAD, BODY, b"more", "one form"),
         (HEAD, b"[" * 10_000, b"", "recursion"),
         (HEAD, b"\xff", b"", "Invalid JSON"),
@@ -185,13 +216,13 @@ BODY = b'[{"transfer_id":"a","missing":[1,2],"intact":false}]'
 def test_a_wrong_form_is_refused_even_with_the_right_checksum(
     head: bytes, body: bytes, rest: bytes, problem: str
 ) -> None:
-    assert read_ground_message(sealed(HEAD + b"\n" + BODY + b"\n")) == RECEIPT
+    assert read_ground_message(sealed(HEAD + b"\n" + BODY + b"\n")) == QUESTION
     with pytest.raises(ValueError, match=problem):
         read_ground_message(sealed(b"\n".join((head, body, rest))))
 
 
 def test_bytes_hidden_in_the_text_are_refused() -> None:
-    hidden = write_message(CHUNK)[8:].replace(b'"data":""', b'"data":"hidden"')
+    hidden = write_message(PIECE)[8:].replace(b'"data":""', b'"data":"hidden"')
     with pytest.raises(ValueError, match="one form"):
         read_ground_message(sealed(hidden))
 
@@ -235,15 +266,15 @@ def test_a_whole_number_of_seconds_is_sent_as_a_time() -> None:
 
 def test_a_failed_measurement_still_comes_down() -> None:
     message = PayloadMessage(
-        number=1, sent_at=Seconds(math.nan), body=cast("Receipt", RECEIPT.body)
+        number=1, sent_at=Seconds(math.nan), body=cast("Question", QUESTION.body)
     )
     assert math.isnan(read_payload_message(write_message(message)).sent_at)
 
 
-def test_a_chunk_grows_by_a_few_bytes_only() -> None:
-    chunk = Chunk(transfer_id="f" * 32, index=123_456, data=bytes(range(256)) * 16)
+def test_a_piece_grows_by_a_few_bytes_only() -> None:
+    piece = Piece(parcel_id=ID, size=100_000_000, start=12_345_678, data=bytes(range(256)) * 16)
     message = replace(
-        CHUNK, number=1_798_480_000_000, sent_at=Seconds(1_798_480_000.123), body=chunk
+        PIECE, number=1_798_480_000_000, sent_at=Seconds(1_798_480_000.123), body=piece
     )
-    assert len(write_message(message)) <= 4096 + 160
+    assert len(write_message(message)) <= 4096 + 190
     assert json.loads(write_message(message)[8:].split(b"\n")[1])[0]["data"] == ""

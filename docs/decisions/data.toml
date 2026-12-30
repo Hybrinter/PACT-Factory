@@ -251,7 +251,7 @@ Aegis's guide describes data coming down nearly all the time, and commands sent 
 hours. Does this hold for our payload? How late does each arrive, and can an urgent order go up at
 night or on a weekend?"""
 why = """
-A lost chunk, a new card and the end of safe mode each wait for an answer. It also decides how often
+A lost piece, a new card and the end of safe mode each wait for an answer. It also decides how often
 to send health reports, where hourly is the first guess, and what to leave to the logs."""
 
 [DAT-024]
@@ -262,3 +262,29 @@ question = """
 The design review drops tiles without plumes, which saves most of the space. Whole images show what
 the model missed. Which are stored, and does a tile count as an image for the shares in DAT-005 and
 DAT-007?"""
+
+[DAT-025]
+title = "How does each kind of data become a file with metadata?"
+status = "open"
+date = 2026-12-30
+question = """
+Every parcel holds one file and its metadata. For each kind, what is one file, and what must its
+metadata say? The kinds are images or tiles (DAT-024), logs, models, calibrations, encounter reports
+and lists of stored images."""
+why = """
+The code that sends parcels never looks inside, so it is built first. But once an original is
+deleted, whatever its parcel left out is lost. Many small parcels also cost uplink, as each needs an
+answer."""
+
+[DAT-026]
+title = "Whatever has to arrive complete travels as a parcel"
+status = "settled"
+date = 2026-12-30
+decision = """
+A parcel seals one file with its metadata and works alike in both directions. The sender asks until
+the receiver answers that all of it is stored. Commands, replies and health reports stay short
+messages. The idea is that of CFDP class 2, with our own code."""
+why = """
+One way for all data is easier to understand and test. Commands must work even if every drive is
+broken. The Python libraries for CFDP that we found cannot go on after a restart."""
+code = ["pact.common.contracts.parcels"]
