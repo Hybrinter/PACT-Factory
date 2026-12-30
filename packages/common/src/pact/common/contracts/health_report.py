@@ -42,7 +42,7 @@ class HealthReport:
         started_at: When the courier started.
         software_digest: Of the software on board, or nothing if it could not be computed.
         settings_digest: Of the saved settings card, or nothing if there is none that can be used.
-        last_number: The highest number of all ground messages so far, or nothing if none came.
+        last_number: The highest number of all commands so far, or nothing if none came.
         tested_card: The number of the message with the settings card that is being tested, or
             nothing.
         replies: The last few, oldest first, in case one was lost on its way.

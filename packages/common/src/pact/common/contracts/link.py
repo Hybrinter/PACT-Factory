@@ -8,7 +8,7 @@ An envelope as bytes has four parts:
 1. The first 8 bytes of the SHA-256 of all that follows.
 2. A line of JSON with the direction, the number, the time and the kind of the body.
 3. A line of JSON with the fields of the body.
-4. The rest: the bytes of a chunk, unchanged, because JSON would make them a third longer.
+4. The rest: the bytes of a piece, unchanged, because JSON would make them a third longer.
 
 Each envelope has exactly one form. A reader refuses every other, even if its meaning seems clear.
 """
@@ -24,7 +24,7 @@ from pact.common.contracts.commands import Command, CommandReply
 from pact.common.contracts.health_report import HealthReport
 from pact.common.contracts.images import ImageRecord
 from pact.common.contracts.messages import EncounterReport
-from pact.common.contracts.transfers import Announcement, Chunk, Receipt
+from pact.common.contracts.parcels import Answer, Piece, Question
 from pact.common.contracts.units import Seconds
 
 
@@ -35,14 +35,14 @@ class GroundMessage:
     Attributes:
         number: The milliseconds of `sent_at`, or one more than the last number if that is higher.
             It therefore grows even if the ground has lost its records. The payload carries out no
-            number twice, so that a repeated message does no harm.
+            command twice, so that a repeated one does no harm. Parcels do not need the number.
         sent_at: By the clock on the ground.
-        body: A command, or a part of a transfer.
+        body: A command, or something about a parcel.
     """
 
     number: int
     sent_at: Seconds
-    body: Command | Announcement | Chunk | Receipt
+    body: Command | Piece | Question | Answer
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -52,14 +52,13 @@ class PayloadMessage:
     Attributes:
         number: Grows with each new message, so that the ground notices gaps.
         sent_at: By the clock on board.
-        body: A reply, a report or a part of a transfer. An image's record comes before its file.
+        body: A reply, a report or something about a parcel. Which reports and records
+            become parcels is still open (DAT-025).
     """
 
     number: int
     sent_at: Seconds
-    body: (
-        CommandReply | HealthReport | EncounterReport | ImageRecord | Announcement | Chunk | Receipt
-    )
+    body: CommandReply | HealthReport | EncounterReport | ImageRecord | Piece | Question | Answer
 
 
 if TYPE_CHECKING:
