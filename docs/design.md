@@ -14,6 +14,7 @@ what they share.
 | `common` | `contracts` | Units, records, messages, configuration and device interfaces |
 | | `imaging` | Calibrating, aligning, checking and compressing images |
 | | `vision` | Running the model, and finding plumes in its output |
+| | `transfers.py` | Sending and receiving parcels, on the payload and the ground |
 | | `folder.py` | Named files in a folder, for the payload's drives and the ground |
 | | `settings_file.py` | Making a settings card from a book, and reading it |
 | | `software.py` | Naming exactly the software that flies |
