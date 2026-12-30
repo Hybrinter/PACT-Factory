@@ -1,10 +1,36 @@
 # How the station flew, February to July 2026
 
-What was measured or published then, so that the simulator can repeat it without the internet.
+Everything that the simulated orbit needs to repeat the real flight without the internet. The padding
+before and after these months is on purpose: the density of the air at one moment depends on the Sun's
+radio noise up to 40 days before and after it.
 
 | File | What it is | From |
 | --- | --- | --- |
+| `flight.toml` | The orbit at 50 moments, the drag between them, and five reboosts | Computed by us, see below |
+| `weather.txt` | Activity of the Sun (F10.7) and of the magnetic field (Kp, ap), as measured | [GFZ Potsdam](https://kp.gfz.de/en/data), CC BY 4.0 |
 | `attitude.csv` | How the station was turned: yaw, pitch and roll away from flying level, in degrees | [MAXI](https://heasarc.gsfc.nasa.gov/docs/maxi/), ISAS/JAXA, changed by us, see below |
+| `earth_orientation.txt` | How the Earth was turned (UT1 and polar motion) | IERS and U.S. Naval Observatory, `finals2000A` |
+
+In `weather.txt`, the sunspot numbers are taken out (-1), because their license forbids commercial
+use. Nothing was measured of the Sun on 2026-05-09, so that day has the mean of its neighbors. The
+indices of the magnetic field are by Matzka et al. (2021), <https://doi.org/10.1029/2020SW002641>.
+The radio noise was measured by the Dominion Radio Astrophysical Observatory and Natural Resources
+Canada, Tapping (2013), <https://doi.org/10.1002/swe.20064>.
+
+## How `flight.toml` came about
+
+NASA's flight control publishes where the station is every few days. The first position in each of
+these files is close to a measurement, the rest is a forecast. The flight between 51 first positions
+was computed with the same forces as in `orbit.py`. One drag for each part, and the strength and
+direction of each reboost, were then adjusted until one flight without jumps came closest to all 51.
+NASA announced the times of the reboosts. Only the positions show that they took place, and how
+strong they were.
+
+The result stays within 100 m of NASA's positions in height and 110 m sideways. Along the orbit it is
+within 1 km, except on 20 May (2.3 km). There NASA's own positions disagree with any steady drag.
+
+One of NASA's files, from 10 June, begins with ten positions within one second that leave out the
+reboost of that morning. The eleventh is 75 km away and correct, so that one was used.
 
 ## How `attitude.csv` came about
 
@@ -13,9 +39,9 @@ may be copied and changed if the source is named
 ([policy](https://www.isas.jaxa.jp/en/researchers/data-policy/)). This research has made use of MAXI
 data provided by RIKEN, JAXA and the MAXI team.
 
-We compared each attitude with level flight along an orbit that was fitted to NASA's positions, and
-kept only as many moments as it takes to stay within 0.05 degrees when turning evenly from one to the
-next. The longest gap in the recording is 43 minutes, on 9 February.
+We compared each attitude with level flight along the orbit of `flight.toml`, and kept only as many
+moments as it takes to stay within 0.05 degrees when turning evenly from one to the next. The longest
+gap in the recording is 43 minutes, on 9 February.
 
 | | What the station did |
 | --- | --- |

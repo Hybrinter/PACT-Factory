@@ -18,6 +18,8 @@ dependencies = [
     "pyarrow>=24.0",
     "pydantic>=2.13",
     "pytest>=9.1",
+    "satkit>=0.25",
+    "satkit-data>=0.9",
     "typer>=0.27",
 ]
 
@@ -39,9 +41,7 @@ DEP002 = [
     "pact-common",
     "pact-flight",
     "pact-ground",
-    "numpy",
     "pandas",
     "pyarrow",
-    "pydantic",
     "typer",
 ]

@@ -1,28 +1,174 @@
-"""Where the station truly is. Checked against published data, never against flight (SIM-001)."""
+"""Where the station truly is. Checked against published data, never against flight (SIM-001).
 
+The simulated station repeats the real flight from February to July 2026 (SIM-006). `satkit`
+computes it from the gravity of the uneven Earth, the Sun, the Moon and the tides, the drag in the
+air of that day, and the reboosts (SIM-007). The files in `flown/` hold what was measured then.
+
+Only this module uses `satkit`. It keeps the measured data in tables that the whole process shares,
+so nothing else may fill them.
+
+`_TYPICAL_DRAG` is the drag coefficient of the station times its area by its mass, in m^2/kg.
+"""
+
+import math
+import tomllib
+from bisect import bisect_right
 from dataclasses import dataclass
+from functools import cache
+from itertools import pairwise
+from pathlib import Path
 
-from pact.common.contracts.orbit import Attitude, OrbitData, StationState
-from pact.common.contracts.units import Meters, Radians, Seconds
+import numpy as np
+import satkit
+import satkit_data
+from numpy.typing import NDArray
+from pydantic import BaseModel, ConfigDict
+
+from pact.bench.world.attitude import true_attitude
+from pact.common.contracts.orbit import OrbitData, Position, StationState, Velocity
+from pact.common.contracts.units import (
+    Meters,
+    MetersPerSecond,
+    Seconds,
+    Unitless,
+)
+
+_FLOWN = Path(__file__).with_name("flown")
+_STEP = Seconds(30.0)
+_TYPICAL_DRAG = 0.0068
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TrueOrbit:
-    """A nearly circular orbit, and how the station flies in it.
+    """How the station flies during one mission.
 
     Attributes:
-        epoch_at: When the station crosses the equator northwards at `node_longitude`.
-        altitude: Above the equator's radius.
-        inclination: Between the orbit and the equator.
-        node_longitude: Of that crossing; positive is east.
-        attitude: The station's constant true attitude.
+        states: At least two, in order of time and at most 30 seconds apart. Each attitude is
+            that of our experiment, with the fixed turn of the mount in it.
     """
 
-    epoch_at: Seconds
-    altitude: Meters
-    inclination: Radians
-    node_longitude: Radians
-    attitude: Attitude
+    states: tuple[StationState, ...]
+
+
+class _Arc(BaseModel):
+    """A part of the flight with one drag. Its start is given on the axes of the sky."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    starts_at: Seconds
+    drag: Unitless
+    position: tuple[Meters, Meters, Meters]
+    velocity: tuple[MetersPerSecond, MetersPerSecond, MetersPerSecond]
+
+
+class _Burn(BaseModel):
+    """A reboost. `change` is what it adds to the velocity: up, forward and to port."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    starts_at: Seconds
+    duration: Seconds
+    change: tuple[MetersPerSecond, MetersPerSecond, MetersPerSecond]
+
+
+class _Flight(BaseModel):
+    """All of `flight.toml`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    starts_at: Seconds
+    ends_at: Seconds
+    arcs: tuple[_Arc, ...]
+    burns: tuple[_Burn, ...]
+
+
+@cache
+def _flight() -> _Flight:
+    """Read how the station flew, and give `satkit` the weather and Earth orientation of then."""
+    satkit.utils.set_offline(True)
+    satkit.utils.set_datadir(str(Path(satkit_data.__file__).with_name("data")))
+    satkit.eop.init_from_bytes((_FLOWN / "earth_orientation.txt").read_bytes())
+    satkit.spaceweather.init_from_bytes((_FLOWN / "weather.txt").read_bytes())
+    return _Flight.model_validate(tomllib.loads((_FLOWN / "flight.toml").read_text("utf-8")))
+
+
+def _forces(flight: _Flight, moment: Seconds) -> satkit.satproperties:
+    """Look up the drag and the push of the engines that hold from a moment on."""
+    arc = flight.arcs[bisect_right(flight.arcs, moment, key=lambda arc: arc.starts_at) - 1]
+    pushes = [
+        satkit.thrust.constant(
+            [float(change) / float(burn.duration) for change in burn.change],
+            satkit.time.from_unixtime(float(burn.starts_at) - 1),
+            satkit.time.from_unixtime(float(burn.starts_at + burn.duration) + 1),
+            frame=satkit.frame.RTN,
+        )
+        for burn in flight.burns
+        if burn.starts_at <= moment < burn.starts_at + burn.duration
+    ]
+    return satkit.satproperties(cdaoverm=_TYPICAL_DRAG * arc.drag, thrusts=pushes)
+
+
+def _on_earth(moment: Seconds, state: NDArray[np.float64]) -> StationState:
+    """Turn position and velocity from the axes of the sky to those of the Earth."""
+    turn = satkit.frametransform.qgcrf2itrf(satkit.time.from_unixtime(float(moment)))
+    x, y, z = (turn * state[:3]).tolist()
+    speed_x, speed_y, speed_z = (turn * state[3:]).tolist()
+    return StationState(
+        valid_at=moment,
+        position=Position(x=Meters(x), y=Meters(y), z=Meters(z)),
+        velocity=Velocity(
+            x=MetersPerSecond(speed_x), y=MetersPerSecond(speed_y), z=MetersPerSecond(speed_z)
+        ),
+        attitude=true_attitude(moment),
+    )
+
+
+def fly(starts_at: Seconds, ends_at: Seconds) -> TrueOrbit:
+    """Repeat a part of the real flight. A day takes about half a second to compute.
+
+    Args:
+        starts_at: The first moment of the mission, in true UTC.
+        ends_at: The last one.
+
+    Returns:
+        The orbit from the first moment to the last.
+
+    Raises:
+        ValueError: If the mission does not lie within February to July 2026, or has no duration.
+    """
+    flight = _flight()
+    if not flight.starts_at <= starts_at < ends_at <= flight.ends_at:
+        raise ValueError(f"cannot fly from {starts_at} to {ends_at}: only February to July 2026")
+    arc = flight.arcs[bisect_right(flight.arcs, starts_at, key=lambda arc: arc.starts_at) - 1]
+    changes = {after.starts_at for after in flight.arcs}
+    changes |= {burn.starts_at for burn in flight.burns}
+    changes |= {burn.starts_at + burn.duration for burn in flight.burns}
+    edges = sorted(
+        {arc.starts_at, starts_at, ends_at}
+        | {change for change in changes if arc.starts_at < change < ends_at}
+    )
+    settings = satkit.propsettings(
+        gravity_degree=36, abs_error=1e-6, rel_error=1e-11, enable_interp=True
+    )
+    sky = np.array([*arc.position, *arc.velocity], dtype=np.float64)
+    states: list[StationState] = []
+    for begin, end in pairwise(edges):
+        path = satkit.propagate(
+            sky,
+            satkit.time.from_unixtime(float(begin)),
+            satkit.time.from_unixtime(float(end)),
+            propsettings=settings,
+            satproperties=_forces(flight, begin),
+        )
+        sky = path.state
+        if begin >= starts_at:
+            count = math.ceil((end - begin) / _STEP)
+            moments = [begin + (end - begin) * (step / count) for step in range(count)]
+            states += [
+                _on_earth(moment, path.interp(satkit.time.from_unixtime(float(moment))))
+                for moment in moments
+            ]
+    return TrueOrbit(states=(*states, _on_earth(ends_at, sky)))
 
 
 def true_state(orbit: TrueOrbit, moment: Seconds) -> StationState:

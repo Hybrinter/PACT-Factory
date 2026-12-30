@@ -12,7 +12,7 @@ required-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-18T00:51:38.2187784Z"
+exclude-newer = "2026-12-23T16:53:54.409300498Z"
 exclude-newer-span = "P7D"
 
 [manifest]
@@ -1026,6 +1026,8 @@ dependencies = [
     { name = "pyarrow" },
     { name = "pydantic" },
     { name = "pytest" },
+    { name = "satkit" },
+    { name = "satkit-data" },
     { name = "typer" },
 ]
 
@@ -1039,6 +1041,8 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=24.0" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pytest", specifier = ">=9.1" },
+    { name = "satkit", specifier = ">=0.25" },
+    { name = "satkit-data", specifier = ">=0.9" },
     { name = "typer", specifier = ">=0.27" },
 ]
 
@@ -1543,6 +1547,30 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/4a/3c/dd60b73985aa3fbbb6f65f12eb733ed84b27107f8fd0a4af31e2e480084e/ruff-0.17.7-py3-none-win32.whl", hash = "sha256:d2527c1c60390bea5673730609244654bec120c9360071ea1b1669b95302f884", size = 10071245, upload-time = "2026-12-10T16:23:49.226Z" },
     { url = "https://files.pythonhosted.org/packages/bf/cf/b7bba7a55c40b09c01cff8fe0da5ba57a60b6033274f5c667ad29214d009/ruff-0.17.7-py3-none-win_amd64.whl", hash = "sha256:ce9915aa189ff1155a9c63b3fd65127735e7b1c7029cea164fed28e26088df3a", size = 10498656, upload-time = "2026-12-10T16:23:51.684Z" },
     { url = "https://files.pythonhosted.org/packages/9c/64/e14116aa82a3e2e5feb818f4f7d5cacc368b27b853726528218934ce5c51/ruff-0.17.7-py3-none-win_arm64.whl", hash = "sha256:cc801abca6532236c7786cb54197dad6b173157af6e4da5b48706e25e2693b9d", size = 9991573, upload-time = "2026-12-10T16:23:54.246Z" },
+]
+
+[[package]]
+name = "satkit"
+version = "0.25.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bd/8f/904e6c06567d62cb827c7185cc71bcc8957bc519dc03b7073acad98905c2/satkit-0.25.0.tar.gz", hash = "sha256:becc4a29e7ae9408122160f4cba2c0511a8ec17b79e04033e7d83813f2a77d1d", size = 1105872, upload-time = "2026-12-06T14:24:14.378Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/44/c6/e1b3174f8a6f14bcecbb3bf06be74dc6e7f8930fb688f07a15b4ae04a08a/satkit-0.25.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:4601127d2485e097eacee1961026681bb1c75f6bfb2fbc0ad2e2c47a7db6dd15", size = 3851558, upload-time = "2026-12-06T14:23:48.497Z" },
+    { url = "https://files.pythonhosted.org/packages/cd/87/21cd8906d302b7948c5080f9b8596639c489b6eee1e87e4da0503a79ab69/satkit-0.25.0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:4d28cb0430e71332591b8d0803fb049f98ed19008d1bd0f5a6cd61a3d1c88d7e", size = 4054435, upload-time = "2026-12-06T14:23:49.846Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/5e/c00c0e37d02f8d524e397119ad1934fcebec3c020648ad11268fd583ec72/satkit-0.25.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:75a10272cbd4e695808f1edeb18014f81d2b5e0ed0136168672180b679f9112a", size = 4369656, upload-time = "2026-12-06T14:23:52.011Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/28/b9e2504cced0353aa388fd4be3908fc70cd47c94f2e70fc5816c3b24a11f/satkit-0.25.0-cp312-cp312-win_amd64.whl", hash = "sha256:6ff5c0ec22c3707e666ece7aa6f00f57a04b040007f432b5f02d6666a7f1896a", size = 3862388, upload-time = "2026-12-06T14:23:53.976Z" },
+]
+
+[[package]]
+name = "satkit-data"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/a4/dcc82dd86a944161e5f18905dfcaf557583c376a67214d6d7c55f0cadc1e/satkit_data-0.9.0.tar.gz", hash = "sha256:5b64daabe9ba4776e883a354347f8e3498b6b4939e4018e38047560f79965c89", size = 104680873, upload-time = "2026-02-24T01:27:32.437Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/88/eb/02b911323a3cf974d618db3ff51f2452284087dd6ea6fc113156292b422f/satkit_data-0.9.0-py3-none-any.whl", hash = "sha256:a77aed96c99c1f3fc7c03311af79c3b922dc169975630960800eaf9a04af5c48", size = 104731692, upload-time = "2026-02-24T01:27:26.463Z" },
 ]
 
 [[package]]
