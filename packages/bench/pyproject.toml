@@ -39,7 +39,6 @@ DEP002 = [
     "pact-common",
     "pact-flight",
     "pact-ground",
-    "numpy",
     "pandas",
     "pyarrow",
     "pydantic",
