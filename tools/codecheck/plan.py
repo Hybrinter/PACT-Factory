@@ -10,11 +10,12 @@ skipped only when every changed path falls inside a proven conservative allowlis
   No test in `packages/`, `tests/` or `tools/tests/` reads these files directly; the static checks
   (`decisions`, `hardware`, `settings`, `vocabulary`, `cui`, `spelling`) validate them completely.
 - `config`: `config/*.json` (optionally alongside `metadata`). Live tests in `packages/` and
-  `tools/tests/` read these books, so Linux tests and repo invariants run while cross-platform
-  matrix, proofs, strength, packaging and audit are skipped.
+  `tools/tests/` read these books, so Ubuntu x86 tests and repo invariants run while ARM tests,
+  proofs, strength, packaging and audit are skipped.
 - `code`: `packages/*/src/**`, `packages/*/tests/**` and `tests/**` (optionally alongside
-  `metadata` or `config`). CI runs the full matrix, proofs, strength, packaging and audit; local
-  `tools/check.py` skips only isolated checker unit tests while keeping live repo-invariant tests.
+  `metadata` or `config`). CI runs Ubuntu x86 and ARM tests, proofs, strength, packaging and
+  audit; local `tools/check.py` skips only isolated checker unit tests while keeping live
+  repo-invariant tests.
 - `full`: everything else, unknown/empty diffs, `release/*` branches, `push`, `schedule` and
   `workflow_dispatch`.
 """
@@ -75,7 +76,7 @@ class Plan:
     mode: str
     tests: bool
     tool_tests: bool
-    matrix: bool
+    arm: bool
     proof: bool
     strength: bool
     package: bool
@@ -89,7 +90,7 @@ class Plan:
             ("mode", self.mode),
             ("tests", self.tests),
             ("tool_tests", self.tool_tests),
-            ("matrix", self.matrix),
+            ("arm", self.arm),
             ("proof", self.proof),
             ("strength", self.strength),
             ("package", self.package),
@@ -109,7 +110,7 @@ def full_plan(reason: str, *, strength: bool = True, deep: bool = False) -> Plan
         mode="full",
         tests=True,
         tool_tests=True,
-        matrix=True,
+        arm=True,
         proof=True,
         strength=strength,
         package=True,
@@ -136,7 +137,7 @@ def choose(changed: set[str] | None, *, target: str = "main", event: str = "pull
             mode="metadata",
             tests=False,
             tool_tests=False,
-            matrix=False,
+            arm=False,
             proof=False,
             strength=False,
             package=False,
@@ -149,20 +150,20 @@ def choose(changed: set[str] | None, *, target: str = "main", event: str = "pull
             mode="config",
             tests=True,
             tool_tests=False,
-            matrix=False,
+            arm=False,
             proof=False,
             strength=False,
             package=False,
             audit=False,
             deep=False,
-            reason="only settings books/metadata changed; running live config tests on Linux",
+            reason="only settings books/metadata changed; running live config tests on Ubuntu",
         )
     elif all(scope.is_any(path, (*METADATA_ONLY, *CONFIG_ONLY, *CODE_ONLY)) for path in changed):
         chosen = Plan(
             mode="code",
             tests=True,
             tool_tests=False,
-            matrix=True,
+            arm=True,
             proof=True,
             strength=True,
             package=True,

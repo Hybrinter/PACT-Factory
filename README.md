@@ -38,7 +38,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 | Known vulnerabilities | `uv export -q --all-packages --all-extras --no-emit-workspace -o audit.txt && uv run pip-audit --disable-pip -r audit.txt` |
 
 [CI](.github/workflows/ci.yml) runs all of these on every pull request and daily, with the tests on
-Linux x86, Linux ARM and Windows. It also installs each built package by itself. The comparison with
+Linux x86 and Linux ARM. It also installs each built package by itself. The comparison with
 `main` has [its own workflow](.github/workflows/guard.yml). It blocks merge if a pull request
 changes something protected, until you add the label for it: `checker-change`, `decision-change`,
 `vocabulary-change`, `unit-change`, `acceptance-change`, `config-change`, `flight-change`,

@@ -23,7 +23,7 @@ def test_metadata_only_changes_skip_heavy_jobs(paths: set[str]) -> None:
         (
             chosen.tests,
             chosen.tool_tests,
-            chosen.matrix,
+            chosen.arm,
             chosen.proof,
             chosen.strength,
             chosen.package,
@@ -40,7 +40,7 @@ def test_config_only_changes_run_live_tests_only() -> None:
     assert not any(
         (
             chosen.tool_tests,
-            chosen.matrix,
+            chosen.arm,
             chosen.proof,
             chosen.strength,
             chosen.package,
@@ -53,7 +53,7 @@ def test_package_code_changes_run_all_shipped_checks_and_skip_isolated_tool_test
     chosen = plan.choose({"packages/flight/src/pact/flight/motion/limits.py", "docs/design.md"})
     assert chosen.mode == "code"
     assert all(
-        (chosen.tests, chosen.matrix, chosen.proof, chosen.strength, chosen.package, chosen.audit)
+        (chosen.tests, chosen.arm, chosen.proof, chosen.strength, chosen.package, chosen.audit)
     )
     assert chosen.tool_tests is False
     assert chosen.deep is False
@@ -84,7 +84,7 @@ def test_shared_tooling_or_unknown_changes_run_full_suite(paths: set[str] | None
         (
             chosen.tests,
             chosen.tool_tests,
-            chosen.matrix,
+            chosen.arm,
             chosen.proof,
             chosen.strength,
             chosen.package,
@@ -96,11 +96,11 @@ def test_shared_tooling_or_unknown_changes_run_full_suite(paths: set[str] | None
 def test_release_branches_and_non_pr_events_always_run_conservatively() -> None:
     release = plan.choose({"hardware/payload.toml"}, target="release/0.0")
     assert release.mode == "full"
-    assert all((release.tests, release.proof, release.matrix))
+    assert all((release.tests, release.proof, release.arm))
 
     pushed = plan.choose({"hardware/payload.toml"}, event="push")
     assert pushed.mode == "full"
-    assert all((pushed.tests, pushed.matrix, pushed.proof))
+    assert all((pushed.tests, pushed.arm, pushed.proof))
     assert not pushed.strength
     assert not pushed.deep
 
