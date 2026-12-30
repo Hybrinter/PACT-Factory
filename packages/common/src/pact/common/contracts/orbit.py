@@ -56,8 +56,10 @@ class Velocity:
 class Attitude:
     """How our experiment is turned away from flying level.
 
-    Level means: forward along `Velocity`, right to starboard, down to the center of the
-    Earth. Turn by `yaw`, then `pitch`, then `roll`, each about the axes that the last turn left.
+    Level means: down to the center of the Earth, right to starboard, square to the orbit, and
+    forward square to both. So forward is the level part of `Velocity`, which climbs or sinks by up
+    to about 0.1 degrees. Turn by `yaw`, then `pitch`, then `roll`, each about the axes that the
+    last turn left.
 
     Attributes:
         yaw: About the down axis; positive turns the nose to starboard.
