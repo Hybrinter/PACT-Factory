@@ -27,8 +27,8 @@ status = "open"
 date = 2026-12-29
 question = """
 The simulated cameras have simple noise: from the light, the readout, warmth, uneven pixels and a
-few broken ones. What do radiation, a drifting focus, stray light and dirt add over time, and how much
-does each matter for finding plumes?"""
+few broken ones. What do radiation, a drifting focus, stray light and dirt add over time, and how
+much does each matter for finding plumes?"""
 why = """
 If the real images are worse than the simulated ones, the model finds fewer plumes in orbit than in
 every test before."""
