@@ -158,17 +158,18 @@ source = "owner: answer of 2026-12-30"
 date = 2026-12-30
 
 [attitude.pitch]
-value = "Corrected by the facility, so the experiment is level in normal flight"
+value = "The mount is turned by a fixed angle, so that the median pitch of our experiment is 0"
 unit = "none"
 reason = """
-The station itself flies nose-down. Our experiment does not: 45 degrees off nadir on the gimbal is
-45 degrees off nadir, towards ram."""
+The station itself flies nose-down. With the mount, 45 degrees off nadir on the gimbal is about 45
+degrees off nadir, towards ram. A fixed turn cannot follow the station, so all changes around the
+median still reach us (TRK-018)."""
 
 [attitude.remaining]
 status = "open"
 question = """
-Which angle does the facility correct, how exactly, and does it correct yaw and roll too? The
-station's pitch changes by a few degrees from day to day, which a fixed mounting cannot follow."""
+How large is the fixed angle, and how exact? Does the mount correct yaw too? The station flies about
+3.5 degrees to port, which moves the view 26 km sideways when looking 45 degrees off nadir."""
 
 [data]
 what = "The link to the ground"

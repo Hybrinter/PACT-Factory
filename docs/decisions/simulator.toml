@@ -73,17 +73,28 @@ date = 2026-12-30
 decision = """
 The library satkit computes it, with gravity to degree 36, Sun, Moon and drag from observed space
 weather. Drag and the size of each reboost are fitted, so that the orbit meets the positions that
-NASA published. Tests compare satkit with other programs."""
+NASA published. Tests compare the result with these positions."""
 why = """
 A circle was up to 17 km off within a day. Nyx has a license that does not suit ours, and no
 package for ARM. The drag has to be fitted, because no model knows the air density well enough."""
 
 [SIM-008]
-title = "Which published orbit data and attitude may the simulator replay?"
+title = "May the simulator replay the published orbit data?"
 status = "open"
 date = 2026-12-30
 question = """
-The payload should get the orbit data that was published on each day, and fly with the recorded
-attitude of the station. Do the terms of Space-Track and of MAXI, whose files hold that attitude,
-allow both in a public repository?"""
+The payload should get the orbit data that was published on each day. Do the terms of Space-Track
+allow that in a public repository?"""
 why = "If not, simulated data with the same errors takes their place."
+
+[SIM-009]
+title = "The simulated experiment turns as the station really turned"
+status = "settled"
+date = 2026-12-30
+decision = """
+The attitude that MAXI recorded on the station is replayed, tail-first flight included. The fixed
+turn of the facility takes out the median pitch of these months, 6.13 degrees. Yaw and roll stay."""
+why = """
+The pitch changes in steps, not in a regular swing that a formula could describe. JAXA allows the
+data to be copied and changed if it is named as the source."""
+revisit = "Aegis tells the real angles of the mounting."
