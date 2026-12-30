@@ -66,6 +66,14 @@ def test_the_flight_uses_its_own_tables_only(tmp_path: Path) -> None:
     assert satkit.utils.datadir() == str(Path(satkit_data.__file__).with_name("data"))
 
 
+def test_a_minute_of_flight_has_three_states_along_its_way() -> None:
+    starts_at = Seconds(nasa_positions()[-2][0])
+    states = fly(starts_at, starts_at + MINUTE).states
+    assert [float(state.valid_at - starts_at) for state in states] == [0, 30, 60]
+    way = [np.linalg.norm(place(state) - place(states[0])) for state in states]
+    assert way == pytest.approx([0, 220e3, 440e3], abs=10e3)
+
+
 def test_the_orbit_covers_the_mission_in_short_steps(around_the_reboost: TrueOrbit) -> None:
     orbit = around_the_reboost
     moments = [float(state.valid_at) for state in orbit.states]
