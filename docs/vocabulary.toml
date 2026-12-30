@@ -16,6 +16,10 @@ means = "What the receiver says about parcels that it was asked about: stored, m
 not = "A command's reply. Here, stored means that the whole parcel is safe on the receiver's drive."
 retired = ["receipt"]
 
+[carrier]
+means = "The TAMU-SPIRIT facility of Aegis, outside on the station. It holds our experiment, powers it and connects it to the ground."
+not = "ELC-3, the platform of the station that the carrier itself is mounted on."
+
 [courier]
 means = "The flight process that owns the link to the ground: commands, uploads and downlink."
 
@@ -34,6 +38,10 @@ not = "Initialization, which checks the whole payload after a start."
 [disturbance]
 means = "A failure that the payload gets over by itself, without leaving its mode. The ground hears of it."
 not = "A fault, which ends every mode that it matters to."
+
+[elc_3]
+means = "EXPRESS Logistics Carrier 3, a platform outside on the station. TAMU-SPIRIT is mounted at its site 3."
+not = "The carrier, which in this repository always means TAMU-SPIRIT."
 
 [encounter]
 means = "Following whatever plumes are in the image, from the first detection until the gimbal reaches the exit angle or all plumes are lost."
@@ -73,6 +81,10 @@ not = "The label of a parcel, which holds only the format, the kind, the time an
 [motion]
 means = "The flight process that alone commands the gimbal, decides the mode and carries out a stow."
 not = "Movement in general, as in the entry for safe mode."
+
+[nadir_1]
+means = "Our mounting location on TAMU-SPIRIT, also written N1."
+not = "Nadir, the direction straight down to the Earth."
 
 [observer]
 means = "The flight process that takes images, runs the model and decides where to look."

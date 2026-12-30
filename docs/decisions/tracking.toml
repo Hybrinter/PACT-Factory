@@ -194,13 +194,13 @@ Tail-first flight can last most of a day. Does Aegis send the schedule or the at
 ground uploads such periods in advance, how long before, and what if one changes at short notice?"""
 
 [TRK-018]
-title = "How does the prediction account for the changing pitch?"
+title = "How does the attitude get into the payload, as the orbit data does?"
 status = "open"
 date = 2026-12-30
 question = """
-The mount makes only the median pitch zero. Around it, the pitch steps by up to 3 degrees, for hours
-to weeks. Does the payload measure it, get it from the station or the ground, or work it out from
-its own images?"""
+The ground uploads the published orbit data (TLEs). What does it upload for the attitude: from which
+source, in which form, how far ahead, and how old may it be? Tail-first flight may come the same way
+(TRK-017)."""
 why = """
-At 45 degrees off nadir, 1 degree moves the view by 16 km. From February to July 2026, the pitch was
-more than that away for 41% of the time. Decide this with the predictor. See also TRK-004."""
+The mount only makes the median pitch zero. Around it, the pitch steps by up to 3 degrees, for hours
+to weeks. At 45 degrees off nadir, 1 degree moves the view by 16 km. See also TRK-004."""

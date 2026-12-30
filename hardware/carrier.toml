@@ -151,14 +151,29 @@ value = 4.7
 unit = "Grms"
 reason = "At launch, packed in foam (Figure 14). Aegis shakes the carrier in all three axes."
 
+[place]
+what = "Where on the station our experiment is mounted"
+status = "settled"
+source = "owner: answer of 2026-12-30"
+date = 2026-12-30
+
+[place.on_the_carrier]
+value = "Nadir 1 (N1) of TAMU-SPIRIT"
+unit = "none"
+
+[place.of_the_carrier]
+value = "Site 3 of ELC-3 (EXPRESS Logistics Carrier 3)"
+unit = "none"
+reason = "In this repository, the carrier is always TAMU-SPIRIT, never ELC-3."
+
 [attitude]
-what = "How the facility holds our experiment against the direction of flight"
+what = "How the carrier holds our experiment against the direction of flight"
 status = "settled"
 source = "owner: answer of 2026-12-30"
 date = 2026-12-30
 
 [attitude.pitch]
-value = "The mount is turned by a fixed angle, so that the median pitch of our experiment is 0"
+value = "The mount has a fixed turn against ELC-3 that makes our median pitch 0"
 unit = "none"
 reason = """
 The station itself flies nose-down. With the mount, 45 degrees off nadir on the gimbal is about 45
