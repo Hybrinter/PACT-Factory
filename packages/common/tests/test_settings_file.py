@@ -5,7 +5,7 @@ import math
 import re
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from pact.common.contracts.units import Radians, Seconds
@@ -91,16 +91,19 @@ def test_the_layout_tells_names_and_units_but_not_order_or_values() -> None:
 
 
 @given(gap=FINITE, angle=FINITE)
+@example(gap=0.0, angle=5e-324)
 def test_a_card_holds_the_values_in_the_units_of_formulas(gap: float, angle: float) -> None:
     made = make_card(book(entry(gap), entry(angle, "deg")), read_pair, Purpose.FLIGHT)
     assert read_card(made, read_pair, allow_test=False) == (gap, math.radians(angle))
     rate = make_card(book(entry(gap), entry(angle, "deg/s")), read_pair, Purpose.FLIGHT)
     assert rate == made
-    assert make_card(book(entry(gap), entry(angle, "rad")), read_pair, Purpose.FLIGHT) == (
-        made.replace(json.dumps(math.radians(angle)).encode(), json.dumps(angle).encode())
-        if angle
-        else made
+    in_radians = json.loads(
+        make_card(book(entry(gap), entry(angle, "rad")), read_pair, Purpose.FLIGHT)
     )
+    assert in_radians["settings"].pop("a.b.angle") == angle
+    in_degrees = json.loads(made)
+    del in_degrees["settings"]["a.b.angle"]
+    assert in_radians == in_degrees
 
 
 def test_a_card_looks_like_this() -> None:
