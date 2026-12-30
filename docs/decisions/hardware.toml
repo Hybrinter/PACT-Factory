@@ -307,3 +307,22 @@ loads?"""
 why = """
 Without blocking or testing VBUS, a camera could draw from VDD_5V_SYS or stay partly powered
 through the control port, preventing a clean reset."""
+
+[HAR-027]
+title = "Flight code reaches hardware only through one set of interfaces"
+status = "settled"
+date = 2026-12-30
+decision = """
+This is our hardware abstraction layer (HAL). It has an interface each for the clock, cameras,
+gimbal, drives and link. The real ones are in `flight.drivers`, except the drives' in `common` and
+the link's in its private repository. The simulated ones are in `bench`. The code that starts a
+process passes them in."""
+why = """
+The same flight code then runs in simulation and in orbit, and can be built before the hardware
+arrives. A part can be replaced without changing the code that uses it."""
+code = [
+    "pact.common.contracts.devices",
+    "pact.common.folder.Folder",
+    "pact.flight.drivers",
+    "pact.bench.world",
+]

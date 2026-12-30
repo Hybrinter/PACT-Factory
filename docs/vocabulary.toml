@@ -11,6 +11,11 @@
 means = "The fixed point on the ground where the first detection of an encounter placed its plumes. The orbit predicts the angle towards it."
 not = "The aim, which moves away from it as images show where the plumes really are."
 
+[answer]
+means = "What the receiver says about parcels that it was asked about: stored, missing with the gaps, or refused."
+not = "A command's reply. Here, stored means that the whole parcel is safe on the receiver's drive."
+retired = ["receipt"]
+
 [courier]
 means = "The flight process that owns the link to the ground: commands, uploads and downlink."
 
@@ -61,6 +66,10 @@ not = "The start of the payload, which leads to safe mode and waits there."
 [matched_pair]
 means = "One visible and one SWIR frame of the same scene, exposed at the same moment."
 
+[metadata]
+means = "What has to be known about a file, sealed with it in a parcel. Its content depends on the kind of data (DAT-025)."
+not = "The label of a parcel, which holds only the format, the kind, the time and the length of the metadata."
+
 [motion]
 means = "The flight process that alone commands the gimbal, decides the mode and carries out a stow."
 not = "Movement in general, as in the entry for safe mode."
@@ -73,6 +82,15 @@ means = "The angle from straight down (0) towards the direction of flight (90 de
 unit = "Radians"
 retired = ["gimbal_elevation", "gimbal_pitch", "look_angle"]
 
+[parcel]
+means = "One file and its metadata, sealed together with one digest. Whatever has to arrive complete travels as one."
+not = "A message. Commands, replies and health reports are short messages and no parcels."
+
+[piece]
+means = "Some bytes of a sealed parcel, small enough for one message."
+not = "A tile, which is a part of an image."
+retired = ["file_chunk"]
+
 [plume_mask]
 means = "Which pixels of an image the model believes show a plume."
 retired = ["plume_segmentation", "segmentation_mask"]
@@ -80,6 +98,10 @@ retired = ["plume_segmentation", "segmentation_mask"]
 [plume_region]
 means = "Connected pixels of a plume mask, with a center and a size."
 not = "A plume. One plume can show as several regions, and a region can be false."
+
+[question]
+means = "Asks the receiver which bytes of a parcel it still needs. The sender repeats it until the parcel is stored."
+not = "An open question in a decision."
 
 [ram]
 means = "The direction in which the station flies: 90 degrees off nadir."

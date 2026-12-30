@@ -14,6 +14,7 @@ what they share.
 | `common` | `contracts` | Units, records, messages, configuration and device interfaces |
 | | `imaging` | Calibrating, aligning, checking and compressing images |
 | | `vision` | Running the model, and finding plumes in its output |
+| | `transfers.py` | Sending and receiving parcels, on the payload and the ground |
 | | `folder.py` | Named files in a folder, for the payload's drives and the ground |
 | | `settings_file.py` | Making a settings card from a book, and reading it |
 | | `software.py` | Naming exactly the software that flies |
@@ -69,10 +70,12 @@ orbit.
   and the check `hardware` or `settings` compares them.
 - **Decisions** are functions without devices or memory, such as `motion.loop.decide`, so that they
   can be proven for every input.
-- **Device interfaces** go in `common.contracts`, real devices in `flight.drivers`, and simulated ones
-  in `bench`.
+- **Device interfaces**, our hardware abstraction layer (HAL, HAR-027), go in `common.contracts`, real
+  devices in `flight.drivers`, and simulated ones in `bench`.
 - **The link to the carrier** is confidential and has its own private repository. Only an invented
   stand-in belongs here.
+- **Whatever has to arrive complete** travels between payload and ground as a parcel, one file with its
+  metadata (DAT-026). How each kind of data becomes one is still open (DAT-025).
 - **Images, datasets, trained models and test evidence** stay out of git.
 - **Dependencies** are declared by the package that imports them. Changing a package's tool
   settings or `uv.lock` tool versions triggers `checker-change`. The initial set comes from the

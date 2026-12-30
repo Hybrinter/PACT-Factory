@@ -1,4 +1,4 @@
-"""Choosing which images to send. `pact.common.contracts.sending` then sees each one through."""
+"""Choosing which images to send. Each one then travels as a parcel."""
 
 from pact.common.contracts.configuration import StorageSettings
 from pact.common.contracts.units import Unitless
