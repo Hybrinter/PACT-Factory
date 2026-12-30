@@ -52,7 +52,6 @@ from codecheck.scope import is_any, nearest
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
-CONTRACT = ".factory/repo.yaml"  # legacy fallback for older branches and release/0.0
 POLICY = "pyproject.toml"
 LOCK = "uv.lock"
 WORKFLOWS = (".github/workflows/*.yml", ".github/workflows/*.yaml")
@@ -331,7 +330,7 @@ def settings(path: str, old: str, new: str) -> Iterator[str]:
     """Compare a settings file, unless the path is not one."""
     if PurePosixPath(path).name == "pyproject.toml":
         read = tool_settings
-    elif path == CONTRACT or is_any(path, WORKFLOWS):
+    elif is_any(path, WORKFLOWS):
         read = yaml_settings
     else:
         return
@@ -444,7 +443,7 @@ def watched(path: str, old: str | None, new: str | None) -> Iterator[str]:
 
 
 def policy(files: Files, key: str) -> set[str]:
-    """Read a guard policy list from pyproject.toml, falling back to .factory/repo.yaml."""
+    """Read a guard policy list from `[tool.codecheck]` in pyproject.toml, failing closed."""
     if text := files.get(POLICY, ""):
         tool = tomllib.loads(text).get("tool", {})
         codecheck = tool.get("codecheck", {}) if isinstance(tool, dict) else {}
@@ -453,14 +452,7 @@ def policy(files: Files, key: str) -> set[str]:
             if not found:
                 raise ValueError(f"{POLICY}: tool.codecheck.{key} is empty")
             return found
-    if text := files.get(CONTRACT, ""):
-        contract = yaml_settings(text)
-        if (key,) in contract:
-            found = entries(contract[(key,)])
-            if not found:
-                raise ValueError(f"{CONTRACT}: {key} is empty")
-            return found
-    raise ValueError(f"`{key}` is missing from {POLICY} and {CONTRACT}")
+    raise ValueError(f"`{key}` is missing from [tool.codecheck] in {POLICY}")
 
 
 def suppressions(path: str, old: str | None, new: str, banned: set[str]) -> Iterator[str]:

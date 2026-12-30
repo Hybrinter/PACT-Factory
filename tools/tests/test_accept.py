@@ -351,24 +351,11 @@ def test_statuses_and_labels_are_read_across_pages(
     assert accepted.says()["guard"].startswith("error")
 
 
-def test_approvers_fall_back_to_legacy_factory_contract_and_fail_closed(pull: PullRequest) -> None:
+def test_missing_approvers_in_pyproject_fails_closed(pull: PullRequest) -> None:
     pull.git("switch", "--quiet", "--detach", "origin/main")
     (pull.root / "pyproject.toml").write_text(
         '[tool.codecheck]\nforbid_added = ["#.*noqa"]\n', encoding="utf-8"
     )
-    legacy = pull.root / ".factory/repo.yaml"
-    legacy.parent.mkdir(parents=True, exist_ok=True)
-    legacy.write_text(f"approvers: [{OWNER}]\n", encoding="utf-8")
-    pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
-    pull.git("switch", "--quiet", "work")
-    pull.git("reset", "--hard", "origin/main")
-    pull.head = pull.git("rev-parse", "HEAD")
-    pull.push(plan=NEW_PLAN)
-    pull.label(DECISION.label, OWNER)
-    assert pull.says()["guard"] == "success: Accepted: decision-guard"
-
-    pull.git("switch", "--quiet", "--detach", "origin/main")
-    legacy.unlink()
     pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
     pull.git("switch", "--quiet", "work")
     assert pull.happen("reopened") == 2

@@ -15,7 +15,6 @@ from codecheck import guard
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS = "pyproject.toml"
-CONTRACT = ".factory/repo.yaml"
 CI = ".github/workflows/ci.yml"
 RULES = "tools/codecheck/rules.py"
 TESTS = "tools/tests/test_rules.py"
@@ -112,7 +111,7 @@ def edit(path: str, old: str, new: str) -> list[str]:
             "New` was added",
         ),
         (CI, "check.py --static", "check.py --static || true", "Every static check run` changed"),
-        (CI, "package, audit, strength]", "package, strength]", "lost `audit`"),
+        (CI, "package, audit, strength, deep]", "package, strength, deep]", "lost `audit`"),
         (
             CI,
             "@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -572,14 +571,12 @@ def test_report_mode_lists_needed_labels_as_notes_without_failing(
     assert guard.main(["main"]) == 1
 
 
-def test_policy_reads_pyproject_falls_back_to_factory_and_fails_closed() -> None:
+def test_policy_reads_pyproject_and_fails_closed() -> None:
     assert guard.policy({SETTINGS: MINIMAL_POLICY}, "forbid_added") == {"#.*noqa"}
-    legacy = {SETTINGS: "", CONTRACT: "forbid_added:\n  - '#.*noqa'\n"}
-    assert guard.policy(legacy, "forbid_added") == {"#.*noqa"}
     for empty in (
-        {SETTINGS: "", CONTRACT: ""},
-        {SETTINGS: "[tool.codecheck]\nforbid_added = []\n", CONTRACT: legacy[CONTRACT]},
-        {SETTINGS: "", CONTRACT: "forbid_added: []\n"},
+        {SETTINGS: ""},
+        {SETTINGS: "[tool.codecheck]\nforbid_added = []\n"},
+        {SETTINGS: "[tool.codecheck]\n"},
     ):
         with pytest.raises(ValueError, match="forbid_added"):
             guard.policy(empty, "forbid_added")
