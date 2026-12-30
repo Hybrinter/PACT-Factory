@@ -125,7 +125,6 @@ def _settings(duration: Seconds) -> satkit.propsettings:
     """Choose how to compute a stretch of the flight."""
     settings = satkit.propsettings(
         gravity_degree=36,
-        abs_error=1e-6,
         rel_error=1e-11,
         gj_step_seconds=float(_STEP),
         enable_interp=True,
