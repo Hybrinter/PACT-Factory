@@ -173,3 +173,22 @@ question = """
 Dead time and lag are assumed to be about 0.04 s each. Measure both on the bench with the payload
 mounted, and how old the encoder's readings are. If together they exceed about 0.5 s, they have to
 become states of the LQR."""
+
+[TRK-016]
+title = "The payload stows while the station flies in another attitude"
+status = "settled"
+date = 2026-12-30
+decision = """
+If the station leaves its normal attitude, for example flying tail first around a reboost, the
+payload is stowed and does not observe. It starts again after the station is back."""
+why = """
+The cameras would look backwards or past the ground ahead, and the predicted angles would be wrong.
+Observing in such an attitude can come later, if the lost time matters."""
+
+[TRK-017]
+title = "How does the payload learn that the station leaves its normal attitude?"
+status = "open"
+date = 2026-12-30
+question = """
+Tail-first flight can last most of a day. Does Aegis send the schedule or the attitude? If the
+ground uploads such periods in advance, how long before, and what if one changes at short notice?"""

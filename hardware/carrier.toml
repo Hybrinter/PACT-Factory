@@ -151,6 +151,25 @@ value = 4.7
 unit = "Grms"
 reason = "At launch, packed in foam (Figure 14). Aegis shakes the carrier in all three axes."
 
+[attitude]
+what = "How the facility holds our experiment against the direction of flight"
+status = "settled"
+source = "owner: answer of 2026-12-30"
+date = 2026-12-30
+
+[attitude.pitch]
+value = "Corrected by the facility, so the experiment is level in normal flight"
+unit = "none"
+reason = """
+The station itself flies nose-down. Our experiment does not: 45 degrees off nadir on the gimbal is
+45 degrees off nadir, towards ram."""
+
+[attitude.remaining]
+status = "open"
+question = """
+Which angle does the facility correct, how exactly, and does it correct yaw and roll too? The
+station's pitch changes by a few degrees from day to day, which a fixed mounting cannot follow."""
+
 [data]
 what = "The link to the ground"
 status = "settled"

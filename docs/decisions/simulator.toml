@@ -53,3 +53,37 @@ question = """
 For now they keep one temperature, and nothing limits how long they take images. How do the results
 of the thermal model get into the simulator, and which of its cases should every mission survive?"""
 why = "Without them, no simulated mission tests what the payload does with a hot camera (HAR-003)."
+
+[SIM-006]
+title = "The simulator replays February to July 2026"
+status = "settled"
+date = 2026-12-30
+decision = """
+Simulated missions take place from 1 February to 31 July 2026, as if PACT had been launched then.
+Orbit, reboosts, space weather and attitude follow what happened to the station. Where a record is
+missing or may not be used, a simulated one replaces it."""
+why = """
+The real launch is expected in a February. The data exist, no major storm lasted, and all five
+reboosts were announced. So results can be compared with what really happened."""
+
+[SIM-007]
+title = "The true orbit comes from satkit and follows NASA's positions"
+status = "settled"
+date = 2026-12-30
+decision = """
+The library satkit computes it, with gravity to degree 36, Sun, Moon and drag from observed space
+weather. Drag and the size of each reboost are fitted, so that the orbit meets the positions that
+NASA published. Tests compare satkit with other programs."""
+why = """
+A circle was up to 17 km off within a day. Nyx has a license that does not suit ours, and no
+package for ARM. The drag has to be fitted, because no model knows the air density well enough."""
+
+[SIM-008]
+title = "Which published orbit data and attitude may the simulator replay?"
+status = "open"
+date = 2026-12-30
+question = """
+The payload should get the orbit data that was published on each day, and fly with the recorded
+attitude of the station. Do the terms of Space-Track and of MAXI, whose files hold that attitude,
+allow both in a public repository?"""
+why = "If not, simulated data with the same errors takes their place."
