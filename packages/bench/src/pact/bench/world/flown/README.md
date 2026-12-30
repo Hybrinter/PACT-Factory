@@ -6,7 +6,7 @@ radio noise up to 40 days before and after it.
 
 | File | What it is | From |
 | --- | --- | --- |
-| `flight.toml` | The orbit at 50 moments, the drag between them, and five reboosts | Computed by us, see below |
+| `flight.toml` | The orbit at 48 moments, the drag after each, and five reboosts | Computed by us, see below |
 | `weather.txt` | Activity of the Sun (F10.7) and of the magnetic field (Kp, ap), as measured | [GFZ Potsdam](https://kp.gfz.de/en/data), CC BY 4.0 |
 | `attitude.csv` | How the station was turned: yaw, pitch and roll away from flying level, in degrees | [MAXI](https://heasarc.gsfc.nasa.gov/docs/maxi/), ISAS/JAXA, changed by us, see below |
 | `earth_orientation.txt` | How the Earth was turned (UT1 and polar motion) | IERS and U.S. Naval Observatory, `finals2000A` |
@@ -23,6 +23,8 @@ NASA's flight control publishes where the station is every few days. The first p
 these files is close to a measurement, the rest is a forecast. The flight between 51 first positions
 was computed with the same forces as in `orbit.py`. One drag for each part, and the strength and
 direction of each reboost, were then adjusted until one flight without jumps came closest to all 51.
+Four of them lie outside the six months, so that the fit holds up to both ends. The two parts that
+begin after July are left out of the file.
 NASA announced the times of the reboosts. Only the positions show that they took place, and how
 strong they were.
 
