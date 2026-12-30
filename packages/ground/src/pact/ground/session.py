@@ -6,7 +6,7 @@ from pact.common.contracts.commands import Command
 from pact.common.contracts.devices import Clock, Link, Storage
 from pact.common.contracts.health_report import HealthReport
 from pact.common.contracts.messages import EncounterReport
-from pact.common.contracts.transfers import Content
+from pact.common.contracts.parcels import Parcel
 from pact.ground.catalogue import Entry
 from pact.ground.commands import SentCommand
 
@@ -64,24 +64,22 @@ class GroundSession:
         """
         raise NotImplementedError
 
-    def upload(self, content: Content, name: str, data: bytes) -> str:
-        """Queue a file. It may take many days.
+    def upload(self, parcel: Parcel) -> str:
+        """Queue a file with its metadata. It may take many days.
 
         Args:
-            content: What the file is for; images and logs only come down.
-            name: By which a later command can refer to it.
-            data: The whole file.
+            parcel: Of any kind that the payload can use.
 
         Returns:
-            The transfer's id.
+            The parcel's id.
 
         Raises:
-            ValueError: If the file is empty, or of a kind that only comes down.
+            ValueError: If the parcel cannot be sealed, or only comes down.
         """
         raise NotImplementedError
 
     def step(self) -> None:
-        """Read everything that has arrived, answer with receipts, and send what the budget allows.
+        """Read everything that has arrived, answer about parcels, and send what the budget allows.
 
         A damaged message is dropped, because the payload will send its content again.
 

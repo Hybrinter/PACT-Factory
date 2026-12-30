@@ -173,6 +173,9 @@ class Storage(Protocol):
     def write(self, name: str, data: bytes) -> None:
         """Save a file so that a power cut leaves either all of it or the former state.
 
+        Once this returns, the file outlasts a power cut. The other side may delete its original
+        because of that (DAT-002).
+
         Args:
             name: Replaces a file that already has it.
             data: The whole content.
