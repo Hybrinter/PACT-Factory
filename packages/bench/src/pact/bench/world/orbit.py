@@ -188,7 +188,7 @@ def fly(starts_at: Seconds, ends_at: Seconds) -> TrueOrbit:
         if end > starts_at:
             first = max(begin, starts_at)
             count = math.ceil((end - first) / _STEP)
-            moments = [first + (end - first) * (step / count) for step in range(count)]
+            moments = (first + (end - first) * (step / count) for step in range(count))
             states += [
                 _on_earth(
                     moment,
