@@ -4,8 +4,14 @@ The simulated station repeats the real flight from February to July 2026 (SIM-00
 computes it from the gravity of the uneven Earth, the Sun, the Moon and the tides, the drag in the
 air of that day, and the reboosts (SIM-007). The files in `flown/` hold what was measured then.
 
+Every mission stops the computation at the same moments, so that all of them follow one flight. That
+is why `fly` begins with the part before the mission.
+
 Only this module uses `satkit`. It keeps the measured data in tables that the whole process shares,
 so nothing else may fill them.
+
+`_SHORTEST` keeps the states apart: `satkit` counts time in microseconds, in which the station moves
+by 8 mm, and that would spoil the speed between two states that are very close.
 
 `_TYPICAL_DRAG` is the drag coefficient of the station times its area by its mass, in m^2/kg.
 """
@@ -35,6 +41,7 @@ from pact.common.contracts.units import (
 
 _FLOWN = Path(__file__).with_name("flown")
 _STEP = Seconds(30.0)
+_SHORTEST = Seconds(1.0)
 _TYPICAL_DRAG = 0.0068
 
 
@@ -43,7 +50,7 @@ class TrueOrbit:
     """How the station flies during one mission.
 
     Attributes:
-        states: At least two, in order of time and at most 30 seconds apart. Each attitude is
+        states: At least two, in order of time and at most 31 seconds apart. Each attitude is
             that of our experiment, with the fixed turn of the mount in it.
     """
 
@@ -134,17 +141,18 @@ def fly(starts_at: Seconds, ends_at: Seconds) -> TrueOrbit:
         The orbit from the first moment to the last.
 
     Raises:
-        ValueError: If the mission does not lie within February to July 2026, or has no duration.
+        ValueError: If the mission does not lie within February to July 2026, or is shorter than a
+            second.
     """
     flight = _flight()
-    if not flight.starts_at <= starts_at < ends_at <= flight.ends_at:
-        raise ValueError(f"cannot fly from {starts_at} to {ends_at}: only February to July 2026")
+    if not flight.starts_at <= starts_at <= ends_at - _SHORTEST <= flight.ends_at - _SHORTEST:
+        raise ValueError(f"no flight of a second or more from {starts_at} to {ends_at}")
     arc = flight.arcs[bisect_right(flight.arcs, starts_at, key=lambda arc: arc.starts_at) - 1]
     changes = {after.starts_at for after in flight.arcs}
     changes |= {burn.starts_at for burn in flight.burns}
     changes |= {burn.starts_at + burn.duration for burn in flight.burns}
     edges = sorted(
-        {arc.starts_at, starts_at, ends_at}
+        {arc.starts_at, ends_at}
         | {change for change in changes if arc.starts_at < change < ends_at}
     )
     settings = satkit.propsettings(
@@ -160,15 +168,25 @@ def fly(starts_at: Seconds, ends_at: Seconds) -> TrueOrbit:
             propsettings=settings,
             satproperties=_forces(flight, begin),
         )
-        sky = path.state
-        if begin >= starts_at:
-            count = math.ceil((end - begin) / _STEP)
-            moments = [begin + (end - begin) * (step / count) for step in range(count)]
+        if end > starts_at:
+            first = max(begin, starts_at)
+            count = math.ceil((end - first) / _STEP)
+            moments = [first + (end - first) * (step / count) for step in range(count)]
             states += [
-                _on_earth(moment, path.interp(satkit.time.from_unixtime(float(moment))))
+                _on_earth(
+                    moment,
+                    sky
+                    if moment == begin
+                    else path.interp(satkit.time.from_unixtime(float(moment))),
+                )
                 for moment in moments
             ]
-    return TrueOrbit(states=(*states, _on_earth(ends_at, sky)))
+        sky = path.state
+    first, *others = states
+    apart = [
+        state for state in others if starts_at + _SHORTEST <= state.valid_at <= ends_at - _SHORTEST
+    ]
+    return TrueOrbit(states=(first, *apart, _on_earth(ends_at, sky)))
 
 
 def true_state(orbit: TrueOrbit, moment: Seconds) -> StationState:

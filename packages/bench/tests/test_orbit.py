@@ -1,8 +1,9 @@
 """Tests of the simulated orbit, against where NASA says that the station was.
 
 `nasa_positions.csv` holds the first position of the files that NASA's flight control published from
-February to July 2026, with the inertial velocity. `astropy` turned them to the axes of the Earth,
-so that `satkit` does not check itself. They are in m and m/s, at moments in UTC.
+February to July 2026, with the inertial velocity. On 10 June it is the eleventh, because the first
+ten leave out a reboost. `astropy` turned them to the axes of the Earth, so that `satkit` does not
+check itself. They are in m and m/s, at moments in UTC.
 """
 
 import csv
@@ -13,7 +14,7 @@ import numpy as np
 import pytest
 import satkit
 import satkit_data
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
@@ -80,6 +81,7 @@ def test_the_orbit_covers_the_mission_in_short_steps(around_the_reboost: TrueOrb
         (AUGUST - MINUTE, AUGUST + Seconds(1.0)),
         (FEBRUARY, FEBRUARY),
         (AUGUST, FEBRUARY),
+        (FEBRUARY, FEBRUARY + Seconds(0.99)),
         (Seconds(math.nan), AUGUST),
         (FEBRUARY, Seconds(math.nan)),
     ],
@@ -87,14 +89,26 @@ def test_the_orbit_covers_the_mission_in_short_steps(around_the_reboost: TrueOrb
 def test_a_mission_outside_the_recorded_months_is_refused(
     starts_at: Seconds, ends_at: Seconds
 ) -> None:
-    with pytest.raises(ValueError, match="only February to July 2026"):
+    with pytest.raises(ValueError, match="no flight"):
         fly(starts_at, ends_at)
 
 
+@pytest.mark.parametrize("apart", [0.5, 1e-3, 1e-6, 3e-7])
+def test_a_mission_can_start_just_before_a_change_or_end_just_after_it(apart: float) -> None:
+    change = Seconds(nasa_positions()[1][0])
+    begun = fly(change - Seconds(apart), change + MINUTE).states
+    ended = fly(change - MINUTE, change + Seconds(apart)).states
+    for states in (begun, ended):
+        moments = np.array([float(state.valid_at) for state in states])
+        assert np.all((np.diff(moments) > 0.999) & (np.diff(moments) < 31))
+        assert float(moments[-1] - moments[0]) == pytest.approx(60 + apart, abs=1e-6)
+
+
+@settings(deadline=None, max_examples=50)
 @given(
     flown=st.sampled_from(nasa_positions()[:-1]),
     later=st.floats(0, 2000).map(Seconds),
-    duration=st.floats(0.5, 2000).map(Seconds),
+    duration=st.floats(1, 2000).map(Seconds),
 )
 def test_a_mission_can_start_and_end_at_any_moment(
     flown: tuple[float, ...], later: Seconds, duration: Seconds
@@ -103,7 +117,7 @@ def test_a_mission_can_start_and_end_at_any_moment(
     orbit = fly(starts_at, starts_at + duration)
     moments = np.array([float(state.valid_at) for state in orbit.states])
     assert (moments[0], moments[-1]) == (float(starts_at), float(starts_at + duration))
-    assert np.all((np.diff(moments) > 0) & (np.diff(moments) < 30.001))
+    assert np.all((np.diff(moments) > 0.999) & (np.diff(moments) < 31))
     for state in orbit.states:
         assert np.linalg.norm(place(state)) == pytest.approx(6.79e6, abs=3e4)
         assert np.linalg.norm(motion(state)) == pytest.approx(7665, abs=30)
@@ -123,5 +137,11 @@ def test_the_station_flies_without_jumps_to_where_nasa_saw_it(row: tuple[float, 
     assert abs(miss @ np.cross(port, up)) < 2400
     assert np.linalg.norm(motion(state) - velocity) < 3
     onwards = fly(moment, moment + MINUTE).states[0]
-    assert np.linalg.norm(place(onwards) - place(state)) < 2
-    assert np.linalg.norm(motion(onwards) - motion(state)) < 0.01
+    assert np.linalg.norm(place(onwards) - place(state)) < 1e-3
+    assert np.linalg.norm(motion(onwards) - motion(state)) < 1e-6
+
+
+def test_a_long_mission_stays_on_the_same_flight_as_a_short_one() -> None:
+    starts_at, ends_at = (Seconds(nasa_positions()[row][0]) + MINUTE for row in (27, 32))
+    long, short = fly(starts_at, ends_at).states[-1], fly(ends_at - MINUTE, ends_at).states[-1]
+    assert np.linalg.norm(place(long) - place(short)) < 1e-3

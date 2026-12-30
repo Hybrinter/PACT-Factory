@@ -26,11 +26,17 @@ direction of each reboost, were then adjusted until one flight without jumps cam
 NASA announced the times of the reboosts. Only the positions show that they took place, and how
 strong they were.
 
+Each part starts exactly where the part before it ends, as `orbit.py` computes it. That is why the
+numbers have so many digits: with fewer, a mission of six months would end several kilometers away.
+A new version of `satkit` can have the same effect. The tests notice it.
+
 The result stays within 100 m of NASA's positions in height and 110 m sideways. Along the orbit it is
-within 1 km, except on 20 May (2.3 km). There NASA's own positions disagree with any steady drag.
+within 1.1 km, except on 20 May (2.3 km). There NASA's own positions disagree with any steady drag.
+The flight was fitted to these positions, so this is no test on unseen data.
 
 One of NASA's files, from 10 June, begins with ten positions within one second that leave out the
-reboost of that morning. The eleventh is 75 km away and correct, so that one was used.
+reboost of that morning. The eleventh is 75 km away and fits the positions of the days after, so that
+one was used.
 
 ## How `attitude.csv` came about
 
