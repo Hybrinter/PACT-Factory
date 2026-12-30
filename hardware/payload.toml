@@ -102,6 +102,24 @@ question = """
 Which bit depth, region and reversal does the driver use? Each reversal changes the order of the
 colors, which is BayerRG by default."""
 
+[visible_camera.well]
+value = 10000
+unit = "electron"
+status = "provisional"
+source = "datasheet: Teledyne FLIR BFS-U3-88S6C, EMVA 1288"
+date = 2026-12-29
+reason = "The most light that a pixel can hold. JAI names none; this camera has the same sensor."
+revisit = "Ours is measured."
+
+[visible_camera.read_noise]
+value = 2.5
+unit = "electron"
+status = "provisional"
+source = "datasheet: Teledyne FLIR BFS-U3-88S6C, EMVA 1288"
+date = 2026-12-29
+reason = "Measured as 2.34 on that camera and 2.7 on another with the same sensor."
+revisit = "Ours is measured."
+
 [visible_camera.usb_power]
 value = 4.7
 unit = "W"
@@ -214,6 +232,22 @@ value = 40000
 unit = "electron"
 reason = "The same at high gain, which has less noise."
 
+[swir_camera.low_gain_noise]
+value = 80
+unit = "electron"
+reason = "What the readout adds to every pixel at low gain."
+
+[swir_camera.high_gain_noise]
+value = 50
+unit = "electron"
+reason = "The same at high gain."
+
+[swir_camera.working_pixels]
+min = 0.995
+max = 1
+unit = "none"
+reason = "The maker promises more than 99.5%, so up to about 6,500 pixels may be broken."
+
 [swir_camera.voltage]
 min = 4.5
 max = 5.5
@@ -313,14 +347,22 @@ other = [
 ]
 
 [swir_lens.f_number]
-status = "open"
-question = """
-At which aperture is the iris locked? The lens allows 2 to 22. Fully open, bright land may saturate
-the camera at the exposure in config/."""
+value = 4
+unit = "none"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = """
+For now. The lens allows 2 to 22. Fully open and without a filter, bright land would saturate the
+camera at the exposure in config/."""
+revisit = "HAR-024 is answered, or real images are too dark or too bright."
 
 [swir_lens.filter]
-status = "open"
-question = "Does the lens get a filter, and which one (HAR-024)?"
+value = "None"
+unit = "none"
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = "For now."
+revisit = "A comparison shows that one helps to find plumes (HAR-024)."
 
 [swir_lens.storage_temperature]
 min = -20
@@ -361,10 +403,17 @@ status = "open"
 question = "What is the inertia of all that turns, about the stage's axis?"
 
 [camera_fixture.image_orientation]
-value = "The top of both images faces ram, and the right side faces starboard"
+value = "Rows run across track. When stowed, the mounting holes of both cameras point to zenith"
 unit = "none"
-source = "owner: answer of 2026-12-28"
-revisit = "A picture from each mounted camera shows it. The owner was not certain."
+source = "owner: answer of 2026-12-29"
+date = 2026-12-29
+reason = """
+JAI has seven holes below and two on top. If it is the seven, the unflipped image has its top
+towards wake and its right side to port. If it is the two, the top faces ram."""
+revisit = "The owner says which holes, and a picture from each mounted camera shows it."
+other = [
+    { value = "Top to ram, right to starboard", source = "owner: 2026-12-28", why = "Uncertain" },
+]
 
 [camera_harness]
 what = "Two flexing cables per camera across the gimbal, plus a fixed trigger jumper at the head"

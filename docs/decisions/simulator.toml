@@ -20,3 +20,36 @@ It tracks one plume and decodes its images on the ground; it stows while the obs
 and after a power cut nothing moves until the ground allows it."""
 why = "One small mission shows whether the parts fit before many of them are built."
 revisit = "The first mission has run."
+
+[SIM-003]
+title = "Which noise will the cameras meet in orbit?"
+status = "open"
+date = 2026-12-29
+question = """
+The simulated cameras have simple noise: from the light, the readout, warmth, uneven pixels and a
+few broken ones. What do radiation, a drifting focus, stray light and dirt add over time, and how much
+does each matter for finding plumes?"""
+why = """
+If the real images are worse than the simulated ones, the model finds fewer plumes in orbit than in
+every test before."""
+
+[SIM-004]
+title = "How do the simulated scenes become realistic?"
+status = "open"
+date = 2026-12-29
+question = """
+The first scenes have an invented ground, square clouds and simple plumes, just to join the parts.
+Which real images, clouds, plumes, haze and sunlight replace them, so that we can
+test how the model copes with places it has never seen?"""
+why = """
+The closer the scenes are to what the cameras will see, the more a good result says about the
+flight."""
+
+[SIM-005]
+title = "How warm do the simulated cameras get?"
+status = "open"
+date = 2026-12-29
+question = """
+For now they keep one temperature, and nothing limits how long they take images. How do the results
+of the thermal model get into the simulator, and which of its cases should every mission survive?"""
+why = "Without them, no simulated mission tests what the payload does with a hot camera (HAR-003)."
