@@ -40,6 +40,7 @@ from pact.common.contracts.orbit import OrbitData, Position, StationState, Veloc
 from pact.common.contracts.units import (
     Meters,
     MetersPerSecond,
+    RadiansPerSecond,
     Seconds,
     Unitless,
 )
@@ -49,6 +50,7 @@ _STEP = Seconds(30.0)
 _SHORTEST = Seconds(1.0)
 _LONG = Seconds(1000.0)
 _TYPICAL_DRAG = 0.0068
+_EARTH_RATE = RadiansPerSecond(7.292115e-5)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -206,17 +208,68 @@ def fly(starts_at: Seconds, ends_at: Seconds) -> TrueOrbit:
     return TrueOrbit(states=(first, *apart, _on_earth(ends_at, sky)))
 
 
+def _between(
+    before: tuple[Meters, MetersPerSecond],
+    after: tuple[Meters, MetersPerSecond],
+    duration: Seconds,
+    share: Unitless,
+) -> tuple[Meters, MetersPerSecond]:
+    """Find place and speed between two moments, along one axis, from those at both (Hermite)."""
+    span = float(duration)
+    rise = float(after[0] - before[0])
+    first, last = float(before[1]) * span, float(after[1]) * span
+    square, cube = 3 * rise - 2 * first - last, first + last - 2 * rise
+    way = share * (first + share * (square + share * cube))
+    speed = (first + share * (2 * square + share * 3 * cube)) / span
+    return before[0] + Meters(way), MetersPerSecond(speed)
+
+
+def _over_ground(state: StationState) -> Velocity:
+    """Take the turning of the Earth into the velocity, so that it tells how the position moves."""
+    turning = float(_EARTH_RATE)
+    return Velocity(
+        x=state.velocity.x + MetersPerSecond(turning * float(state.position.y)),
+        y=state.velocity.y - MetersPerSecond(turning * float(state.position.x)),
+        z=state.velocity.z,
+    )
+
+
 def true_state(orbit: TrueOrbit, moment: Seconds) -> StationState:
-    """Compute where the station really is, by a method other than that of flight.
+    """Tell where the station really is, by a method other than that of flight.
 
     Args:
         orbit: The simulated one.
         moment: In true UTC.
 
     Returns:
-        The state on axes that turn with the Earth.
+        The state on axes that turn with the Earth, a few centimeters from the computed orbit.
+
+    Raises:
+        ValueError: If the mission does not include this moment.
     """
-    raise NotImplementedError
+    if not orbit.states[0].valid_at <= moment <= orbit.states[-1].valid_at:
+        raise ValueError(f"the simulated station does not fly at {moment}")
+    last = len(orbit.states) - 1
+    following = bisect_right(orbit.states, moment, 1, last, key=lambda state: state.valid_at)
+    before, after = orbit.states[following - 1], orbit.states[following]
+    duration = after.valid_at - before.valid_at
+    share = (moment - before.valid_at) / duration
+    here, there = before.position, after.position
+    leaving, arriving = _over_ground(before), _over_ground(after)
+    x, x_speed = _between((here.x, leaving.x), (there.x, arriving.x), duration, share)
+    y, y_speed = _between((here.y, leaving.y), (there.y, arriving.y), duration, share)
+    z, z_speed = _between((here.z, leaving.z), (there.z, arriving.z), duration, share)
+    turning = float(_EARTH_RATE)
+    return StationState(
+        valid_at=moment,
+        position=Position(x=x, y=y, z=z),
+        velocity=Velocity(
+            x=x_speed - MetersPerSecond(turning * float(y)),
+            y=y_speed + MetersPerSecond(turning * float(x)),
+            z=z_speed,
+        ),
+        attitude=true_attitude(moment),
+    )
 
 
 def published_orbit_data(orbit: TrueOrbit, epoch_at: Seconds) -> OrbitData:
