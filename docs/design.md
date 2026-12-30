@@ -69,8 +69,8 @@ orbit.
   and the check `hardware` or `settings` compares them.
 - **Decisions** are functions without devices or memory, such as `motion.loop.decide`, so that they
   can be proven for every input.
-- **Device interfaces** go in `common.contracts`, real devices in `flight.drivers`, and simulated ones
-  in `bench`.
+- **Device interfaces**, our hardware abstraction layer (HAL, HAR-027), go in `common.contracts`, real
+  devices in `flight.drivers`, and simulated ones in `bench`.
 - **The link to the carrier** is confidential and has its own private repository. Only an invented
   stand-in belongs here.
 - **Images, datasets, trained models and test evidence** stay out of git.
