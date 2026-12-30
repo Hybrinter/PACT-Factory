@@ -52,16 +52,10 @@ def _attitude(turn: _Turn) -> Attitude:
     )
 
 
-def attitude_between(before: Attitude, after: Attitude, share: Unitless) -> Attitude:
-    """Turn a part of the way from one attitude to another, by the shorter way.
+def _attitude_between(before: Attitude, after: Attitude, share: Unitless) -> Attitude:
+    """Turn a share of the way to another attitude, the shorter way and about one axis.
 
-    Args:
-        before: Where the turn starts.
-        after: Where it ends. For half a turn or nearly so, the way is not known well.
-        share: How much of the way, from 0 to 1.
-
-    Returns:
-        One reached at a nearly even speed, about an axis that stays the same.
+    The speed is nearly even for small turns. In the recording, the largest is 22 degrees.
     """
     start, end = _turn(before), _turn(after)
     near = math.copysign(share, math.sumprod(start, end))
@@ -114,4 +108,4 @@ def true_attitude(moment: Seconds) -> Attitude:
     last = len(recorded) - 1
     following = bisect_right(recorded, moment, 1, last, key=lambda entry: entry[0])
     (before_at, before), (after_at, after) = recorded[following - 1], recorded[following]
-    return attitude_between(before, after, (moment - before_at) / (after_at - before_at))
+    return _attitude_between(before, after, (moment - before_at) / (after_at - before_at))

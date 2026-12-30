@@ -11,11 +11,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from hypothesis import given
+from hypothesis import assume, given
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from pact.bench.world.attitude import attitude_between, true_attitude
+from pact.bench.world.attitude import _attitude_between, true_attitude
 from pact.common.contracts.orbit import Attitude
 from pact.common.contracts.units import Radians, Seconds
 
@@ -88,7 +88,7 @@ def test_the_attitude_never_jumps(moment: float) -> None:
     assert degrees_apart(axes_of(now), axes_of(soon)) < 0.2
 
 
-@pytest.mark.parametrize("moment", [FEBRUARY - 1, AUGUST + 1, math.nan, math.inf])
+@pytest.mark.parametrize("moment", [FEBRUARY - 1, AUGUST + 1, math.nan, math.inf, -math.inf])
 def test_nothing_is_known_outside_the_recording(moment: float) -> None:
     with pytest.raises(ValueError, match="no attitude was recorded"):
         true_attitude(Seconds(moment))
@@ -97,21 +97,23 @@ def test_nothing_is_known_outside_the_recording(moment: float) -> None:
 @given(before=ATTITUDES, after=ATTITUDES)
 def test_a_turn_starts_and_ends_where_it_should(before: Attitude, after: Attitude) -> None:
     for share, expected in ((0.0, before), (1.0, after)):
-        reached = attitude_between(before, after, share)
+        reached = _attitude_between(before, after, share)
         assert np.allclose(axes_of(reached), axes_of(expected), atol=1e-6)
 
 
-@given(before=ATTITUDES, yaw=st.floats(-2, 2), share=st.floats(0, 1))
-def test_a_turn_about_one_axis_stays_on_it(before: Attitude, yaw: float, share: float) -> None:
-    after = Attitude(yaw=before.yaw + Radians(yaw), pitch=before.pitch, roll=before.roll)
-    way = axes_of(attitude_between(before, after, share)) @ axes_of(before).T
-    assert way[2, 2] == pytest.approx(1, abs=1e-6)
-    turned_by = math.atan2(way[1, 0], way[0, 0])
-    assert min(0, yaw) - 1e-6 <= turned_by <= max(0, yaw) + 1e-6
+@given(before=ATTITUDES, after=ATTITUDES, share=st.floats(0, 1))
+def test_a_turn_makes_no_detour(before: Attitude, after: Attitude, share: float) -> None:
+    start, end = axes_of(before), axes_of(after)
+    reached = axes_of(_attitude_between(before, after, share))
+    whole = degrees_apart(start, end)
+    assume(whole < 175)
+    assert degrees_apart(start, reached) + degrees_apart(reached, end) == pytest.approx(
+        whole, abs=1e-3
+    )
 
 
 @given(before=ATTITUDES, yaw=st.floats(-2, 2))
 def test_half_the_way_is_half_the_turn(before: Attitude, yaw: float) -> None:
     after = Attitude(yaw=before.yaw + Radians(yaw), pitch=before.pitch, roll=before.roll)
-    half = axes_of(attitude_between(before, after, 0.5))
+    half = axes_of(_attitude_between(before, after, 0.5))
     assert np.allclose(half, axes(yaw / 2, 0, 0) @ axes_of(before), atol=1e-6)
