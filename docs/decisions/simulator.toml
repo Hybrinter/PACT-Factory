@@ -93,7 +93,8 @@ status = "settled"
 date = 2026-12-30
 decision = """
 The attitude that MAXI recorded on the station is replayed, tail-first flight included. The fixed
-turn of the mount takes out the median pitch of these months, 6.13 degrees. Yaw and roll stay."""
+turn of the mount takes out the median pitch of these months, 6.13 degrees. It corrects neither yaw
+nor roll."""
 why = """
 The pitch changes in steps, not in a regular swing that a formula could describe. JAXA allows the
 data to be copied and changed if it is named as the source."""
