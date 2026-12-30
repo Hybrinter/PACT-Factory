@@ -1,4 +1,4 @@
-"""Where the station is, how it is turned, and the orbit data that predicts it."""
+"""Where the station is, how our experiment on it is turned, and the orbit data that predicts it."""
 
 from dataclasses import dataclass
 
@@ -54,7 +54,7 @@ class Velocity:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Attitude:
-    """How the station is turned away from flying level.
+    """How our experiment is turned away from flying level.
 
     Level means: forward along `Velocity`, right to starboard, down to the center of the
     Earth. Turn by `yaw`, then `pitch`, then `roll`, each about the axes that the last turn left.
@@ -78,7 +78,8 @@ class StationState:
         valid_at: The moment described.
         position: The station's center of mass.
         velocity: Its direction gives ram (TRK-011).
-        attitude: How the station is turned. Its source on board is still open (TRK-004).
+        attitude: How our experiment is turned, which includes the fixed turn of the mount. Its
+            source on board is still open (TRK-004).
     """
 
     valid_at: Seconds
