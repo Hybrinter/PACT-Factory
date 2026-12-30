@@ -28,6 +28,7 @@ class PullRequest:
         self.root = root
         self.labels: set[str] = set()
         self.statuses: dict[str, list[dict[str, Any]]] = {}
+        self.comments: list[dict[str, Any]] = []
         self.fail_on = ""
         self.number, self.target = 7, "main"
         self.git("init", "--quiet", "--initial-branch", "main")
@@ -58,12 +59,29 @@ class PullRequest:
         page = int(params.get("page", "1"))
         size = int(params.get("per_page", str(accept.PAGE_SIZE)))
         start, end = (page - 1) * size, page * size
-        if method == "POST":
+        if method == "POST" and parts[0] == "statuses":
             self.write(parts[1], accept.AUTHOR, **fields)
+        elif method == "POST" and parts[-1] == "comments":
+            comment = {
+                "id": len(self.comments) + 1,
+                "user": {"login": accept.AUTHOR},
+                "body": fields["body"],
+            }
+            self.comments.append(comment)
+            return json.dumps(comment)
+        elif method == "PATCH" and parts[:2] == ["issues", "comments"]:
+            comment_id = int(parts[2])
+            for comment in self.comments:
+                if comment["id"] == comment_id:
+                    comment["body"] = fields["body"]
+                    return json.dumps(comment)
+            raise AssertionError(f"missing comment {comment_id}")
         elif method == "DELETE":
             self.labels.remove(parts[-1])
         elif parts[0] == "commits":
             return json.dumps(self.statuses.get(parts[1], [])[start:end])
+        elif parts[-1] == "comments":
+            return json.dumps(self.comments[start:end])
         ordered = [{"name": label} for label in sorted(self.labels)]
         return json.dumps(ordered[start:end])
 
@@ -364,3 +382,155 @@ def test_missing_approvers_in_pyproject_fails_closed(pull: PullRequest) -> None:
 
 def test_every_guard_has_a_name_and_label_of_its_own() -> None:
     assert len({guard.name for guard in GUARDS}) == len({guard.label for guard in GUARDS}) == 9
+
+
+def test_decision_acceptance_survives_unrelated_decision_merged_from_main(
+    pull: PullRequest,
+) -> None:
+    base_plan = (
+        "# Header\n\n"
+        '[SAF-001]\ntitle = "First"\ndate = 2026-12-26\n'
+        '[SAF-002]\ntitle = "Second"\ndate = 2026-12-27\n'
+    )
+    pull.git("switch", "--quiet", "main")
+    (pull.root / PLAN).write_text(base_plan, encoding="utf-8")
+    pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
+    pull.git("switch", "--quiet", "work")
+    pull.git("merge", "--quiet", "origin/main")
+    pr_plan = base_plan.replace('title = "First"', 'title = "First edited"')
+    pull.push(plan=pr_plan)
+    pull.label(DECISION.label)
+    assert pull.says()["decision-guard"] == "success: Accepted: SAF-001"
+
+    # main adds an unrelated decision SAF-003 and edits SAF-002; merging keeps SAF-001 accepted.
+    before = pull.head
+    pull.git("switch", "--quiet", "--detach", "origin/main")
+    main_plan = (
+        base_plan.replace('title = "Second"', 'title = "Second on main"')
+        + '\n[SAF-003]\ntitle = "Third"\ndate = 2026-12-28\n'
+    )
+    (pull.root / PLAN).write_text(main_plan, encoding="utf-8")
+    pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
+    pull.git("switch", "--quiet", "work")
+    pull.git("merge", "--quiet", "--no-commit", "--no-ff", "-s", "ours", "origin/main")
+    merged_plan = main_plan.replace('title = "First"', 'title = "First edited"')
+    (pull.root / PLAN).write_text(merged_plan, encoding="utf-8")
+    pull.head = pull.commit()
+    pull.happen("synchronize", before=before)
+    assert pull.says()["decision-guard"] == "success: Accepted: SAF-001"
+    assert pull.labels == {DECISION.label}
+
+    # Changing SAF-001 itself on main and merging re-asks the owner (and updates card status).
+    before = pull.head
+    pull.git("switch", "--quiet", "--detach", "origin/main")
+    (pull.root / PLAN).write_text(
+        main_plan.replace('title = "First"', 'title = "First on main"'), encoding="utf-8"
+    )
+    pull.git("update-ref", "refs/remotes/origin/main", pull.commit())
+    pull.git("switch", "--quiet", "work")
+    pull.git("merge", "--quiet", "--no-commit", "--no-ff", "-s", "ours", "origin/main")
+    (pull.root / PLAN).write_text(merged_plan, encoding="utf-8")
+    pull.head = pull.commit()
+    pull.happen("synchronize", before=before)
+    assert pull.says()["decision-guard"].startswith("pending: Changed since it was accepted:")
+    assert pull.labels == set()
+    assert "| `decision-guard` | Re-label needed | `decision-change` |" in pull.comments[0]["body"]
+
+
+def test_decision_entry_fingerprint_falls_back_on_comment_multiline_and_mode_changes(
+    pull: PullRequest,
+) -> None:
+    multiline = '[SAF-001]\ntext = """\n[FAKE]\nx = 1\n"""\n'
+    assert accept.toml_sections(multiline) is None
+    assert accept.toml_sections("[SAF-001]\na = 1\n[SAF-001]\na = 2\n") is None
+    assert accept.toml_sections("top = 1\n[SAF-001]\na = 1\n") is None
+    assert accept.toml_sections("[SAF-001") is None
+
+    # Adding a comment inside a decision after acceptance invalidates the entry fingerprint.
+    pull.push(plan=NEW_PLAN)
+    pull.label(DECISION.label)
+    assert pull.says()["decision-guard"].startswith("success")
+    pull.push(plan=NEW_PLAN + "# sneaky comment\n")
+    assert pull.says()["decision-guard"].startswith("pending: Changed since it was accepted:")
+
+    # Re-accept, then change file mode to executable (100755) -> must invalidate.
+    pull.label(DECISION.label)
+    assert pull.says()["decision-guard"].startswith("success")
+    before = pull.head
+    (pull.root / PLAN).chmod(0o755)
+    pull.head = pull.commit()
+    pull.happen("synchronize", before=before)
+    assert pull.says()["decision-guard"].startswith("pending: Changed since it was accepted:")
+
+
+def test_sticky_card_updates_in_place_and_stays_quiet_on_clean_prs(pull: PullRequest) -> None:
+    pull.push(other="clean edit\n")
+    assert pull.comments == []
+
+    # Guarded edit creates one sticky card.
+    pull.push(check="LIMIT = 2\n", plan=NEW_PLAN)
+    assert len(pull.comments) == 1
+    body = pull.comments[0]["body"]
+    assert accept.CARD_MARKER in body
+    assert "| `checker-guard` | Waiting | `checker-change` |" in body
+    assert "| `decision-guard` | Waiting | `decision-change` |" in body
+    assert "Display only -- commit statuses are authoritative." in body
+
+    # Labeling updates the SAME comment in place (still 1 comment).
+    pull.label(DECISION.label)
+    assert len(pull.comments) == 1
+    assert "| `decision-guard` | Accepted | `decision-change` |" in pull.comments[0]["body"]
+
+    # Reverting all guarded changes updates the existing card to clean.
+    pull.push(check=FILES[CHECK], plan=FILES[PLAN])
+    assert len(pull.comments) == 1
+    assert "Nothing protected changed" in pull.comments[0]["body"]
+
+
+def test_sticky_card_ignores_agent_spoofed_comment_escapes_and_truncates(
+    pull: PullRequest,
+) -> None:
+    pull.comments.append(
+        {
+            "id": 99,
+            "user": {"login": AGENT},
+            "body": f"{accept.CARD_MARKER}\nfake accepted card",
+        }
+    )
+    pull.push(plan=NEW_PLAN)
+    assert len(pull.comments) == 2
+    assert pull.comments[0]["body"].endswith("fake accepted card")
+    assert pull.comments[1]["user"]["login"] == accept.AUTHOR
+
+    # Escaping neutralizes @mentions, table pipes, HTML tags, and 4+ tilde fence breakouts.
+    event = accept.Event("opened", 7, "main", "a" * 40, "a" * 40, "", AGENT, first_run=True)
+    hostile_detail = "line with @Hybrinter\n~~~~\n~~~~~~~~\n</details>\n" + ("x" * 25_000)
+    verdict = accept.Verdict(
+        DECISION,
+        passed=False,
+        text="Decisions changed: @everyone | <b>bad</b>",
+        names=("@everyone | <b>bad</b>",),
+        detail=hostile_detail,
+    )
+    rendered = accept.render_card(event, [verdict], ["bad @team | <script>"], "https://example/run")
+    assert len(rendered) <= accept.MAX_CARD
+    assert "@Hybrinter" not in rendered
+    assert "@everyone" not in rendered
+    assert "@team" not in rendered
+    assert "<b>bad</b>" not in rendered
+    assert "<script>" not in rendered
+    assert rendered.count("~~~~") == 2
+    assert rendered.endswith("Display only -- commit statuses are authoritative.\n")
+    assert "... (truncated; see the workflow run for the full output)" in rendered
+    many = tuple(f"SAF-{index:03}" for index in range(12))
+    assert "(+4 more)" in accept.format_items(many)
+    huge_refusal = accept.render_card(event, [], ["r" * 25_000], "https://example/run")
+    assert len(huge_refusal) <= accept.MAX_CARD
+
+
+def test_sticky_card_api_failure_never_blocks_statuses(pull: PullRequest) -> None:
+    pull.fail_on = "POST issues"
+    pull.push(plan=NEW_PLAN)
+    assert pull.says()["decision-guard"].startswith("pending")
+    assert pull.says()["guard"] == "pending: Waiting for: decision-change"
+    assert pull.comments == []
