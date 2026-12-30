@@ -28,9 +28,10 @@ begin after July are left out of the file.
 NASA announced the times of the reboosts. Only the positions show that they took place, and how
 strong they were.
 
-Each part starts exactly where the part before it ends, as `orbit.py` computes it. That is why the
-numbers have so many digits: with fewer, a mission of six months would end several kilometers away.
-A new version of `satkit` can have the same effect. The tests notice it.
+Each part starts exactly where the part before it ends, as `orbit.py` computes it on an x86 computer.
+ARM computers round differently and miss by about a centimeter. That is why the numbers have so many
+digits: with fewer, a mission of six months would end several kilometers away. A new version of
+`satkit` can have the same effect. The tests notice it.
 
 The result stays within 100 m of NASA's positions in height and 110 m sideways. Along the orbit it is
 within 1.1 km, except on 20 May (2.3 km). There NASA's own positions disagree with any steady drag.
