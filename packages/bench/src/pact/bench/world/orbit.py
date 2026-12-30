@@ -7,6 +7,11 @@ air of that day, and the reboosts (SIM-007). The files in `flown/` hold what was
 Every mission stops the computation at the same moments, so that all of them follow one flight. That
 is why `fly` begins with the part before the mission.
 
+Stretches longer than `_LONG` are computed in even steps, which gives the same flight on every
+computer. An integrator that chooses its steps can choose others if a processor rounds differently,
+and ends up to a meter away. It computes the short stretches and the reboosts, where even steps are
+too coarse.
+
 Only this module uses `satkit`. It keeps the measured data in tables that the whole process shares,
 so nothing else may fill them.
 
@@ -42,6 +47,7 @@ from pact.common.contracts.units import (
 _FLOWN = Path(__file__).with_name("flown")
 _STEP = Seconds(30.0)
 _SHORTEST = Seconds(1.0)
+_LONG = Seconds(1000.0)
 _TYPICAL_DRAG = 0.0068
 
 
@@ -115,6 +121,20 @@ def _forces(flight: _Flight, moment: Seconds) -> satkit.satproperties:
     return satkit.satproperties(cdaoverm=_TYPICAL_DRAG * arc.drag, thrusts=pushes)
 
 
+def _settings(duration: Seconds) -> satkit.propsettings:
+    """Choose how to compute a stretch of the flight."""
+    settings = satkit.propsettings(
+        gravity_degree=36,
+        abs_error=1e-6,
+        rel_error=1e-11,
+        gj_step_seconds=float(_STEP),
+        enable_interp=True,
+    )
+    if duration > _LONG:
+        settings.integrator = satkit.integrator.gauss_jackson8
+    return settings
+
+
 def _on_earth(moment: Seconds, state: NDArray[np.float64]) -> StationState:
     """Turn position and velocity from the axes of the sky to those of the Earth."""
     turn = satkit.frametransform.qgcrf2itrf(satkit.time.from_unixtime(float(moment)))
@@ -155,9 +175,6 @@ def fly(starts_at: Seconds, ends_at: Seconds) -> TrueOrbit:
         {arc.starts_at, ends_at}
         | {change for change in changes if arc.starts_at < change < ends_at}
     )
-    settings = satkit.propsettings(
-        gravity_degree=36, abs_error=1e-6, rel_error=1e-11, enable_interp=True
-    )
     sky = np.array([*arc.position, *arc.velocity], dtype=np.float64)
     states: list[StationState] = []
     for begin, end in pairwise(edges):
@@ -165,7 +182,7 @@ def fly(starts_at: Seconds, ends_at: Seconds) -> TrueOrbit:
             sky,
             satkit.time.from_unixtime(float(begin)),
             satkit.time.from_unixtime(float(end)),
-            propsettings=settings,
+            propsettings=_settings(end - begin),
             satproperties=_forces(flight, begin),
         )
         if end > starts_at:
