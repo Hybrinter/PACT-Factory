@@ -28,12 +28,13 @@ Everything lies in `/home/agents/private/pact/`, outside of every repository:
    ```
 
    `--for` names the decision or hardware entry that needs the answer. The command starts the model,
-   asks, checks, prints the answer, adds it to both files and stops the model. That takes a few
-   minutes. If it reports too little memory or another thread, try again later.
+   asks, checks, prints the answer, adds it to both files and stops the model. That takes about
+   two minutes. If it reports too little memory or another thread, try again later.
 4. **Judge the answer.** The script has already dropped every statement whose exact words do not
    stand on the page named, or do not hold its numbers. It cannot tell whether the words mean what
-   the model says. So distrust an answer that only one wording found, one that is not sure, and
-   one read from a picture. Ask again more precisely, or ask the owner to compare it with the record.
+   the model says, or whether they are about our own place on the carrier. So distrust an answer
+   that only one wording found, one that is not sure, and one read from a picture. Ask again more
+   precisely, or ask the owner to compare it with the record.
 
 **"Not found"** means that the model found nothing, not that the documents say nothing. Try once more
 with the words that such a document would use. Then leave the question open and tell the owner, who

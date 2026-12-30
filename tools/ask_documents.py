@@ -44,9 +44,9 @@ PAGES = "text/pages.json"
 RECORD = "answers/record.jsonl"
 ANSWERS = "answers/answers.md"
 OWN_ONLY = 0o077
-LONGEST_PIECE = 30_000  # characters that the model reads at once
+LONGEST_PIECE = 60_000  # characters that the model reads at once; 90_000 lost nothing in a test
 LONGEST_ANSWER = 400
-LONGEST_COPY = 12  # words in a row
+LONGEST_COPY = 25  # words in a row; one plain fact often has more than ten
 SHORTEST_PROOF = 10  # characters
 FEWEST_WORDINGS = 2
 HOME = "/run/ask"  # a folder in memory, which only the sandbox has and which ends with it
@@ -72,8 +72,8 @@ Question: {question}
 
 Find every statement on the pages that answers the question, or a part of it. Do not guess, and do
 not use what you know from elsewhere. Statements about something else do not count, even if they are
-similar. If two statements contradict each other, give both. Often no page answers the question:
-then `findings` is empty.
+similar: a limit for power does not answer a question about heat. If two statements contradict each
+other, give both. Often no page answers the question: then `findings` is empty.
 
 Reply with JSON only:
 {{"findings": [{{"answer": "one or two short sentences of your own, with number and unit",
@@ -86,9 +86,10 @@ Question: {question}
 These statements were found:
 {findings}
 
-Drop each one that does not answer the question. Join those that say the same. Keep those that
-contradict each other apart. Write at most {most} answers, the most direct one first, each in one or
-two short sentences of your own, with number and unit. Leave out what the question did not ask.
+Drop each one that answers another question, even a similar one. Join those that say the same. Keep
+those that contradict each other apart. Write at most {most} answers, the most direct one first,
+each in one or two short sentences of your own, with number and unit. Leave out what the question
+did not ask.
 
 Reply with JSON only:
 {{"answers": [{{"answer": "...", "from": [1]}}], "contradiction": false}}"""

@@ -13,8 +13,16 @@ from ask_documents import NotWorkingError, Outcome, Page
 
 WORDINGS = ["How wide is the gate?", "Which width does the gate have?"]
 POND = "The gate by the pond is 4.5 metres wide and painted green."
+COPY = " ".join(["Every morning someone opens it for the ducks, and closes it again at night."] * 2)
 PAGES = [
-    Page(1, 1, "page", f"About gates\n{POND}\nThe fence is 2 metres high.", "", ("proprietary",)),
+    Page(
+        1,
+        1,
+        "page",
+        f"About gates\n{POND}\n{COPY}\nThe fence is 2 metres high.",
+        "",
+        ("proprietary",),
+    ),
     Page(
         2, 7, "part", "Item | Width\nGate \u2013 old | 3 m\nTwo ducks live there.", "GATE 9 KG", ()
     ),
@@ -102,7 +110,7 @@ def test_words_may_differ_in_dashes_table_lines_and_small_numbers() -> None:
         "The gate is 45 metres wide.",
         "It is wide. " * 40,
         "The gate is wide.\nMore.",
-        POND,
+        COPY,
         "",
     ],
 )
