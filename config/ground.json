@@ -1,7 +1,7 @@
 {
   "weekday_bytes": {
     "meaning": "All that may go up on one weekday (DAT-001).",
-    "value": 5000000,
+    "value": 100000000,
     "unit": "byte",
     "status": "settled",
     "source": "document: hardware/carrier.toml#data.weekday_bytes",

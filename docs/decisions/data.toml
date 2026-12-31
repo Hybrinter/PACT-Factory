@@ -4,11 +4,12 @@
 [DAT-001]
 title = "Everything that goes up shares one limit per weekday"
 status = "settled"
-date = 2026-12-28
+date = 2026-12-31
 decision = """
 Commands, orbit data and models share what the carrier takes up on a weekday, as the record in
 hardware/ gives it. An upload of any size is split, checked and resumed after an interruption."""
-why = "Aegis's guide and the proposal both say 5 MB. The 100 MB in the design review is wrong."
+why = """
+The owner gave 100 MB on 2026-12-31, as in the design review. Aegis's guide still prints 5 MB."""
 
 [DAT-002]
 title = "An image is downlinked or stored, never both"
@@ -248,8 +249,7 @@ status = "open"
 date = 2026-12-31
 question = """
 On weekdays, how long are the longest gaps, and is there a schedule of them? How long does a command
-take, and how long a report or an image? What is the highest rate? Can an urgent order go up at
-night?"""
+take, and how long a report or an image? Can an urgent order go up at night?"""
 why = """
 A lost piece, a new card and the end of safe mode each wait for an answer. It also decides how often
 to send health reports, where hourly is the first guess, and what to leave to the logs."""

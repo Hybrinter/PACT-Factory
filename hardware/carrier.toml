@@ -257,24 +257,37 @@ source = "document: guide, Table 6"
 date = 2026-12-28
 
 [data.weekday_bytes]
-value = 5000000
+value = 100000000
 unit = "byte"
+source = "owner: answer of 2026-12-31"
+date = 2026-12-31
 reason = "The most that goes up on one weekday, of every kind (DAT-001)."
 other = [
-    { value = 100000000, source = "document: design review", why = "The guide wins" },
+    { value = 5000000, source = "document: guide, Table 6", why = "The owner's word is newer" },
     { value = 1000000, source = "document: component spreadsheet", why = "An older estimate" },
 ]
 
 [data.weekday_bytes_down]
 value = 1000000000
 unit = "byte"
-reason = "The most that comes down on one weekday."
+reason = "The most that comes down on one weekday. The owner confirmed it on 2026-12-31."
 
 [data.highest_rate_down]
 value = 5000000
 unit = "bit/s"
 source = "document: guide, 2.2.2"
-reason = "About this much, for everything on the facility and not only for us."
+reason = """
+From the station to the ground, for everything on the facility and not only for us. At this rate,
+the 1 GB of a weekday takes about 27 minutes."""
+
+[data.rate_to_the_facility]
+value = 100000000
+unit = "bit/s"
+source = "owner: answer of 2026-12-31, and guide, Table 2"
+date = 2026-12-31
+reason = """
+From our payload to TAMU-SPIRIT over Ethernet, which then sends the data down. The guide expects
+about 4 MB per second in practice, so handing over 1 GB takes about 4 minutes."""
 
 [data.connection]
 value = "Ethernet 10/100"
@@ -301,8 +314,8 @@ reason = "The software of the link has a private repository. Ask the owner."
 [data.remaining]
 status = "open"
 question = """
-Which protocol will our experiment use over Ethernet, and what is the highest rate for us alone? The
-owner expects a fairly low one."""
+Which protocol will our experiment use over Ethernet? How much of our data does the facility keep
+until it can send it down, and for how long?"""
 
 [operations]
 what = "When people and the link are there for us (DAT-023)"
