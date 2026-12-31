@@ -46,13 +46,16 @@ The closer the scenes are to what the cameras will see, the more a good result s
 flight."""
 
 [SIM-005]
-title = "How warm do the simulated cameras get?"
-status = "open"
-date = 2026-12-29
-question = """
-For now they keep one temperature, and nothing limits how long they take images. How do the results
-of the thermal model get into the simulator, and which of its cases should every mission survive?"""
-why = "Without them, no simulated mission tests what the payload does with a hot camera (HAR-003)."
+title = "Simulated cameras take images for about 5 minutes at a time"
+status = "provisional"
+date = 2026-12-31
+decision = """
+Until the thermal analysis is done, imaging is switched on and off in stretches of about 5 minutes.
+The simulated cameras keep one temperature."""
+why = """
+Thermal model v3 keeps the cameras between 0 and 47 degC while imaging. But in its hottest case, the
+color camera reaches its limit after 70 s and then cools for 105 s (HAR-003)."""
+revisit = "The thermal analysis says how long the cameras may run, and how warm they get."
 
 [SIM-006]
 title = "The simulator replays February to July 2026"
@@ -79,22 +82,55 @@ A circle was up to 17 km off within a day. Nyx has a license that does not suit 
 package for ARM. The drag has to be fitted, because no model knows the air density well enough."""
 
 [SIM-008]
-title = "May the simulator replay the published orbit data?"
-status = "open"
-date = 2026-12-30
-question = """
-The payload should get the orbit data that was published on each day. Do the terms of Space-Track
-allow that in a public repository?"""
-why = "If not, simulated data with the same errors takes their place."
+title = "The simulated payload gets the orbit data that was really published"
+status = "settled"
+date = 2026-12-31
+decision = """
+The simulated ground uploads the element sets (TLEs) that Space-Track published for the station in
+these months, none before the day it came out. They are stored here, with their source."""
+why = """
+Real data have real errors, also after a reboost. USSPACECOM allows TLEs to be passed on if it is
+cited, as Space-Track's documentation says."""
 
 [SIM-009]
 title = "The simulated experiment turns as the station really turned"
 status = "settled"
-date = 2026-12-30
+date = 2026-12-31
 decision = """
 The attitude that MAXI recorded on the station is replayed, tail-first flight included. The fixed
-turn of the mount takes out the median pitch of these months. It corrects neither yaw nor roll."""
+turn of the mount is the nominal one in hardware/carrier.toml. It corrects neither yaw nor roll."""
 why = """
-The pitch changes in steps, not in a regular swing that a formula could describe. JAXA allows the
-data to be copied and changed if it is named as the source."""
-revisit = "Aegis tells the real angles of the mounting."
+The pitch changes in steps that no formula describes. Its median was 6.1 degrees nose down, so the
+simulated experiment points about 2 degrees nose up. JAXA allows the use if it is named."""
+
+[SIM-010]
+title = "The first simulated mission lasts 14 days from 25 June 2026"
+status = "settled"
+date = 2026-12-31
+decision = "It is the mission of SIM-002, and starts on 25 June at 00:00 UTC."
+why = """
+The reboost of 1 July and the change of yaw on 4 July both fall into it. So it also shows what old
+orbit data and an old attitude do."""
+
+[SIM-011]
+title = "The simulated mount is up to half a degree off"
+status = "provisional"
+date = 2026-12-31
+decision = """
+Each simulated mission turns the experiment by an error that the payload does not know, up to 0.5
+degrees about each axis."""
+why = "Nobody has named a tolerance yet. At 45 degrees off nadir, this moves the view by 8 km."
+revisit = "Aegis names the tolerances of the mounting, or it has been measured."
+
+[SIM-012]
+title = "How radiation harms the simulated cameras"
+status = "provisional"
+date = 2026-12-31
+decision = """
+In six months, 0.2% of the color camera's pixels and 0.8% of the infrared one's turn hot, evenly
+over time. In the South Atlantic Anomaly, protons leave about one bright spot per cm2 of sensor and
+millisecond. Elsewhere there are none."""
+why = """
+Our estimate: 1e9 protons per cm2 (10 MeV) in six months, nuclear hits in 3 um of silicon or InGaAs,
+and 1000 protons per cm2 and second at the peak."""
+revisit = "The owner corrects flux or shielding, or a sensor is tested in a beam."

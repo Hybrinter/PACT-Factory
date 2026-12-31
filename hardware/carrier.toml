@@ -44,7 +44,7 @@ reason = "At every voltage."
 [power.total]
 value = 60
 unit = "W"
-reason = "Both lines together. The guide counts all experiments on the carrier (2.2.1)."
+reason = "Both lines together, already derated. The guide counts all experiments on the carrier."
 
 [power.common_ground]
 value = true
@@ -63,8 +63,8 @@ reason = "So every state of the payload has to be safe without power."
 [power.limits_in_time]
 status = "open"
 question = """
-How exact is the voltage, how much current may flow at switch-on, and does a line that carries too
-much limit it, switch off or try again?"""
+How exact is the voltage? How much current may flow at switch-on? Does a line that carries too much
+limit it, switch off or try again? How often and how long is there no power, and is it announced?"""
 
 [volume]
 what = "How large and how heavy an experiment may be"
@@ -146,45 +146,109 @@ max = 55
 unit = "degC"
 reason = "Every experiment has to withstand this without power."
 
+[environment.deck_temperature]
+min = -17
+max = 41
+unit = "degC"
+status = "provisional"
+source = "computed: thermal model v3 at bf69e47, in N1"
+date = 2026-12-31
+reason = """
+Of the carrier's deck, at beta angles of -75, -30, 0 and 75. The low end is without power, the high
+end 2 above the result with idle cameras. What surrounds us is assumed to be at -50 to 82."""
+revisit = "Aegis gives temperatures, or the thermal model changes."
+
 [environment.vibration]
 value = 4.7
 unit = "Grms"
 reason = "At launch, packed in foam (Figure 14). Aegis shakes the carrier in all three axes."
 
 [place]
-what = "Where on the station our experiment is mounted"
+what = "Where on the station our pallet carrier is"
 status = "settled"
 source = "owner: answer of 2026-12-30"
 date = 2026-12-30
-
-[place.on_the_carrier]
-value = "Nadir 1 (N1) of TAMU-SPIRIT"
-unit = "none"
 
 [place.of_the_carrier]
+value = "Nadir 1 (N1) of TAMU-SPIRIT, the location closest to ram of the three that face the Earth"
+unit = "none"
+source = "owner: map of the locations, answer of 2026-12-31"
+date = 2026-12-31
+reason = "Our experiment is bolted to the pallet carrier, and the pallet carrier is attached there."
+
+[place.of_the_facility]
 value = "Site 3 of ELC-3 (EXPRESS Logistics Carrier 3)"
 unit = "none"
-reason = "In this repository, the carrier is always TAMU-SPIRIT, never ELC-3."
+reason = "The facility is TAMU-SPIRIT. Here, the word carrier always means our pallet carrier."
 
 [attitude]
-what = "How the carrier holds our experiment against the direction of flight"
+what = "How our experiment is turned against ELC-3 and the station"
 status = "settled"
-source = "owner: answer of 2026-12-30"
-date = 2026-12-30
+source = "owner: drawing of the facility at site 3, answer of 2026-12-31"
+date = 2026-12-31
 
 [attitude.pitch]
-value = "The mount has a fixed turn against ELC-3 that makes our median pitch 0"
+value = 7.99
+unit = "deg"
+reason = """
+TAMU-SPIRIT is turned nose up by this much against the station's axes, and ELC-3 is parallel to
+them. The station flies about 8 degrees nose down, so the experiment is about level."""
+revisit = "Aegis explains the 16 degrees, or the finished mounting is measured."
+other = [
+    { value = 16, source = "document: title of that drawing", why = "Nothing in it is turned so" },
+    { value = 6.13, source = "computed: median of 2026", why = "The owner prefers the nominal" },
+]
+
+[attitude.yaw_and_roll]
+value = "As ELC-3"
 unit = "none"
 reason = """
-The station itself flies nose-down. With the mount, 45 degrees off nadir on the gimbal is about 45
-degrees off nadir, towards ram. A fixed turn cannot follow the station, so all changes around the
-median still reach us (TRK-018)."""
+Nothing corrects them. The station flies about 3.5 degrees to port, which moves the view 26 km
+sideways when looking 45 degrees off nadir."""
 
-[attitude.remaining]
-status = "open"
-question = """
-How large is the fixed angle, and how exact? Does the mount correct yaw too? The station flies about
-3.5 degrees to port, which moves the view 26 km sideways when looking 45 degrees off nadir."""
+[attitude.error]
+value = 0.5
+unit = "deg"
+status = "provisional"
+source = "assumed"
+reason = "About each axis, for the simulator (SIM-011)."
+revisit = "Aegis names the tolerances, and says whether the finished mounting is measured."
+
+[view]
+what = "What stands in the view of the cameras"
+status = "provisional"
+source = "owner: view plot of the nadir side of site 3, answer of 2026-12-31"
+date = 2026-12-31
+revisit = "Aegis or NASA makes such a plot from the place of our lenses."
+
+[view.solar_arrays]
+value = 3.2
+unit = "deg"
+reason = """
+So far to port of the ram plane, the view stays clear from nadir to ram. Beyond it, the turning port
+arrays may pass. The images reach 3.7 (infrared) and 4.0 degrees (color) to each side."""
+revisit = "A plot is made from the place of our lenses."
+
+[view.truss]
+value = 3.7
+unit = "deg"
+reason = """
+Closer to nadir than this, the truss hides the Earth, seen from the middle of the nadir side. N1 is
+closer to ram, so there it may be about 1 degree. At the exit angle, images reach down to 2.1."""
+revisit = "A plot is made from the place of our lenses."
+
+[view.ahead]
+value = "Free from the truss to ram"
+unit = "none"
+reason = "The closest part of the station stands about 10 degrees to starboard, outside the images."
+revisit = "A plot is made from the place of our lenses."
+
+[view.sunlight]
+value = "While observing, reflected sunlight can reach the lenses, depending on the beta angle"
+unit = "none"
+source = "owner: answer of 2026-12-31"
+reason = "When stowed, the lens cover keeps it out."
+revisit = "The bench or images from orbit show how much it harms."
 
 [data]
 what = "The link to the ground"
@@ -217,13 +281,28 @@ value = "Ethernet 10/100"
 unit = "none"
 status = "provisional"
 source = "document: design review and guide, Table 2"
-reason = "The carrier offers this or RS-422."
+reason = "The carrier offers this or RS-422. The owner chose it on 2026-12-31."
 revisit = "Aegis confirms it for our experiment."
+
+[data.plug]
+value = "RJ45"
+unit = "none"
+status = "provisional"
+source = "owner: answer of 2026-12-31"
+date = 2026-12-31
+reason = "The owner believes so."
+revisit = "Aegis names the plug and its pins."
 
 [data.protocol]
 withheld = true
 source = "document: docs/design.md"
 reason = "The software of the link has a private repository. Ask the owner."
+
+[data.remaining]
+status = "open"
+question = """
+Which protocol will our experiment use over Ethernet, and what is the highest rate for us alone? The
+owner expects a fairly low one."""
 
 [operations]
 what = "When people and the link are there for us (DAT-023)"
@@ -232,10 +311,16 @@ source = "document: guide, 2.2.2 and Table 6"
 date = 2026-12-28
 revisit = "Aegis says what holds for our experiment."
 
-[operations.telemetry]
-value = "Nearly all the time, with short gaps"
+[operations.contact]
+value = "On weekdays only"
 unit = "none"
-revisit = "Aegis confirms it, with the longest gap."
+status = "settled"
+source = "owner: answer of 2026-12-31"
+date = 2026-12-31
+reason = "For both directions. On weekends, the payload works alone (DAT-027)."
+other = [
+    { value = "Nearly always", source = "document: guide, 2.2.2", why = "The owner's is newer" },
+]
 
 [operations.commands]
 value = "Sent by hand, normally in Aegis's working hours"

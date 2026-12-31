@@ -23,20 +23,24 @@ choose from the best trade-offs."""
 why = "With the present limit (DAT-001), a model of 100 MB takes more than 20 weekdays to upload."
 
 [TRK-003]
-title = "How old may the orbit data be?"
+title = "How seldom may the ground send new orbit data?"
 status = "open"
-date = 2026-12-26
+date = 2026-12-31
 question = """
-The ground uploads orbit data weekly; the design review asks for every three days. Find in the
-simulator how much pointing suffers after 7, 14 and 21 days, and what to do then."""
+As seldom as possible, and only on weekdays (DAT-027). Find in the simulator how much pointing and
+tracking suffer after 3, 7, 14 and 21 days, also after a reboost, and what to do then."""
 
 [TRK-004]
-title = "Where do time and the station's attitude come from?"
-status = "open"
-date = 2026-12-26
-question = """
-Neither document names a source. A clock that is one second wrong moves the target by about 7 km
-on the ground. Ask Aegis what the carrier provides."""
+title = "The payload sets its clock by NTP, in UTC"
+status = "provisional"
+date = 2026-12-31
+decision = """
+For now, we assume a time server that the payload reaches over the Ethernet of the carrier. The
+simulator lets the clock be wrong by up to 0.1 s."""
+why = """
+A clock that is one second wrong moves the target by about 7 km on the ground. At 0.1 s, the error
+of the orbit data is much larger. No source is confirmed yet."""
+revisit = "Aegis says where the payload gets the time, on which scale and how exact."
 
 [TRK-005]
 title = "An encounter ends at the exit angle or when its plumes are lost"
@@ -175,32 +179,53 @@ mounted, and how old the encoder's readings are. If together they exceed about 0
 become states of the LQR."""
 
 [TRK-016]
-title = "The payload stows while the station flies in another attitude"
+title = "The payload stows while the station is turned far in yaw"
 status = "settled"
-date = 2026-12-30
+date = 2026-12-31
 decision = """
-If the station leaves its normal attitude, for example flying tail first around a reboost, the
-payload is stowed and does not observe. It starts again after the station is back."""
+If the station turns far away from its normal yaw, for example to fly tail first, the payload is
+stowed and does not observe. It starts again after the station is back. Changes in pitch are no
+reason to stow."""
 why = """
-The cameras would look backwards or past the ground ahead, and the predicted angles would be wrong.
-Observing in such an attitude can come later, if the lost time matters."""
+The cameras would look sideways or backwards. A special way to observe then would make everything
+more complicated. It can come later, if the lost time matters."""
 
 [TRK-017]
-title = "How does the payload learn that the station leaves its normal attitude?"
+title = "How does the payload learn that the station turns away?"
 status = "open"
-date = 2026-12-30
+date = 2026-12-31
 question = """
-Tail-first flight can last most of a day. Does Aegis send the schedule or the attitude? If the
-ground uploads such periods in advance, how long before, and what if one changes at short notice?"""
+Tail-first flight can last most of a day. Who announces it, how long before, and what if it changes
+at short notice? From how many degrees of yaw does the payload stow? The normal 3.5 to port must not
+count."""
 
 [TRK-018]
-title = "How does the attitude get into the payload, as the orbit data does?"
-status = "open"
-date = 2026-12-30
-question = """
-The ground uploads the published orbit data (TLEs). What does it upload for the attitude: from which
-source, in which form, how far ahead, and how old may it be? Tail-first flight may come the same way
-(TRK-017)."""
+title = "The ground uploads the station's attitude, as it does the orbit data"
+status = "provisional"
+date = 2026-12-31
+decision = """
+It uploads the present attitude and the planned one, as quaternions. If they are missing or too old,
+the payload goes on observing as if the station flew in its normal attitude."""
 why = """
-The mount only makes the median pitch zero. Around it, the pitch steps by up to 3 degrees, for hours
-to weeks. At 45 degrees off nadir, 1 degree moves the view by 16 km. See also TRK-004."""
+The mount only corrects the nominal pitch. The real one steps by up to 3 degrees, for hours to
+weeks. At 45 degrees off nadir, 1 degree moves the view by 16 km."""
+revisit = "TRK-019 is answered, or the simulator shows how much an old attitude harms."
+
+[TRK-019]
+title = "Which data about the station's position and attitude can we get?"
+status = "open"
+date = 2026-12-31
+question = """
+Is there a planned attitude that we may use, how far ahead, between which axes and how exact? Could
+the payload later get the measured position and attitude straight from the station, and how old
+would they be?"""
+
+[TRK-020]
+title = "Should the cameras look further ahead than 45 degrees?"
+status = "open"
+date = 2026-12-31
+question = """
+The station leaves the view free up to ram, and the lens cover up to about 57 degrees. But the
+further ahead, the less ground detail a pixel shows. Up to which angle does the model still find
+plumes?"""
+why = "Looking further ahead gives more time for each plume."

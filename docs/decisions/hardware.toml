@@ -326,3 +326,12 @@ code = [
     "pact.flight.drivers",
     "pact.bench.world",
 ]
+
+[HAR-028]
+title = "How much do the carrier and the gimbal shake in orbit?"
+status = "open"
+date = 2026-12-31
+question = """
+How strongly does the platform shake, at which frequencies? At which frequencies does the gimbal
+swing by itself with both cameras? The structural analysis has to tell."""
+why = "It blurs images. Until then, the simulated cameras do not shake."

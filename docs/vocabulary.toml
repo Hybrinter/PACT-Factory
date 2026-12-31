@@ -17,8 +17,8 @@ not = "A command's reply. Here, stored means that the whole parcel is safe on th
 retired = ["receipt"]
 
 [carrier]
-means = "The TAMU-SPIRIT facility of Aegis, outside on the station. It holds our experiment, powers it and connects it to the ground."
-not = "ELC-3, the platform of the station that the carrier itself is mounted on."
+means = "The pallet carrier (PC) of Aegis that our experiment is bolted to. It powers us and passes our data on. It is attached to TAMU-SPIRIT, in location N1."
+not = "TAMU-SPIRIT, which holds many carriers, or ELC-3, which holds TAMU-SPIRIT. PC never means a personal computer here."
 
 [courier]
 means = "The flight process that owns the link to the ground: commands, uploads and downlink."
@@ -40,8 +40,8 @@ means = "A failure that the payload gets over by itself, without leaving its mod
 not = "A fault, which ends every mode that it matters to."
 
 [elc_3]
-means = "EXPRESS Logistics Carrier 3, a platform outside on the station. TAMU-SPIRIT is mounted at its site 3."
-not = "The carrier, which in this repository always means TAMU-SPIRIT."
+means = "EXPRESS Logistics Carrier 3, a platform outside on the station. TAMU-SPIRIT is attached to its site 3."
+not = "Our carrier, which is much smaller and two steps further out."
 
 [encounter]
 means = "Following whatever plumes are in the image, from the first detection until the gimbal reaches the exit angle or all plumes are lost."
@@ -83,14 +83,14 @@ means = "The flight process that alone commands the gimbal, decides the mode and
 not = "Movement in general, as in the entry for safe mode."
 
 [nadir_1]
-means = "Our mounting location on TAMU-SPIRIT, also written N1."
+means = "The location on TAMU-SPIRIT where our carrier is attached, also written N1. Of the three that face the Earth, it is the one closest to ram."
 not = "Nadir, the direction straight down to the Earth."
 
 [observer]
 means = "The flight process that takes images, runs the model and decides where to look."
 
 [off_nadir_angle]
-means = "The angle from straight down (0) towards the direction of flight (90 degrees)."
+means = "The angle from straight down (0) towards the direction of flight (90 degrees). The gimbal reads 0 when the cameras look to nadir and 90 when they look to ram."
 unit = "Radians"
 retired = ["gimbal_elevation", "gimbal_pitch", "look_angle"]
 
@@ -153,6 +153,10 @@ retired = ["flyover", "overflight"]
 [stow]
 means = "Turning the cameras to face ram and keeping them there."
 not = "Safe mode, which does not move anything."
+
+[tamu_spirit]
+means = "The facility of Aegis on ELC-3 that holds several carriers, ours among them. It is turned nose up against ELC-3, because the station flies nose down."
+not = "The carrier, which is only the part that our experiment is bolted to."
 
 [tile]
 means = "A square part of an image, which the model judges by itself."

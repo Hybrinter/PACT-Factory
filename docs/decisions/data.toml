@@ -245,11 +245,11 @@ send one that nobody approved."""
 [DAT-023]
 title = "How often and how fast can the payload and the ground reach each other?"
 status = "open"
-date = 2026-12-28
+date = 2026-12-31
 question = """
-Aegis's guide describes data coming down nearly all the time, and commands sent by hand in working
-hours. Does this hold for our payload? How late does each arrive, and can an urgent order go up at
-night or on a weekend?"""
+On weekdays, how long are the longest gaps, and is there a schedule of them? How long does a command
+take, and how long a report or an image? What is the highest rate? Can an urgent order go up at
+night?"""
 why = """
 A lost piece, a new card and the end of safe mode each wait for an answer. It also decides how often
 to send health reports, where hourly is the first guess, and what to leave to the logs."""
@@ -288,3 +288,12 @@ why = """
 One way for all data is easier to understand and test. Commands must work even if every drive is
 broken. The Python libraries for CFDP that we found cannot go on after a restart."""
 code = ["pact.common.contracts.parcels"]
+
+[DAT-027]
+title = "On weekends, the payload works without the ground"
+status = "settled"
+date = 2026-12-31
+decision = """
+Nothing goes up or comes down on Saturdays and Sundays. The payload observes, stores and protects
+itself alone. Orbit data, plans and settings that it has on Friday must last until Monday."""
+why = "Aegis sends and receives only on weekdays."

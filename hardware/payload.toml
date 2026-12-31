@@ -10,7 +10,7 @@ what = "The whole payload, as mounted on the carrier"
 status = "provisional"
 source = "computed: thermal model v3 at ac98778"
 date = 2026-12-28
-revisit = "The design changes, or the finished payload is measured."
+revisit = "The new designs that the owner works on are ready, or the finished payload is measured."
 
 [assembly.mass]
 value = 8.607
@@ -414,6 +414,34 @@ revisit = "A picture from each mounted camera shows it. No maker says how the ra
 other = [
     { value = "Top to ram, right to starboard", source = "owner: 2026-12-28", why = "Uncertain" },
 ]
+
+[lens_cover]
+what = "Thin aluminum plate at the ram side that shields the lenses while stowed"
+status = "provisional"
+source = "owner: answer of 2026-12-31"
+date = 2026-12-31
+revisit = "The new design is ready, or the finished cover is measured."
+
+[lens_cover.gap]
+value = 5
+unit = "mm"
+reason = "Assumed, from the front of the color camera's lens when stowed."
+revisit = "The finished cover is measured."
+
+[lens_cover.edge]
+value = "Ends level with the lenses, on the side that faces the Earth"
+unit = "none"
+reason = "With the base plate at the bottom, as on a bench, that is the top of the stowed lenses."
+revisit = "The finished cover is measured."
+
+[lens_cover.free_view]
+value = 57
+unit = "deg"
+source = "computed: gap and edge above, lens sizes of the thermal model's CAD"
+reason = """
+Further off nadir, the cover begins to hide the upper edge of the color image. For the infrared
+camera it is 62. Turning past the cover, the color camera's lens clears it by only about 1 mm."""
+revisit = "The finished cover is measured."
 
 [camera_harness]
 what = "Two flexing cables per camera across the gimbal, plus a fixed trigger jumper at the head"
