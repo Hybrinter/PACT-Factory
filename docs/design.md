@@ -26,6 +26,7 @@ what they share.
 | `ground` | | Commands, and the data that comes down |
 | `training` | | Datasets, training and export of models |
 | `bench` | `world` | The simulated truth |
+| | `replay` | Makes the records of the station's real flight from public files, `uv run pact-replay` |
 | | | The runner for SIL, PIL and HIL tests, `uv run pact-bench` |
 
 **To export a part,** take its package and `common`. `bench` also needs `flight` and

@@ -18,11 +18,14 @@ dependencies = [
     "pyarrow>=24.0",
     "pydantic>=2.13",
     "pytest>=9.1",
+    "satkit>=0.25,<0.26",
+    "satkit-data>=0.9,<0.10",
     "typer>=0.27",
 ]
 
 [project.scripts]
 pact-bench = "pact.bench.bench_run:main"
+pact-replay = "pact.bench.replay.command:main"
 
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
@@ -39,7 +42,6 @@ DEP002 = [
     "pact-common",
     "pact-flight",
     "pact-ground",
-    "numpy",
     "pandas",
     "pyarrow",
     "pydantic",
