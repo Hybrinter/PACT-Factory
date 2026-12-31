@@ -75,12 +75,11 @@ status = "settled"
 date = 2026-12-31
 decision = """
 satkit computes it, with gravity to degree 36, Sun, Moon, sunlight pressure and drag from observed
-space weather. Drag, reboosts and small pushes at turns to tail-first flight are fitted to the
-positions that NASA published, and between these to those that MAXI measured. Tests compare it with
-both."""
+space weather. Drag, reboosts and small pushes at large turns are fitted to the positions that NASA
+published, and between these to those that MAXI measured. Tests compare it with both."""
 why = """
-NASA's files alone led 5 km astray after a reboost, and a circle 17 km within a day. No model knows
-the air density well enough. Nyx has a license that does not suit ours, and no package for ARM."""
+NASA's files alone led up to 18 km astray, and a circle 17 km within a day. No model knows the air
+density well enough. Nyx has a license that does not suit ours, and no package for ARM."""
 
 [SIM-008]
 title = "The simulated payload gets the orbit data that was really published"
