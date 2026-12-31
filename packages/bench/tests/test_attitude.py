@@ -20,7 +20,7 @@ from pact.common.contracts.orbit import Attitude
 from pact.common.contracts.units import Radians, Seconds
 
 FEBRUARY, AUGUST = 1769904000.0, 1785542400.0
-MOUNT = 6.13
+MOUNT = 7.99
 
 type Matrix = NDArray[np.float64]
 
@@ -75,11 +75,11 @@ def test_the_experiment_turns_like_the_station_after_a_fixed_correction(
     assert degrees_apart(axes_of(true_attitude(Seconds(row[0]))), expected) < 0.1
 
 
-def test_the_experiment_is_level_in_the_middle_but_not_always() -> None:
+def test_the_experiment_points_a_little_up_and_changes_by_a_few_degrees() -> None:
     attitudes = [true_attitude(Seconds(at)) for at in np.arange(FEBRUARY, AUGUST, 1200.0)]
     pitch = np.degrees([float(attitude.pitch) for attitude in attitudes])
-    assert np.median(pitch) == pytest.approx(0, abs=0.05)
-    assert np.percentile(pitch, [3, 97]) == pytest.approx([-2.6, 2.9], abs=0.2)
+    assert np.median(pitch) == pytest.approx(MOUNT - 6.13, abs=0.05)
+    assert np.percentile(pitch, [3, 97]) == pytest.approx([-0.8, 4.8], abs=0.2)
 
 
 @given(moment=st.floats(FEBRUARY, AUGUST - 1))

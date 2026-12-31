@@ -1,10 +1,11 @@
 """How the experiment is turned in flight, as it would have been from February to July 2026.
 
 `flown/attitude.csv` holds how the station was turned, as recorded on board. The station flies nose
-down, and by how much changes in steps of about a degree. The mount holds the experiment with a
-fixed turn that takes out the median. All other changes reach the experiment.
+down, and by how much changes in steps of about a degree. TAMU-SPIRIT holds the experiment turned
+nose up by a fixed angle, which takes out the nominal pitch. All other changes reach the experiment.
 
-`_MOUNT` is that fixed turn: the median pitch of the station in these months, with the sign changed.
+`_MOUNT` is that fixed angle, as `hardware/carrier.toml` records it. In these months the station
+flew less nose down than that, so the experiment points about 2 degrees nose up.
 """
 
 import csv
@@ -17,7 +18,7 @@ from pact.common.contracts.orbit import Attitude
 from pact.common.contracts.units import Radians, Seconds, Unitless
 
 _RECORDED = Path(__file__).with_name("flown") / "attitude.csv"
-_MOUNT = Radians(math.radians(6.13))
+_MOUNT = Radians(math.radians(7.99))
 
 type _Turn = tuple[Unitless, Unitless, Unitless, Unitless]
 

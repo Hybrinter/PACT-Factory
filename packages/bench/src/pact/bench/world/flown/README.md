@@ -24,4 +24,4 @@ next. The longest gap in the recording is 43 minutes, on 9 February.
 | Roll | Swings by 0.25 degrees around 0, once per orbit |
 | Other attitudes | Tail first for about a day from 24 March, 27 April and 14 July; turned for 1.5 hours on 16 March |
 
-The mount takes out the median pitch. `attitude.py` does that, not this file.
+TAMU-SPIRIT holds the experiment 7.99 degrees nose up. `attitude.py` adds that, not this file.
