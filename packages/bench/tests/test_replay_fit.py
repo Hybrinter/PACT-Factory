@@ -16,7 +16,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 import satkit
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
@@ -740,6 +740,9 @@ def test_element_sets_are_judged_by_their_age() -> None:
 
 
 @settings(deadline=None)
+@example(seed=1, share=0.0, late=0.0, error=0.03)
+@example(seed=1, share=0.0, late=0.0, error=-0.03)
+@example(seed=1, share=0.05, late=0.05, error=0.0)
 @given(
     seed=st.integers(0, 10**8),
     share=st.floats(0, 0.1),
@@ -784,12 +787,12 @@ def test_the_report_tells_everything(seed: int, share: float, late: float, error
     off = judge.distances(truth, withheld, in_order)
     fresh = judge.distances(truth, judge.fresh_positions(sources.forecasts), in_order)
     is_near = np.abs(withheld.moments - float(BURN.starts_at)) < DAY
+    measured_along = float(alone.along)
     is_met = [
         np.percentile(np.linalg.norm(off, axis=1), 95) <= 500,
         np.percentile(np.linalg.norm(fresh, axis=1), 95) <= 500,
-        abs(error) <= 0.03,
+        abs(measured_along - GAINS[1]) <= 0.03,
     ]
-    measured_along = float(alone.along)
     words = ["met" if met else "**MISSED**" for met in is_met]
     assert judgment.is_good == all(is_met)
     assert judgment.report == "\n".join(
