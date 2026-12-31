@@ -1,8 +1,11 @@
 """Tests of the records about the station. The two lines are those of USSPACECOM, 1 April 2026."""
 
+import datetime as dt
 import math
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pact.common.contracts.commands import UseAttitude
 from pact.common.contracts.link import GroundMessage, read_ground_message, write_message
@@ -53,6 +56,28 @@ def test_the_epoch_is_read_in_utc(epoch: str, seconds: float) -> None:
     assert float(read_orbit_data(f"{first}\n{SECOND}").epoch_at) == pytest.approx(
         seconds, rel=0, abs=1e-3
     )
+
+
+@given(
+    days=st.integers(min_value=0, max_value=36523),
+    share=st.integers(min_value=0, max_value=99_999_999),
+    place=st.integers(min_value=0, max_value=68),
+    is_second=st.booleans(),
+)
+def test_every_epoch_is_read_and_every_changed_digit_noticed(
+    days: int, share: int, place: int, is_second: bool
+) -> None:
+    epoch = dt.datetime(1957, 1, 1, tzinfo=dt.UTC) + dt.timedelta(days=days)
+    first = checked(f"{FIRST[:18]}{epoch:%y%j}.{share:08d}{FIRST[32:]}")
+    orbit = read_orbit_data(f"{first}\n{SECOND}")
+    assert (orbit.first_line, orbit.second_line) == (first, SECOND)
+    assert abs(float(orbit.epoch_at) - epoch.timestamp() - share / 1e8 * 86400) < 1e-3
+    lines = [first, SECOND]
+    line = lines[is_second]
+    if line[place].isdecimal():
+        lines[is_second] = f"{line[:place]}{(int(line[place]) + 1) % 10}{line[place + 1 :]}"
+        with pytest.raises(ValueError, match="line"):
+            read_orbit_data("\n".join(lines))
 
 
 @pytest.mark.parametrize(
