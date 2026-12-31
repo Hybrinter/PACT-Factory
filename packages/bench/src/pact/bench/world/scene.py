@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from pact.common.contracts.orbit import Position, StationState
+from pact.bench.world.orbit import ExperimentState
+from pact.common.contracts.orbit import Position
 from pact.common.contracts.units import Meters, Pixels, Radians, Seconds, Unitless
 
 
@@ -58,14 +59,14 @@ class Optics:
 
 
 def appears_at(
-    place: Position, station: StationState, off_nadir_angle: Radians, optics: Optics
+    place: Position, experiment: ExperimentState, off_nadir_angle: Radians, optics: Optics
 ) -> tuple[Pixels, Pixels] | None:
     """Find where a place shows up in an image, by geometry that flight does not share (SIM-001).
 
     Args:
         place: On the ground.
-        station: Its true state at the exposure.
-        off_nadir_angle: The true angle of the gimbal.
+        experiment: Its true state at the exposure, mount included.
+        off_nadir_angle: The true angle of the gimbal, from the experiment's own down.
         optics: Of the camera in question.
 
     Returns:
