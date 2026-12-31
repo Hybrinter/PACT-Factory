@@ -191,13 +191,12 @@ The cameras would look sideways or backwards. A special way to observe then woul
 more complicated. It can come later, if the lost time matters."""
 
 [TRK-017]
-title = "How does the payload learn that the station turns away?"
+title = "Who tells us that the station leaves its normal attitude?"
 status = "open"
 date = 2026-12-31
 question = """
-Tail-first flight can last most of a day. Who announces it, how long before, and what if it changes
-at short notice? From how many degrees of yaw does the payload stow? The normal 3.5 to port must not
-count."""
+Tail-first flight can last most of a day. Who announces it, how long before, and what happens if it
+changes at short notice? Does the ground or the payload then order the stow?"""
 
 [TRK-018]
 title = "The ground uploads the station's attitude, as it does the orbit data"
@@ -212,20 +211,65 @@ weeks. At 45 degrees off nadir, 1 degree moves the view by 16 km."""
 revisit = "TRK-019 is answered, or the simulator shows how much an old attitude harms."
 
 [TRK-019]
-title = "Which data about the station's position and attitude can we get?"
+title = "Where does the station's attitude come from, and in which form?"
 status = "open"
 date = 2026-12-31
 question = """
-Is there a planned attitude that we may use, how far ahead, between which axes and how exact? Could
-the payload later get the measured position and attitude straight from the station, and how old
-would they be?"""
+Does it come from Aegis, from data that the station broadcasts, or only through our ground? As
+quaternions or angles, between which axes, how often, how exact, and how old is it on arrival?"""
+why = "TRK-018 assumes quaternions from our ground. The answer may change both."
 
 [TRK-020]
 title = "Should the cameras look further ahead than 45 degrees?"
 status = "open"
 date = 2026-12-31
 question = """
-The station leaves the view free up to ram, and the lens cover up to about 57 degrees. But the
-further ahead, the less ground detail a pixel shows. Up to which angle does the model still find
-plumes?"""
+Nothing on the station blocks the view up to ram, and the lens cover takes light only from about 62
+degrees on. But the further ahead, the less ground detail a pixel shows. Up to which angle does the
+model still find plumes?"""
 why = "Looking further ahead gives more time for each plume."
+
+[TRK-021]
+title = "Where does the payload get the time?"
+status = "open"
+date = 2026-12-31
+question = """
+Through a time server (NTP), a pulse each second (PPS) or a message? Is it UTC or GPS time, how
+exact is it, and what does the clock do while the source is missing?"""
+why = """
+TRK-004 assumes NTP in UTC. One second of error moves the target by about 7 km on the ground."""
+
+[TRK-022]
+title = "Is there a planned attitude of the station that we may use?"
+status = "open"
+date = 2026-12-31
+question = """
+How far ahead does it reach, how often does it change, and may we use it? If there is none, how does
+the payload learn of a turn in time to stow (TRK-016)?"""
+why = "TRK-018 assumes that the ground can upload one."
+
+[TRK-023]
+title = "Can the payload get position and attitude straight from the station?"
+status = "open"
+date = 2026-12-31
+question = """
+For now, it only has what the ground uploads. Could it later get the measured position, velocity and
+attitude on board, for example from the GPS of the station, and how old would they be?"""
+why = "It would replace orbit data that is days old, and end the dependence on uploads."
+
+[TRK-024]
+title = "How much does a wrong, old or missing attitude harm?"
+status = "open"
+date = 2026-12-31
+question = """
+For now, the payload goes on observing with the normal attitude (TRK-018). Find in the simulator how
+far the view is off then, how many plumes are lost, and from when it should rather stop."""
+
+[TRK-025]
+title = "From how much yaw does the payload stow?"
+status = "open"
+date = 2026-12-31
+question = """
+The station normally flies 3.5 degrees to port, and flew 7.5 and 9.5 to port for days in 2026. Tail
+first is 180. Where between them does a stow begin (TRK-016), and when does observing start
+again?"""

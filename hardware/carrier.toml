@@ -62,9 +62,7 @@ reason = "So every state of the payload has to be safe without power."
 
 [power.limits_in_time]
 status = "open"
-question = """
-How exact is the voltage? How much current may flow at switch-on? Does a line that carries too much
-limit it, switch off or try again? How often and how long is there no power, and is it announced?"""
+question = "What do the lines do at their limits (HAR-032)? How often is there no power (HAR-033)?"
 
 [volume]
 what = "How large and how heavy an experiment may be"
@@ -193,7 +191,7 @@ unit = "deg"
 reason = """
 TAMU-SPIRIT is turned nose up by this much against the station's axes, and ELC-3 is parallel to
 them. The station flies about 8 degrees nose down, so the experiment is about level."""
-revisit = "Aegis explains the 16 degrees, or the finished mounting is measured."
+revisit = "Aegis explains the 16 degrees (HAR-030), or the mount has been measured (HAR-029)."
 other = [
     { value = 16, source = "document: title of that drawing", why = "Nothing in it is turned so" },
     { value = 6.13, source = "computed: median of 2026", why = "The owner prefers the nominal" },
@@ -211,7 +209,7 @@ value = 0.5
 unit = "deg"
 status = "provisional"
 source = "assumed"
-reason = "About each axis, for the simulator (SIM-011)."
+reason = "About each axis, for the simulator (SIM-011). The real one is open (HAR-029)."
 revisit = "Aegis names the tolerances, and says whether the finished mounting is measured."
 
 [view]
@@ -313,9 +311,7 @@ reason = "The software of the link has a private repository. Ask the owner."
 
 [data.remaining]
 status = "open"
-question = """
-Which protocol will our experiment use over Ethernet? How much of our data does the facility keep
-until it can send it down, and for how long?"""
+question = "Which plug and protocol do we use (HAR-035)? How much data is kept for us (DAT-029)?"
 
 [operations]
 what = "When people and the link are there for us (DAT-023)"

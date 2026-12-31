@@ -10,7 +10,7 @@ what = "The whole payload, as mounted on the carrier"
 status = "provisional"
 source = "computed: thermal model v3 at ac98778"
 date = 2026-12-28
-revisit = "The new designs that the owner works on are ready, or the finished payload is measured."
+revisit = "The new designs are ready (HAR-031), or the finished payload is measured."
 
 [assembly.mass]
 value = 8.607
@@ -434,13 +434,13 @@ unit = "none"
 reason = "With the base plate at the bottom, as on a bench, that is the top of the stowed lenses."
 revisit = "The finished cover is measured."
 
-[lens_cover.free_view]
-value = 57
+[lens_cover.blocks_from]
+value = 74
 unit = "deg"
-source = "computed: gap and edge above, lens sizes of the thermal model's CAD"
+source = "computed: gap and edge above, apertures, and the CAD in the thermal model"
 reason = """
-Further off nadir, the cover begins to hide the upper edge of the color image. For the infrared
-camera it is 62. Turning past the cover, the color camera's lens clears it by only about 1 mm."""
+Off nadir, where half of the light is gone. The color image begins to dim at 62 and is nearly dark
+at 82, the infrared one at 70 and 76. With the lower edge of the CAD, all come about 8 later."""
 revisit = "The finished cover is measured."
 
 [camera_harness]

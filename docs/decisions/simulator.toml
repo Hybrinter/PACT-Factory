@@ -12,14 +12,14 @@ why = "If flight code and simulator share a mistake, every simulated test passes
 revisit = "The first hardware measurements arrive."
 
 [SIM-002]
-title = "The first simulated mission passes, stops and restarts"
-status = "provisional"
-date = 2026-12-26
+title = "Whole missions are simulated once all modules are finished"
+status = "settled"
+date = 2026-12-31
 decision = """
-It tracks one plume and decodes its images on the ground; it stows while the observer is frozen;
-and after a power cut nothing moves until the ground allows it."""
-why = "One small mission shows whether the parts fit before many of them are built."
-revisit = "The first mission has run."
+There is no small first mission. Each module is finished and tested by itself, then whole missions
+run within the period of SIM-006. They also show that the payload stows while the observer is
+frozen, and that nothing moves after a power cut until the ground allows it."""
+why = "Every module should be right the first time, instead of being improved round by round."
 
 [SIM-003]
 title = "Which noise will the cameras meet in orbit?"
@@ -46,16 +46,16 @@ The closer the scenes are to what the cameras will see, the more a good result s
 flight."""
 
 [SIM-005]
-title = "Simulated cameras take images for about 5 minutes at a time"
-status = "provisional"
+title = "Which duty cycle do the simulated cameras have?"
+status = "open"
 date = 2026-12-31
-decision = """
-Until the thermal analysis is done, imaging is switched on and off in stretches of about 5 minutes.
-The simulated cameras keep one temperature."""
+question = """
+It stays undetermined until the thermal analysis is finished. The cameras may run for long and pause
+for about 5 minutes. How long may they run in each case, how long must they pause, and how warm do
+they get?"""
 why = """
-Thermal model v3 keeps the cameras between 0 and 47 degC while imaging. But in its hottest case, the
-color camera reaches its limit after 70 s and then cools for 105 s (HAR-003)."""
-revisit = "The thermal analysis says how long the cameras may run, and how warm they get."
+Until then, nothing limits how long the simulated cameras run, and they keep one temperature. What
+the payload does with a hot camera is HAR-003."""
 
 [SIM-006]
 title = "The simulator replays February to July 2026"
@@ -102,15 +102,6 @@ turn of the mount is the nominal one in hardware/carrier.toml. It corrects neith
 why = """
 The pitch changes in steps that no formula describes. Its median was 6.1 degrees nose down, so the
 simulated experiment points about 2 degrees nose up. JAXA allows the use if it is named."""
-
-[SIM-010]
-title = "The first simulated mission lasts 14 days from 25 June 2026"
-status = "settled"
-date = 2026-12-31
-decision = "It is the mission of SIM-002, and starts on 25 June at 00:00 UTC."
-why = """
-The reboost of 1 July and the change of yaw on 4 July both fall into it. So it also shows what old
-orbit data and an old attitude do."""
 
 [SIM-011]
 title = "The simulated mount is up to half a degree off"
