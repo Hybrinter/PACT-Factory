@@ -68,7 +68,7 @@ def steady(attitude: Attitude) -> TrueOrbit:
     """Keep the real flight, with the station always turned the same way."""
     turn = np.array([[attitude.w, attitude.x, attitude.y, attitude.z]])
     record = RecordedAttitude(moments=np.array([FIRST]), turns=turn, is_unseen=np.array([False]))
-    return TrueOrbit(flight=FLIGHT, attitude=record)
+    return TrueOrbit(flight=FLIGHT, attitude=record, element_sets=())
 
 
 def vectors(state: StationState) -> tuple[NDArray[np.float64], NDArray[np.float64]]:

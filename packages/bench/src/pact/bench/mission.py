@@ -3,10 +3,11 @@
 from dataclasses import dataclass
 
 from pact.bench.failures import Failure
+from pact.bench.uploads import UploadPlan
 from pact.bench.world.cameras import CameraTruth
 from pact.bench.world.gimbal import Mechanics
 from pact.bench.world.link import Conditions
-from pact.bench.world.orbit import TrueOrbit
+from pact.bench.world.orbit import MountError, TrueOrbit
 from pact.bench.world.scene import Scene
 from pact.common.contracts.commands import Command
 from pact.common.contracts.configuration import Configuration
@@ -37,7 +38,9 @@ class Scenario:
         starts_at: In true UTC.
         duration: Of the whole mission.
         step: How much time passes between two steps of each process.
-        orbit: The true one.
+        orbit: The true one. It has to cover the whole mission.
+        mount_error: How far the experiment is turned from where it should be.
+        uploads: What the ground sends about the station, and what goes wrong with it.
         scene: What there is to see.
         cameras: The simulated hardware.
         mechanics: Of the gimbal.
@@ -53,6 +56,8 @@ class Scenario:
     duration: Seconds
     step: Seconds
     orbit: TrueOrbit
+    mount_error: MountError
+    uploads: UploadPlan
     scene: Scene
     cameras: CameraTruth
     mechanics: Mechanics
@@ -108,6 +113,7 @@ def run_mission(scenario: Scenario) -> Recording:
         The full record. A failure of the payload is part of it, not an error.
 
     Raises:
-        ValueError: If the scenario contradicts itself, for example with a step of 0.
+        ValueError: If the scenario contradicts itself, for example with a step of 0, or leaves the
+            replayed period.
     """
     raise NotImplementedError
