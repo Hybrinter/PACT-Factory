@@ -556,6 +556,28 @@ def test_no_small_change_makes_a_fit_better(
         assert is_least or slope < 0.05, number
 
 
+@settings(deadline=None)
+@example(seed=100464, count=8)
+@example(seed=500464, count=8)
+@example(seed=400019, count=8)
+@given(seed=st.integers(0, 10**9), count=st.integers(1, 8))
+def test_a_solution_within_bounds_is_the_best_one(seed: int, count: int) -> None:
+    random = np.random.default_rng(seed)
+    rows = random.normal(size=(2 * count + 2, count + 1))
+    rows[:, :-1] = rows[:, :-1] * 10 ** random.uniform(-2, 2, count) + 3 * rows[:, :1]
+    triangle = np.linalg.qr(rows, mode="r")[:count]
+    least, most = -random.uniform(0, 0.3, count), random.uniform(0, 0.3, count)
+    solved = fit._within_bounds(triangle, least, most)
+    assert ((solved >= least) & (solved <= most)).all()
+    slopes, right = triangle[:, :-1], triangle[:, -1]
+    pull = slopes.T @ (right - slopes @ solved)
+    pull /= np.linalg.norm(slopes, axis=0) * np.linalg.norm(right)
+    is_inside = (solved > least) & (solved < most)
+    assert np.abs(pull[is_inside]).max(initial=0) < 1e-9
+    assert (pull[solved == least] < 1e-9).all()
+    assert (pull[solved == most] > -1e-9).all()
+
+
 @given(gaps=st.lists(st.floats(1, 700), min_size=2, max_size=60))
 def test_the_rows_nearest_to_each_16th_minute_are_picked(gaps: list[float]) -> None:
     moments = START + np.cumsum(gaps)
@@ -631,6 +653,15 @@ def test_the_fit_of_the_period_never_sees_what_is_withheld(turn_file: Path, seed
     assert found.orbit.seed == seed
     assert found.orbit.states == pytest.approx(truth.states, abs=20)
     assert len(found.orbit.pushes) == 2
+
+
+def test_a_midnight_without_positions_is_an_error(turn_file: Path) -> None:
+    every = flown(true_orbit(), 60)
+    is_kept = np.abs(every.moments - START - DAY) > 3600
+    measured = Samples(moments=every.moments[is_kept], states=every.states[is_kept])
+    sources = prepare.Sources(forecasts=[], measured=measured, turn_files=[turn_file])
+    with pytest.raises(ValueError, match="no position within an hour of 1776297600"):
+        prepare.fit_period(sources, 1, in_order)
 
 
 @settings(deadline=None, max_examples=15)

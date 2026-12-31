@@ -21,6 +21,7 @@ DRAG_STEP = 6e-4
 FAR_OUT = 5.0
 ROUNDS_BEFORE_DROPPING = 4
 MOST_ROUNDS = 16
+MOST_STEPS = 10_000
 LARGEST_JOIN = 0.2
 STATE_STEPS = np.array([3.0, 3.0, 3.0, 3e-3, 3e-3, 3e-3])
 DRAG_CHANGE, GAIN_CHANGE, SUNLIGHT_CHANGE = 5e-4, 5e-3, 2e-3
@@ -163,20 +164,34 @@ def _beliefs(orbit: RecordedOrbit, first: RecordedOrbit, evidence: Evidence) -> 
 def _within_bounds(
     triangle: NDArray[np.float64], least: NDArray[np.float64], most: NDArray[np.float64]
 ) -> NDArray[np.float64]:
-    """Solve the equations. What would leave its bounds is held there, until it wants to return."""
+    """Solve the equations as well as the bounds allow.
+
+    Each step goes towards the best solution, but only up to the first bound in its way. What lies
+    there is held, until nothing else is left to gain and it wants to return.
+    """
     slopes, right = triangle[:, :-1], triangle[:, -1]
-    solved = np.zeros(len(least))
-    is_low, is_high = np.zeros((2, len(least)), dtype=np.bool_)
-    for _ in solved:
-        is_free = ~(is_low | is_high)
-        solved = np.where(is_low, least, np.where(is_high, most, 0))
-        rest = right - slopes @ solved
-        solved[is_free] = np.linalg.lstsq(slopes[:, is_free], rest, rcond=1e-15)[0]
+    solved = np.clip(np.zeros(len(least)), least, most)
+    is_free = np.ones(len(least), dtype=np.bool_)
+    for _ in range(MOST_STEPS):
+        wanted = solved.copy()
+        rest = right - slopes[:, ~is_free] @ solved[~is_free]
+        wanted[is_free] = np.linalg.lstsq(slopes[:, is_free], rest, rcond=1e-15)[0]
+        nearest = np.clip(wanted, least, most)
+        beyond = np.nonzero(nearest != wanted)[0]
+        if len(beyond):
+            way = wanted - solved
+            shares = (nearest - solved)[beyond] / way[beyond]
+            first = beyond[shares.argmin()]
+            solved = np.clip(solved + shares.min() * way, least, most)
+            solved[first] = nearest[first]
+            is_free[first] = False
+            continue
+        solved = wanted
         pull = slopes.T @ (right - slopes @ solved)
-        is_low = np.where(is_free, solved < least, is_low & (pull < 0))
-        is_high = np.where(is_free, solved > most, is_high & (pull > 0))
-        if (is_free == ~(is_low | is_high)).all():
+        gain = np.where(is_free, 0, np.where(solved == least, pull, -pull))
+        if gain.max() <= 0:
             break
+        is_free[gain.argmax()] = True
     return solved
 
 

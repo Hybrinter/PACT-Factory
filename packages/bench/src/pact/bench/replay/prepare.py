@@ -25,6 +25,7 @@ HALF_PUSH = 300.0
 COARSE = 60
 FINE_STEP = 10.0
 AROUND_REBOOST = 3 * 3600.0
+LONGEST_FLIGHT = 3600.0
 NEAR_REBOOST_SCATTER = (20.0, 40.0, 20.0)
 NEAR_REBOOST_DRAG_DOUBT = 0.003
 NEAR_REBOOST_SUNLIGHT_DOUBT = 1e-6
@@ -90,8 +91,11 @@ def _coarse_turns(task: tuple[Path, Samples]) -> tuple[NDArray[np.float64], NDAr
 
 
 def _state_at(measured: Samples, moment: Seconds) -> NDArray[np.float64]:
-    """Fly from the nearest position of MAXI to a moment."""
-    nearest = np.argmin(np.abs(measured.moments - float(moment)))
+    """Fly from the nearest position of MAXI to a moment, which takes long if that is far off."""
+    away = np.abs(measured.moments - float(moment))
+    nearest = away.argmin()
+    if away[nearest] > LONGEST_FLIGHT:
+        raise ValueError(f"MAXI recorded no position within an hour of {float(moment):.0f}")
     return satkit.propagate(
         measured.states[nearest],
         satkit.time.from_unixtime(float(measured.moments[nearest])),
@@ -111,6 +115,9 @@ def _first_guess(sources: Sources, seed: int, run_all: RunAll) -> RecordedOrbit:
 
     Returns:
         An orbit that is off by some kilometers at the end of each day.
+
+    Raises:
+        ValueError: If MAXI recorded nothing within an hour of a midnight.
     """
     seen = list(run_all(_coarse_turns, [(path, sources.measured) for path in sources.turn_files]))
     middles = turn_moments(
@@ -127,7 +134,7 @@ def _first_guess(sources: Sources, seed: int, run_all: RunAll) -> RecordedOrbit:
         for middle in middles
     ]
     begin, end = (round(float(at) / DAY) for at in sources.measured.moments[[0, -1]])
-    midnights = [Seconds(day * DAY) for day in range(begin, end)]
+    midnights = [Seconds(midnight) for midnight in (DAY * np.arange(begin, end)).tolist()]
     reboosts = [r for r in REBOOSTS if begin * DAY <= float(r.starts_at) < end * DAY]
     return RecordedOrbit(
         seed=seed,
@@ -149,6 +156,9 @@ def fit_period(sources: Sources, seed: int, run_all: RunAll) -> Fit:
 
     Returns:
         The orbit, which starts one day before the period of the simulator.
+
+    Raises:
+        ValueError: If MAXI recorded nothing within an hour of a midnight, or no orbit fits.
     """
     first = _first_guess(sources, seed, run_all)
     evidence = choose_evidence(first, sources.forecasts, sources.measured)
