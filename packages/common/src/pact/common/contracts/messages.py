@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from pact.common.contracts.commands import DiagnosisStep, ModeCommand, UseOrbitData
+from pact.common.contracts.commands import DiagnosisStep, ModeCommand, UseAttitude, UseOrbitData
 from pact.common.contracts.configuration import Configuration
 from pact.common.contracts.health import ListedFault, Mode, OtherFault, Problem, Process
 from pact.common.contracts.images import ImageRecord
@@ -54,7 +54,7 @@ class ObserverCommand:
     """
 
     number: int
-    command: UseOrbitData
+    command: UseOrbitData | UseAttitude
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

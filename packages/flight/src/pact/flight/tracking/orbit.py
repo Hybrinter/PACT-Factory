@@ -9,7 +9,7 @@ def predict(orbit: OrbitData, attitude: Attitude, moment: Seconds) -> StationSta
 
     Args:
         orbit: The newest that has arrived.
-        attitude: Taken over unchanged. Where it comes from is still open (TRK-004).
+        attitude: Taken over unchanged.
         moment: In UTC, before or after the epoch of `orbit`.
 
     Returns:

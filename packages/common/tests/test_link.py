@@ -19,6 +19,7 @@ from pact.common.contracts.commands import (
     EnterSafeMode,
     Outcome,
     SendImages,
+    UseAttitude,
     UseConfiguration,
     UseOrbitData,
 )
@@ -29,7 +30,7 @@ from pact.common.contracts.link import (
     read_payload_message,
     write_message,
 )
-from pact.common.contracts.orbit import OrbitData
+from pact.common.contracts.orbit import Attitude, AttitudePlan, OrbitData, PlannedAttitude
 from pact.common.contracts.parcels import Answer, Gap, Missing, Piece, Question, Refusal
 from pact.common.contracts.units import Seconds
 
@@ -90,7 +91,24 @@ def pieces(draw: st.DrawFn) -> Piece:
     return Piece(parcel_id=draw(IDS), size=size, start=start, data=data)
 
 
-PARCEL_MESSAGES: dict[type, st.SearchStrategy[object]] = {
+@st.composite
+def plans(draw: st.DrawFn) -> AttitudePlan:
+    part = st.floats(min_value=-1, max_value=1)
+    times = draw(st.sets(st.floats(allow_nan=False, allow_infinity=False), min_size=1, max_size=5))
+    turns = [draw(st.tuples(part, part, part)) for _ in times]
+    lengths = [math.hypot(1, *turn) for turn in turns]
+    points = tuple(
+        PlannedAttitude(
+            valid_at=Seconds(at),
+            attitude=Attitude(w=1 / length, x=x / length, y=y / length, z=z / length),
+        )
+        for at, (x, y, z), length in zip(sorted(times), turns, lengths, strict=True)
+    )
+    return AttitudePlan(made_at=Seconds(draw(st.floats())), points=points)
+
+
+WITH_RULES: dict[type, st.SearchStrategy[object]] = {
+    UseAttitude: st.builds(UseAttitude, plan=plans()),
     Piece: pieces(),
     Question: st.builds(Question, parcel_id=IDS, size=st.integers(min_value=1)),
     Answer: st.builds(
@@ -105,7 +123,7 @@ PARCEL_MESSAGES: dict[type, st.SearchStrategy[object]] = {
 
 
 def messages(envelope: type, kind: type) -> st.SearchStrategy[Message]:
-    bodies = PARCEL_MESSAGES.get(kind, st.from_type(kind))
+    bodies = WITH_RULES.get(kind, st.from_type(kind))
     times = st.floats()
     if envelope is GroundMessage:
         times = st.floats(allow_nan=False, allow_infinity=False)

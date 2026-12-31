@@ -16,6 +16,14 @@ means = "What the receiver says about parcels that it was asked about: stored, m
 not = "A command's reply. Here, stored means that the whole parcel is safe on the receiver's drive."
 retired = ["receipt"]
 
+[attitude]
+means = "How the station is turned against level axes: down to the center of the Earth, starboard at a right angle to the orbit, forward along it."
+not = "The orientation of the cameras, which the mount and the gimbal change."
+
+[attitude_plan]
+means = "The station's present attitude and the ones to come, as the ground uploads them."
+not = "The attitude that the station really has, which can differ."
+
 [carrier]
 means = "The pallet carrier (PC) of Aegis that our experiment is bolted to. It powers us and passes our data on. It is attached to TAMU-SPIRIT, in location N1."
 not = "TAMU-SPIRIT, which holds many carriers, or ELC-3, which holds TAMU-SPIRIT. PC never means a personal computer here."
@@ -94,6 +102,9 @@ means = "The angle from straight down (0) towards the direction of flight (90 de
 unit = "Radians"
 retired = ["gimbal_elevation", "gimbal_pitch", "look_angle"]
 
+[orbit_data]
+means = "A two-line element set (TLE) as published for the station. The payload predicts the station's path from it."
+
 [parcel]
 means = "One file and its metadata, sealed together with one digest. Whatever has to arrive complete travels as one."
 not = "A message. Commands, replies and health reports are short messages and no parcels."
@@ -118,6 +129,9 @@ not = "An open question in a decision."
 [ram]
 means = "The direction in which the station flies: 90 degrees off nadir."
 retired = ["velocity_direction"]
+
+[reboost]
+means = "A burn that lifts the station's orbit. Orbit data from before it misleads more with every hour after it."
 
 [rewind_mode]
 means = "The gimbal returns to the entry angle after an encounter and takes images. A new plume starts tracking mode at once."
@@ -154,6 +168,9 @@ retired = ["flyover", "overflight"]
 means = "Turning the cameras to face ram and keeping them there."
 not = "Safe mode, which does not move anything."
 
+[tail_first]
+means = "The station flies turned by about 180 degrees in yaw, for hours. The payload stows meanwhile."
+
 [tamu_spirit]
 means = "The facility of Aegis on ELC-3 that holds several carriers, ours among them. It is turned nose up against ELC-3, because the station flies nose down."
 not = "The carrier, which is only the part that our experiment is bolted to."
@@ -163,3 +180,7 @@ means = "A square part of an image, which the model judges by itself."
 
 [tracking_mode]
 means = "The observer follows plumes. It lasts exactly as long as an encounter."
+
+[true_orbit]
+means = "Where the simulated station really is and how it is really turned: the flight from February to July 2026, replayed."
+not = "What the payload believes, which comes from orbit data and an attitude plan."

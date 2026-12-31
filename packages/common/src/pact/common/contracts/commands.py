@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from pact.common.contracts.orbit import OrbitData
+from pact.common.contracts.orbit import AttitudePlan, OrbitData
 from pact.common.contracts.units import Radians
 
 
@@ -133,6 +133,17 @@ class UseOrbitData:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class UseAttitude:
+    """Take the station's attitude from a newer plan (TRK-018).
+
+    Attributes:
+        plan: Replaces what was used so far. Refused if it was made earlier.
+    """
+
+    plan: AttitudePlan
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UseConfiguration:
     """Replace all settings at once, with the model and calibration, and keep them after a restart.
 
@@ -157,7 +168,7 @@ class SendImages:
     image_ids: tuple[str, ...]
 
 
-type Command = ModeCommand | UseOrbitData | UseConfiguration | SendImages
+type Command = ModeCommand | UseOrbitData | UseAttitude | UseConfiguration | SendImages
 
 
 class Outcome(StrEnum):
