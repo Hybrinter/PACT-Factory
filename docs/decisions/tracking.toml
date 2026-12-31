@@ -203,8 +203,9 @@ title = "The ground uploads the station's attitude, as it does the orbit data"
 status = "provisional"
 date = 2026-12-31
 decision = """
-It uploads the present attitude and the planned one, as quaternions. If they are missing or too old,
-the payload goes on observing as if the station flew in its normal attitude."""
+A command holds the present attitude and the planned one, as quaternions with their times. If they
+are missing or too old, the payload goes on observing as if the station flew in its normal
+attitude."""
 why = """
 The mount only corrects the nominal pitch. The real one steps by up to 3 degrees, for hours to
 weeks. At 45 degrees off nadir, 1 degree moves the view by 16 km."""

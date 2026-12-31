@@ -70,16 +70,17 @@ The real launch is expected in a February. The data exist, no major storm lasted
 reboosts were announced. So results can be compared with what really happened."""
 
 [SIM-007]
-title = "The true orbit comes from satkit and follows NASA's positions"
+title = "The true orbit comes from satkit and follows measured positions"
 status = "settled"
-date = 2026-12-30
+date = 2026-12-31
 decision = """
-The library satkit computes it, with gravity to degree 36, Sun, Moon and drag from observed space
-weather. The drag, and the strength and direction of each reboost, are fitted, so that the orbit
-meets the positions that NASA published. Tests compare the result with these positions."""
+satkit computes it, with gravity to degree 36, Sun, Moon, sunlight pressure and drag from observed
+space weather. Drag, reboosts and small pushes at turns to tail-first flight are fitted to the
+positions that NASA published, and between these to those that MAXI measured. Tests compare it with
+both."""
 why = """
-A circle was up to 17 km off within a day. Nyx has a license that does not suit ours, and no
-package for ARM. The drag has to be fitted, because no model knows the air density well enough."""
+NASA's files alone led 5 km astray after a reboost, and a circle 17 km within a day. No model knows
+the air density well enough. Nyx has a license that does not suit ours, and no package for ARM."""
 
 [SIM-008]
 title = "The simulated payload gets the orbit data that was really published"
@@ -125,3 +126,27 @@ why = """
 Our estimate: 1e9 protons per cm2 (10 MeV) in six months, nuclear hits in 3 um of silicon or InGaAs,
 and 1000 protons per cm2 and second at the peak."""
 revisit = "The owner corrects flux or shielding, or a sensor is tested in a beam."
+
+[SIM-013]
+title = "The true orbit is within 500 m of what was measured, 95% of the time"
+status = "settled"
+date = 2026-12-31
+decision = """
+Some of MAXI's positions, chosen at random before the fit, never enter it and judge it. The days
+around reboosts are also reported by themselves."""
+why = """
+The simulator has to show how the orbit behaves over months, not every meter. Published orbit data
+are off by more than that within days."""
+
+[SIM-014]
+title = "The simulated ground uploads every weekday at 15:00 UTC"
+status = "provisional"
+date = 2026-12-31
+decision = """
+It then picks the newest published orbit data, makes a plan of the attitude and sends both.
+Nominally they arrive complete. Studies make them late, missing, incomplete, wrong or rarer. The
+planned attitude is the true one, so it knows every turn in advance."""
+why = """
+We know neither when we may upload nor how well turns are announced. A nominal case shows what each
+kind of bad data costs."""
+revisit = "Aegis names the hours of contact, or TRK-019 or TRK-022 is answered."
