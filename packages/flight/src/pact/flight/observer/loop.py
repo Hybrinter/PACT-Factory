@@ -56,7 +56,7 @@ class ObserverLoop:
     """Holds the cameras, the model and the encounter between steps."""
 
     def __init__(self, devices: ObserverDevices, view: View) -> None:
-        """Load the last orbit data. The cameras stay off.
+        """Load the last orbit data and attitude plan. The cameras stay off.
 
         The settings come from the courier, and name the calibration and the model to load. What
         cannot be loaded becomes a problem in the next `ObserverHealth`.

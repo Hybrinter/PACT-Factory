@@ -98,15 +98,6 @@ class Recording:
     ground: GroundState
 
 
-def first_scenarios() -> tuple[Scenario, ...]:
-    """Describe the first simulated mission in its three versions (SIM-002).
-
-    Returns:
-        A pass that tracks one plume, a stow while the observer is frozen, and a power cut.
-    """
-    raise NotImplementedError
-
-
 def run_mission(scenario: Scenario) -> Recording:
     """Let the flight processes, the ground and the world take turns until the time is over.
 
