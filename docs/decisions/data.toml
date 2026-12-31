@@ -4,11 +4,13 @@
 [DAT-001]
 title = "Everything that goes up shares one limit per weekday"
 status = "settled"
-date = 2026-12-28
+date = 2026-12-31
 decision = """
 Commands, orbit data and models share what the carrier takes up on a weekday, as the record in
 hardware/ gives it. An upload of any size is split, checked and resumed after an interruption."""
-why = "Aegis's guide and the proposal both say 5 MB. The 100 MB in the design review is wrong."
+why = """
+The owner gave 100 MB on 2026-12-31, as in the design review. Aegis's guide still prints 5 MB."""
+revisit = "Aegis confirms the 100 MB in writing."
 
 [DAT-002]
 title = "An image is downlinked or stored, never both"
@@ -243,15 +245,14 @@ The payload accepts any complete card marked for flight, so a mistake at the con
 send one that nobody approved."""
 
 [DAT-023]
-title = "How often and how fast can the payload and the ground reach each other?"
+title = "How long are the gaps in contact on weekdays?"
 status = "open"
-date = 2026-12-28
+date = 2026-12-31
 question = """
-Aegis's guide describes data coming down nearly all the time, and commands sent by hand in working
-hours. Does this hold for our payload? How late does each arrive, and can an urgent order go up at
-night or on a weekend?"""
+How long do the longest usual gaps last, and is there a schedule of them? May anything be sent at
+night?"""
 why = """
-A lost piece, a new card and the end of safe mode each wait for an answer. It also decides how often
+A lost piece, a new card and the end of safe mode each wait for contact. It also decides how often
 to send health reports, where hourly is the first guess, and what to leave to the logs."""
 
 [DAT-024]
@@ -288,3 +289,41 @@ why = """
 One way for all data is easier to understand and test. Commands must work even if every drive is
 broken. The Python libraries for CFDP that we found cannot go on after a restart."""
 code = ["pact.common.contracts.parcels"]
+
+[DAT-027]
+title = "On weekends, the payload works without the ground"
+status = "settled"
+date = 2026-12-31
+decision = """
+Nothing goes up or comes down on Saturdays and Sundays. The payload observes, stores and protects
+itself alone. Orbit data, plans and settings that it has on Friday must last until Monday."""
+why = "Aegis sends and receives only on weekdays."
+
+[DAT-028]
+title = "How late do commands, reports and images arrive?"
+status = "open"
+date = 2026-12-31
+question = """
+How long does a command take to reach the payload in working hours, and at night? How long do a
+report and an image take to reach us? How does an urgent order go up?"""
+
+[DAT-029]
+title = "How much of our data does the facility keep for us?"
+status = "open"
+date = 2026-12-31
+question = """
+We can hand data over 20 times faster than it goes down. How much does TAMU-SPIRIT keep until it can
+send it, for how long, and does it tell us what was sent?"""
+why = "It decides how fast the courier may send, and when an image counts as delivered (DAT-002)."
+
+[DAT-030]
+title = "Which values and limits should no upload be able to change?"
+status = "open"
+date = 2026-12-31
+question = """
+For now, the settings stay as they are. Later: do fixed values, such as the turn of the mount, get a
+file of their own that is built into the software? Which uploaded values get absolute limits on
+board?"""
+why = """
+Today, a card with an exposure of 1000 s would be accepted. The highest speed of the gimbal is
+already fixed in the code (HAR-007)."""

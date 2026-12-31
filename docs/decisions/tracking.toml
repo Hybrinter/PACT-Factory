@@ -16,27 +16,31 @@ and the 80% of the proposal."""
 [TRK-002]
 title = "How large may the model be?"
 status = "open"
-date = 2026-12-28
+date = 2026-12-31
 question = """
 There is no limit yet. Compare models by accuracy, speed on the Jetson, and days to upload, then
 choose from the best trade-offs."""
-why = "With the present limit (DAT-001), a model of 100 MB takes more than 20 weekdays to upload."
+why = "With the present limit (DAT-001), a model of 100 MB takes two weekdays to upload."
 
 [TRK-003]
-title = "How old may the orbit data be?"
+title = "How seldom may the ground send new orbit data?"
 status = "open"
-date = 2026-12-26
+date = 2026-12-31
 question = """
-The ground uploads orbit data weekly; the design review asks for every three days. Find in the
-simulator how much pointing suffers after 7, 14 and 21 days, and what to do then."""
+As seldom as possible, and only on weekdays (DAT-027). Find in the simulator how much pointing and
+tracking suffer after 3, 7, 14 and 21 days, also after a reboost, and what to do then."""
 
 [TRK-004]
-title = "Where do time and the station's attitude come from?"
-status = "open"
-date = 2026-12-26
-question = """
-Neither document names a source. A clock that is one second wrong moves the target by about 7 km
-on the ground. Ask Aegis what the carrier provides."""
+title = "The payload sets its clock by NTP, in UTC"
+status = "provisional"
+date = 2026-12-31
+decision = """
+For now, we assume a time server that the payload reaches over the Ethernet of the carrier. The
+simulator lets the clock be wrong by up to 0.1 s."""
+why = """
+A clock that is one second wrong moves the target by about 7 km on the ground. At 0.1 s, the error
+of the orbit data is much larger. No source is confirmed yet."""
+revisit = "Aegis says where the payload gets the time, on which scale and how exact."
 
 [TRK-005]
 title = "An encounter ends at the exit angle or when its plumes are lost"
@@ -173,3 +177,99 @@ question = """
 Dead time and lag are assumed to be about 0.04 s each. Measure both on the bench with the payload
 mounted, and how old the encoder's readings are. If together they exceed about 0.5 s, they have to
 become states of the LQR."""
+
+[TRK-016]
+title = "The payload stows while the station is turned far in yaw"
+status = "settled"
+date = 2026-12-31
+decision = """
+If the station turns far away from its normal yaw, for example to fly tail first, the payload is
+stowed and does not observe. It starts again after the station is back. Changes in pitch are no
+reason to stow."""
+why = """
+The cameras would look sideways or backwards. A special way to observe then would make everything
+more complicated. It can come later, if the lost time matters."""
+
+[TRK-017]
+title = "Who tells us that the station leaves its normal attitude?"
+status = "open"
+date = 2026-12-31
+question = """
+Tail-first flight can last most of a day. Who announces it, how long before, and what happens if it
+changes at short notice? Does the ground or the payload then order the stow?"""
+
+[TRK-018]
+title = "The ground uploads the station's attitude, as it does the orbit data"
+status = "provisional"
+date = 2026-12-31
+decision = """
+It uploads the present attitude and the planned one, as quaternions. If they are missing or too old,
+the payload goes on observing as if the station flew in its normal attitude."""
+why = """
+The mount only corrects the nominal pitch. The real one steps by up to 3 degrees, for hours to
+weeks. At 45 degrees off nadir, 1 degree moves the view by 16 km."""
+revisit = "TRK-019 is answered, or the simulator shows how much an old attitude harms."
+
+[TRK-019]
+title = "Where does the station's attitude come from, and in which form?"
+status = "open"
+date = 2026-12-31
+question = """
+Does it come from Aegis, from data that the station broadcasts, or only through our ground? As
+quaternions or angles, between which axes, how often, how exact, and how old is it on arrival?"""
+why = "TRK-018 assumes quaternions from our ground. The answer may change both."
+
+[TRK-020]
+title = "Should the cameras look further ahead than 45 degrees?"
+status = "open"
+date = 2026-12-31
+question = """
+Nothing on the station blocks the view up to ram, and the lens cover takes light only from about 62
+degrees on. But the further ahead, the less ground detail a pixel shows. Up to which angle does the
+model still find plumes?"""
+why = "Looking further ahead gives more time for each plume."
+
+[TRK-021]
+title = "Where does the payload get the time?"
+status = "open"
+date = 2026-12-31
+question = """
+Through a time server (NTP), a pulse each second (PPS) or a message? Is it UTC or GPS time, how
+exact is it, and what does the clock do while the source is missing?"""
+why = """
+TRK-004 assumes NTP in UTC. One second of error moves the target by about 7 km on the ground."""
+
+[TRK-022]
+title = "Is there a planned attitude of the station that we may use?"
+status = "open"
+date = 2026-12-31
+question = """
+How far ahead does it reach, how often does it change, and may we use it? If there is none, how does
+the payload learn of a turn in time to stow (TRK-016)?"""
+why = "TRK-018 assumes that the ground can upload one."
+
+[TRK-023]
+title = "Can the payload get position and attitude straight from the station?"
+status = "open"
+date = 2026-12-31
+question = """
+For now, it only has what the ground uploads. Could it later get the measured position, velocity and
+attitude on board, for example from the GPS of the station, and how old would they be?"""
+why = "It would replace orbit data that is days old, and end the dependence on uploads."
+
+[TRK-024]
+title = "How much does a wrong, old or missing attitude harm?"
+status = "open"
+date = 2026-12-31
+question = """
+For now, the payload goes on observing with the normal attitude (TRK-018). Find in the simulator how
+far the view is off then, how many plumes are lost, and from when it should rather stop."""
+
+[TRK-025]
+title = "From how much yaw does the payload stow?"
+status = "open"
+date = 2026-12-31
+question = """
+The station normally flies 3.5 degrees to port, and flew 7.5 and 9.5 to port for days in 2026. Tail
+first is 180. Where between them does a stow begin (TRK-016), and when does observing start
+again?"""

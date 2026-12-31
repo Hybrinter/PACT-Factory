@@ -326,3 +326,83 @@ code = [
     "pact.flight.drivers",
     "pact.bench.world",
 ]
+
+[HAR-028]
+title = "How much do the carrier and the gimbal shake in orbit?"
+status = "open"
+date = 2026-12-31
+question = """
+How strongly does the platform shake, at which frequencies? At which frequencies does the gimbal
+swing by itself with both cameras? The structural analysis has to tell."""
+why = "It blurs images. Until then, the simulated cameras do not shake."
+
+[HAR-029]
+title = "How exactly is the mount turned once it is built?"
+status = "open"
+date = 2026-12-31
+question = """
+How far may the real turn be from the drawn 7.99 degrees, about each axis? Is it measured after
+assembly or in orbit? Which part of the error is ours, and which that of Aegis?"""
+why = """
+The simulator assumes up to 0.5 degrees (SIM-011). At 45 degrees off nadir, that moves the view by 8
+km."""
+
+[HAR-030]
+title = "What does the 16 degree pitch in the title of the drawing mean?"
+status = "open"
+date = 2026-12-31
+question = """
+The drawing of the facility at site 3 shows a turn of 7.99 degrees against the station, but its
+title says 16. Is ELC-3 itself turned against the station, or does the 16 belong to another
+arrangement?"""
+why = "If the real turn were 16, the experiment would point about 10 degrees nose up."
+
+[HAR-031]
+title = "How large and how heavy will the payload be?"
+status = "open"
+date = 2026-12-31
+question = """
+Both are being debated, and new designs are in work. They stay below the most that the pallet
+carrier can hold. What are the final mass, size and shape, also of the lens cover?"""
+
+[HAR-032]
+title = "What do the supply lines do at their limits?"
+status = "open"
+date = 2026-12-31
+question = """
+How exact is the voltage? How much current may flow at switch-on? Does a line that carries too much
+limit it, switch off or try again?"""
+
+[HAR-033]
+title = "How often and how long is there no power?"
+status = "open"
+date = 2026-12-31
+question = """
+Does Aegis announce it, and how long before? Until then, the payload has to expect it at any time
+and for any length."""
+
+[HAR-034]
+title = "How warm and how cold does it get around the payload?"
+status = "open"
+date = 2026-12-31
+question = """
+Which temperatures do the deck of the carrier and everything around it reach, with and without
+power? The thermal model has no confirmed values for the facility and the station."""
+why = """
+They decide how cold unpowered parts get (HAR-018) and how long the cameras may run (HAR-003)."""
+
+[HAR-035]
+title = "Which plug and which protocol connect us to the carrier?"
+status = "open"
+date = 2026-12-31
+question = """
+We use Ethernet, probably with an RJ45 plug. Which plug and pins does Aegis provide, and which
+protocol do our messages follow?"""
+
+[HAR-036]
+title = "How often do solar arrays and sunlight spoil the images?"
+status = "open"
+date = 2026-12-31
+question = """
+The port arrays may pass at the port edge of the images. Depending on the beta angle, reflected
+sunlight reaches the lenses. How often does each happen, and must the software notice it?"""

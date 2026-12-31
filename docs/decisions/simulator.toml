@@ -12,11 +12,116 @@ why = "If flight code and simulator share a mistake, every simulated test passes
 revisit = "The first hardware measurements arrive."
 
 [SIM-002]
-title = "The first simulated mission passes, stops and restarts"
-status = "provisional"
-date = 2026-12-26
+title = "Whole missions are simulated once all modules are finished"
+status = "settled"
+date = 2026-12-31
 decision = """
-It tracks one plume and decodes its images on the ground; it stows while the observer is frozen;
-and after a power cut nothing moves until the ground allows it."""
-why = "One small mission shows whether the parts fit before many of them are built."
-revisit = "The first mission has run."
+There is no small first mission. Each module is finished and tested by itself, then whole missions
+run within the period of SIM-006. They also show that the payload stows while the observer is
+frozen, and that nothing moves after a power cut until the ground allows it."""
+why = "Every module should be right the first time, instead of being improved round by round."
+
+[SIM-003]
+title = "Which noise will the cameras meet in orbit?"
+status = "open"
+date = 2026-12-29
+question = """
+The simulated cameras have simple noise: from the light, the readout, warmth, uneven pixels and a
+few broken ones. What do radiation, a drifting focus, stray light and dirt add over time, and how
+much does each matter for finding plumes?"""
+why = """
+If the real images are worse than the simulated ones, the model finds fewer plumes in orbit than in
+every test before."""
+
+[SIM-004]
+title = "How do the simulated scenes become realistic?"
+status = "open"
+date = 2026-12-29
+question = """
+The first scenes have an invented ground, square clouds and simple plumes, just to join the parts.
+Which real images, clouds, plumes, haze and sunlight replace them, so that we can
+test how the model copes with places it has never seen?"""
+why = """
+The closer the scenes are to what the cameras will see, the more a good result says about the
+flight."""
+
+[SIM-005]
+title = "Which duty cycle do the simulated cameras have?"
+status = "open"
+date = 2026-12-31
+question = """
+It stays undetermined until the thermal analysis is finished. The cameras may run for long and pause
+for about 5 minutes. How long may they run in each case, how long must they pause, and how warm do
+they get?"""
+why = """
+Until then, nothing limits how long the simulated cameras run, and they keep one temperature. What
+the payload does with a hot camera is HAR-003."""
+
+[SIM-006]
+title = "The simulator replays February to July 2026"
+status = "settled"
+date = 2026-12-30
+decision = """
+Simulated missions take place from 1 February to 31 July 2026, as if PACT had been launched then.
+Orbit, reboosts, space weather and attitude follow what happened to the station. Where a record is
+missing or may not be used, a simulated one replaces it."""
+why = """
+The real launch is expected in a February. The data exist, no major storm lasted, and all five
+reboosts were announced. So results can be compared with what really happened."""
+
+[SIM-007]
+title = "The true orbit comes from satkit and follows NASA's positions"
+status = "settled"
+date = 2026-12-30
+decision = """
+The library satkit computes it, with gravity to degree 36, Sun, Moon and drag from observed space
+weather. The drag, and the strength and direction of each reboost, are fitted, so that the orbit
+meets the positions that NASA published. Tests compare the result with these positions."""
+why = """
+A circle was up to 17 km off within a day. Nyx has a license that does not suit ours, and no
+package for ARM. The drag has to be fitted, because no model knows the air density well enough."""
+
+[SIM-008]
+title = "The simulated payload gets the orbit data that was really published"
+status = "settled"
+date = 2026-12-31
+decision = """
+The simulated ground uploads the element sets (TLEs) that Space-Track published for the station in
+these months, none before the day it came out. They are stored here, with their source."""
+why = """
+Real data have real errors, also after a reboost. USSPACECOM allows TLEs to be passed on if it is
+cited, as Space-Track's documentation says."""
+
+[SIM-009]
+title = "The simulated experiment turns as the station really turned"
+status = "settled"
+date = 2026-12-31
+decision = """
+The attitude that MAXI recorded on the station is replayed, tail-first flight included. The fixed
+turn of the mount is the nominal one in hardware/carrier.toml. It corrects neither yaw nor roll."""
+why = """
+The pitch changes in steps that no formula describes. Its median was 6.1 degrees nose down, so the
+simulated experiment points about 2 degrees nose up. JAXA allows the use if it is named."""
+
+[SIM-011]
+title = "The simulated mount is up to half a degree off"
+status = "provisional"
+date = 2026-12-31
+decision = """
+Each simulated mission turns the experiment by an error that the payload does not know, up to 0.5
+degrees about each axis."""
+why = "Nobody has named a tolerance yet. At 45 degrees off nadir, this moves the view by 8 km."
+revisit = "Aegis names the tolerances of the mounting, or it has been measured."
+
+[SIM-012]
+title = "How radiation harms the simulated cameras"
+status = "provisional"
+date = 2026-12-31
+decision = """
+In six months, 0.2% of the color camera's pixels and 0.8% of the infrared one's turn hot, evenly
+over time. In the South Atlantic Anomaly, protons leave about one bright spot per cm2 of sensor and
+millisecond. Elsewhere there are none."""
+why = """
+Our estimate: 1e9 protons per cm2 (10 MeV) in six months, nuclear hits in 3 um of silicon or InGaAs,
+and 1000 protons per cm2 and second at the peak."""
+revisit = "The owner corrects flux or shielding, or a sensor is tested in a beam."
