@@ -65,7 +65,7 @@ def test_the_epoch_is_read_in_utc(epoch: str, seconds: float) -> None:
     is_second=st.booleans(),
 )
 def test_every_epoch_is_read_and_every_changed_digit_noticed(
-    days: int, share: int, place: int, is_second: bool
+    days: int, share: int, place: int, *, is_second: bool
 ) -> None:
     epoch = dt.datetime(1957, 1, 1, tzinfo=dt.UTC) + dt.timedelta(days=days)
     first = checked(f"{FIRST[:18]}{epoch:%y%j}.{share:08d}{FIRST[32:]}")
