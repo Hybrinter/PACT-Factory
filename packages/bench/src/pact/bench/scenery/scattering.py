@@ -2,9 +2,10 @@
 
 The air is that of the US Standard Atmosphere of 1976. The haze is of the kind that is common over
 land: spheres of 60 nm median radius, spread by a factor of 1.9, that swallow 7% of the light they
-meet. It thins out by a factor of e with every 2 km of height. With it, ground as Sentinel-2 knows it
-looks as bright as Sentinel-2 measured, within 4% in color and 8% in the infrared, in the middle of
-each of four scenes. Gases are left out, as `pact.bench.scenery.gases` computes what they swallow.
+meet. It thins out by a factor of e with every 2 km of height. With it, ground that is known from
+Sentinel-2 looks as bright as Sentinel-2 measured, within 4% in color and 8% in the infrared, in the
+middle of each of four scenes. Gases are left out, as `pact.bench.scenery.gases` computes what they
+swallow.
 """
 
 from dataclasses import dataclass

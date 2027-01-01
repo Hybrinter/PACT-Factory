@@ -100,7 +100,7 @@ def test_the_tables_give_what_the_full_computation_gives(
 ) -> None:
     """Between the nodes, brightness is off by at most 8%, or 15% with the Sun below 20 degrees.
 
-    Of 125 cases in each camera with a higher Sun, 95% were within 2%, and the worst was off by 6.4%.
+    Of 125 cases in each camera with a higher Sun, 95% were within 2%. The worst was off by 6.4%.
     """
     zenith, view, azimuth = sky
     tables = without_gases(air_tables())
