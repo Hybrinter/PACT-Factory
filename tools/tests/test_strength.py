@@ -5,9 +5,11 @@ import subprocess
 import sys
 from enum import Enum
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
+import check
 from codecheck import faults, strength, worker
 
 TOOL = Path(__file__).resolve().parents[1] / "codecheck/strength.py"
@@ -241,6 +243,19 @@ def test_tests_that_fail_stop_or_hide_are_refused(tmp_path: Path, tests: str, re
 def test_a_fault_that_hangs_counts_as_noticed(tmp_path: Path) -> None:
     code, printed = judge(tmp_path, CLIMB, IMPORTS + CLIMB_TEST, "--jobs", "4")
     assert (code, rules_by_function(printed)) == (0, {})
+    notes = [line for line in printed.splitlines() if line.startswith(check.NOTE)]
+    assert notes
+    assert all("module.py:" in note and "`climb`" in note for note in notes)
+
+
+def test_a_worker_that_starts_again_does_not_hide_how_long_the_tests_take() -> None:
+    outcome = strength.Outcome()
+    said = [worker.Baseline([], set(), seconds) for seconds in (9.0, 2.0)]
+    job = worker.Job(Path(), [], [], [], Path(), 1.0)
+    runner = strength.Runner(job, strength.SPAWN.Process(), Mock(recv=Mock(side_effect=said)))
+    for _ in said:
+        strength.listen(runner, outcome)
+    assert outcome.seconds == 9.0
 
 
 def test_leftover_state_is_reported(tmp_path: Path) -> None:

@@ -25,6 +25,7 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 | `strength` | Every component, on what changed and its direct importers | The tests notice when a function is broken (section 4) |
 | `proof` | Every component | Critical logic meets approved proofs, and code that uses a powerful call has one (section 5) |
 | `guard` | Every pull request, in CI | Nothing protected changed, unless the owner accepts it (below) |
+| `workflows` | Every component | `zizmor` finds no security mistake of medium or high severity in `.github/workflows/`. `.github/zizmor.yml` allows one thing: the `pull_request_target` of `guard.yml`, which only reads a pull request |
 | `cui` | Every component, and every commit | No file carries a marking for controlled information (CUI), and every file is plain text, so that this can be checked. It cannot recognize unmarked information |
 
 **A finished feature,** before it is offered for `main`, runs every required check above on everything it changed, and `tests-all`: every test in the repository, with 1,000 random inputs for each property test instead of 100.
@@ -135,7 +136,7 @@ It also reports a function that is called again while still running (`RECUR`), a
 
 **What it checks:** the modules a change touches and the modules that import those directly, with the tests that import any of them. A change to shared settings, a `conftest.py` or the checkers themselves makes it check everything.
 
-**What it prints:** for a function that fails because of small faults, every fault that went unnoticed. A function that passes has none listed, only counted.
+**What it prints:** for a function that fails because of small faults, every fault that went unnoticed. A function that passes has none listed, only counted. A note names every fault that hung or crashed the tests, also if the check passes.
 
 **How it can be split:** `--shard K/N` judges one of N shares of the functions, so that N machines can work side by side. Together they find what one run finds, except that `STATE` depends on which faults share a process. Each still runs every selected test, because a test can reach a function that it does not import. More shards divide the faults, but not that preparation. If a shard takes over 15 minutes, add one; if over half of its time passes before the first fault, make the tests faster instead. A fault that hangs costs its time limit and a new preparation, so write a quick test that notices it.
 
