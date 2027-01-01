@@ -10,11 +10,13 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
+from pact.bench.world import rise
 from pact.bench.world.rise import (
     DROPLET_AREA,
     GRAVITY,
     LATENT,
     LIFETIME,
+    STEPS,
     WARMTH,
     Course,
     Outlet,
@@ -70,8 +72,12 @@ def follow(outlet: Outlet, outside: AirColumn) -> Course:
 
 
 def buoyancy(outlet: Outlet) -> float:
-    """Work out the flow of lift as Briggs does, in air of 286.5 kelvins at the mouth."""
-    share = 1 - (288 - LAPSE * 150) / (float(outlet.temperature) + 273.15)
+    """Work out the flow of lift as Briggs does, in air of 286.5 kelvins at the mouth.
+
+    Vapor weighs 0.622 times as much as air.
+    """
+    lighter = 1 + (1 / 0.622 - 1) * float(outlet.water)
+    share = 1 - (288 - LAPSE * 150) / (float(outlet.temperature) + 273.15) / lighter
     return GRAVITY * float(outlet.speed) * float(outlet.radius) ** 2 * share
 
 
@@ -80,7 +86,8 @@ OUTLETS = st.builds(
     st.just(STACK),
     radius=st.floats(1.5, 6).map(Meters),
     speed=st.floats(8, 25).map(MetersPerSecond),
-    temperature=st.floats(80, 200).map(Celsius),
+    temperature=st.floats(100, 200).map(Celsius),
+    water=st.floats(0, 0.03),
 )
 
 
@@ -94,11 +101,11 @@ def test_plumes_in_mixed_air_follow_the_two_thirds_law(
     course = follow(outlet, air(wind))
     away = np.hypot(course.places[:, 0], course.places[:, 1])
     far = (away > 500) & (away < 2000)
-    rise = course.places[far, 2] - float(outlet.height)
-    assert rise == pytest.approx(
+    risen = course.places[far, 2] - float(outlet.height)
+    assert risen == pytest.approx(
         1.6 * buoyancy(outlet) ** (1 / 3) * away[far] ** (2 / 3) / speed, rel=0.15
     )
-    assert 2 * course.spreads[far] == pytest.approx(0.64 * rise, rel=0.15)
+    assert 2 * course.spreads[far] == pytest.approx(0.64 * risen, rel=0.15)
     ways = course.places[far, :2] / away[far, None]
     assert ways == pytest.approx(np.array([wind]) / speed * np.ones_like(ways), abs=1e-6)
     assert np.diff(away[far]) / np.diff(course.ages[far]) == pytest.approx(speed, rel=0.05)
@@ -140,6 +147,47 @@ def test_eddies_spread_old_plumes(stir: float, speed: float) -> None:
     assert growth == pytest.approx(2 * stir * 100, rel=0.35)
     assert course.ages[0] == 0
     assert course.ages[-1] == pytest.approx(LIFETIME)
+
+
+@settings(max_examples=10, deadline=None)
+@given(OUTLETS, st.floats(0, 12), st.floats(0, 0.03))
+def test_finer_steps_change_nothing(outlet: Outlet, speed: float, holding: float) -> None:
+    """Steps are short while a plume is young, and never longer than 100 seconds."""
+    outside = air((speed, 0.5), holding)
+    course = follow(outlet, outside)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rise, "STEPS", 4 * STEPS)
+        fine = follow(outlet, outside)
+    assert course.ages == pytest.approx(fine.ages[::4], rel=0.01)
+    assert course.places.shape == (STEPS + 1, 3)
+    for one, other in zip(course.places.T, fine.places[::4].T, strict=True):
+        assert one == pytest.approx(other, rel=0.02, abs=5)
+    steps = np.diff(course.ages)
+    assert steps[0] < 0.2 * float(outlet.radius) / float(outlet.speed)
+    assert (np.diff(steps) > 0).all()
+    assert 30 < steps[-1] < 100
+
+
+@settings(max_examples=12, deadline=None)
+@given(st.one_of(st.floats(20, 7000), st.floats(8100, 8800)), st.floats(-1, 1))
+def test_plumes_feel_the_wind_of_their_own_height(above: float, bend: float) -> None:
+    """Here the wind grows by 1 m/s every 200 m. Above 8 km, it counts as the one there."""
+    calm = air((0, 0), 0.02)
+    steps = calm.heights - GROUND
+    sheared = replace(calm, easts=steps / 200, norths=2 + 2 * np.sin(steps / 2000 + bend))
+    counted = min(above, 7975)
+    still = replace(
+        STACK,
+        height=Meters(GROUND + above),
+        speed=MetersPerSecond(0.5),
+        radius=Meters(1),
+        temperature=Celsius(288 - (LAPSE - 0.02) * counted - 273.15),
+    )
+    course = follow(still, sheared)
+    speeds = np.diff(course.places[-2:], axis=0)[0] / np.diff(course.ages[-2:])
+    assert course.places[:, 2] == pytest.approx(float(still.height), abs=6)
+    assert speeds[0] == pytest.approx(counted / 200, rel=0.05, abs=0.05)
+    assert speeds[1] == pytest.approx(2 + 2 * math.sin(counted / 2000 + bend), rel=0.05, abs=0.05)
 
 
 @given(st.floats(210, 420), st.floats(0, 0.12), st.floats(50_000, 105_000))

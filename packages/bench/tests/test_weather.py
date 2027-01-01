@@ -2,6 +2,7 @@
 
 import math
 from functools import partial
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -94,6 +95,19 @@ def test_numbers_are_blended_between_points(
         assert found[:, one] == pytest.approx(np.arange(levels) + expected, abs=1e-3)
     file = f"{name}/{1_104_504 + hour}.0.0" + (".0" if levels > 1 else "")
     assert [address.split(".zarr-v3/")[1] for address in asked] == [file]
+
+
+@given(st.integers(0, 9), st.sampled_from(["no network", "no such file"]))
+def test_a_missing_hour_is_reported(hour: int, reason: str) -> None:
+    """Nothing is made up for it."""
+    place, moment = np.array([[50.0, 7]]), Seconds(MIDNIGHT + 3600 * hour)
+    load = Mock(side_effect=OSError(reason))
+    with pytest.raises(OSError, match=reason):
+        era5_numbers("temperature", moment, place, load)
+    with pytest.raises(OSError, match=reason):
+        weather_texts((moment,), place, np.zeros(1), load)
+    with pytest.raises(ValueError, match="only full hours"):
+        weather_texts((Seconds(float(moment) + 1),), place, np.zeros(1), load)
 
 
 def era5(surface: dict[str, float], lapse: float, address: str) -> bytes:
