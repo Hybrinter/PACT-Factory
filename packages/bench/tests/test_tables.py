@@ -225,6 +225,9 @@ def test_the_command_makes_both_tables(records: Path) -> None:
     assert tables.gases["ozone"][8, 0, 2] == 1
 
 
+PHOTO_TAKEN_AT = 1_781_952_408
+
+
 def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Nothing is written then."""
     monkeypatch.setattr(command, "fetch_lines", Mock(side_effect=OSError("no network")))
@@ -272,6 +275,26 @@ def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert all(address.startswith("/vsicurl/https://") for address in asked)
 
 
+def test_the_command_writes_down_the_weather(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two full hours of two mornings, over the piece of land."""
+    sea = Mock(return_value=np.array([[46.6, 46.7], [46.8, 46.9]]))
+    asked = Mock(side_effect=[("warm",), ("cold",)])
+    monkeypatch.setattr(command, "sampled", sea)
+    monkeypatch.setattr(command, "weather_texts", asked)
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "weather", str(tmp_path / "new")])
+    command.main()
+    assert (tmp_path / "new" / "summer.csv").read_text(encoding="utf-8") == "warm"
+    assert (tmp_path / "new" / "winter.csv").read_text(encoding="utf-8") == "cold"
+    for call in asked.call_args_list:
+        moments, places, geoids, _ = call.args
+        assert [float(one) % 3600 for one in moments] == [0, 0]
+        assert places.tolist() == [[50.6532, 7.1797]]
+        assert geoids.tolist() == [46.6]
+    assert float(asked.call_args_list[0].args[0][1]) > PHOTO_TAKEN_AT
+
+
 def test_the_command_explains_itself(
     records: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -283,5 +306,6 @@ def test_the_command_explains_itself(
     with pytest.raises(SystemExit):
         command.main()
     assert (
-        "usage: pact-scenery [-h] [--jobs JOBS] {air,land,layers} folder" in capsys.readouterr().out
+        "usage: pact-scenery [-h] [--jobs JOBS] {air,land,layers,weather} folder"
+        in capsys.readouterr().out
     )

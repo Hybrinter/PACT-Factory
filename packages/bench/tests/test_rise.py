@@ -1,0 +1,223 @@
+"""Tests of how plumes rise, drift and condense, against known formulas and simple limits."""
+
+import math
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from numpy.typing import NDArray
+
+from pact.bench.world.rise import (
+    DROPLET_AREA,
+    GRAVITY,
+    LATENT,
+    LIFETIME,
+    WARMTH,
+    Course,
+    Outlet,
+    condensed,
+    courses,
+    most_vapor,
+)
+from pact.bench.world.weather import AirColumn, air_column, read_weather
+from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds
+
+GROUND = 200.0
+LAPSE = GRAVITY / WARMTH
+STACK = Outlet(
+    height=Meters(GROUND + 150),
+    radius=Meters(3),
+    speed=MetersPerSecond(15),
+    temperature=Celsius(130),
+    water=0.0,
+)
+
+type Values = NDArray[np.float64]
+
+
+def air(
+    wind: tuple[float, float], holding: float = 0, moist: float = 0, stir: float = 0
+) -> AirColumn:
+    """Make air that gets warmer with height by `holding`, compared with mixed air, per meter.
+
+    `moist` is the share of the vapor that it could hold.
+    """
+    above = np.arange(0, 9001, 50.0)
+    temperatures = 288 - (LAPSE - holding) * above
+    weights = np.cumsum(np.append(0, 50 * GRAVITY / (287.05 * temperatures[1:])))
+    full = np.ones_like(above)
+    pressures = 101_325 * np.exp(-weights)
+    return AirColumn(
+        ceiling=Meters(GROUND + 9000),
+        heights=GROUND + above,
+        pressures=pressures,
+        temperatures=temperatures,
+        vapors=moist * most_vapor(temperatures, pressures),
+        easts=wind[0] * full,
+        norths=wind[1] * full,
+        gusts=stir * full,
+        lifts=stir * full,
+        eddies=100 * full,
+    )
+
+
+def follow(outlet: Outlet, outside: AirColumn) -> Course:
+    """Follow one plume."""
+    return courses([outlet], [outside])[0]
+
+
+def buoyancy(outlet: Outlet) -> float:
+    """Work out the flow of lift as Briggs does, in air of 286.5 kelvins at the mouth."""
+    share = 1 - (288 - LAPSE * 150) / (float(outlet.temperature) + 273.15)
+    return GRAVITY * float(outlet.speed) * float(outlet.radius) ** 2 * share
+
+
+OUTLETS = st.builds(
+    replace,
+    st.just(STACK),
+    radius=st.floats(1.5, 6).map(Meters),
+    speed=st.floats(8, 25).map(MetersPerSecond),
+    temperature=st.floats(80, 200).map(Celsius),
+)
+
+
+@settings(max_examples=10, deadline=None)
+@given(OUTLETS, st.floats(3, 12), st.floats(0, 6.28))
+def test_plumes_in_mixed_air_follow_the_two_thirds_law(
+    outlet: Outlet, speed: float, bearing: float
+) -> None:
+    """Briggs: 1.6 F^(1/3) x^(2/3) / u, and half as wide as high. They go where the wind goes."""
+    wind = speed * math.cos(bearing), speed * math.sin(bearing)
+    course = follow(outlet, air(wind))
+    away = np.hypot(course.places[:, 0], course.places[:, 1])
+    far = (away > 500) & (away < 2000)
+    rise = course.places[far, 2] - float(outlet.height)
+    assert rise == pytest.approx(
+        1.6 * buoyancy(outlet) ** (1 / 3) * away[far] ** (2 / 3) / speed, rel=0.15
+    )
+    assert 2 * course.spreads[far] == pytest.approx(0.64 * rise, rel=0.15)
+    ways = course.places[far, :2] / away[far, None]
+    assert ways == pytest.approx(np.array([wind]) / speed * np.ones_like(ways), abs=1e-6)
+    assert np.diff(away[far]) / np.diff(course.ages[far]) == pytest.approx(speed, rel=0.05)
+
+
+@settings(max_examples=10, deadline=None)
+@given(OUTLETS, st.floats(0.005, 0.03))
+def test_plumes_in_calm_air_stop_where_it_is_as_light(outlet: Outlet, holding: float) -> None:
+    """Briggs: 4 F^(1/4) s^(-3/8), and then they stay."""
+    course = follow(outlet, air((0, 0), holding))
+    steadiness = GRAVITY / (288 - LAPSE * 150) * holding
+    late = course.ages > 1500
+    expected = 4 * buoyancy(outlet) ** 0.25 * steadiness**-0.375
+    found = course.places[late, 2].mean() - float(outlet.height)
+    assert found == pytest.approx(expected, rel=0.15)
+    assert np.hypot(course.places[:, 0], course.places[:, 1]).max() < 1e-6
+
+
+@settings(max_examples=10, deadline=None)
+@given(OUTLETS, st.floats(4, 12), st.floats(0.005, 0.03))
+def test_wind_keeps_plumes_lower(outlet: Outlet, speed: float, holding: float) -> None:
+    """Briggs: 2.6 (F / u s)^(1/3) in air that holds them down. Ours stay somewhat lower."""
+    course = follow(outlet, air((speed, 0), holding))
+    steadiness = GRAVITY / (288 - LAPSE * 150) * holding
+    expected = 2.6 * (buoyancy(outlet) / speed / steadiness) ** (1 / 3)
+    late = course.ages > 1500
+    assert 0.6 < (course.places[late, 2].mean() - float(outlet.height)) / expected < 1.05
+
+
+@settings(max_examples=10, deadline=None)
+@given(st.floats(0.3, 1.5), st.floats(3, 12))
+def test_eddies_spread_old_plumes(stir: float, speed: float) -> None:
+    """Once a plume is wider than the eddies, its square grows evenly with time."""
+    same = replace(STACK, temperature=Celsius(288 - LAPSE * 150 - 273.15))
+    course = follow(same, air((speed, 0), stir=stir))
+    wide = course.spreads > 150
+    growth = np.diff(course.spreads[wide] ** 2) / np.diff(course.ages[wide])
+    assert wide.sum() > 10
+    assert growth == pytest.approx(2 * stir * 100, rel=0.35)
+    assert course.ages[0] == 0
+    assert course.ages[-1] == pytest.approx(LIFETIME)
+
+
+@given(st.floats(210, 420), st.floats(0, 0.12), st.floats(50_000, 105_000))
+def test_droplets_hold_what_air_cannot(warmth: float, water: float, push: float) -> None:
+    """Heat is neither made nor lost, and droplets only float in air full of vapor."""
+    energy = WARMTH * np.array([warmth])
+    temperatures, droplets = condensed(energy, np.array([water]), np.array([push]))
+    held = most_vapor(temperatures, np.array([push]))[0]
+    assert WARMTH * temperatures - LATENT * droplets == pytest.approx(energy, rel=1e-4)
+    assert droplets[0] >= 0
+    assert droplets[0] + held == pytest.approx(max(water, held), rel=1e-9)
+    assert temperatures[0] >= warmth - 1e-9
+
+
+@pytest.mark.parametrize(
+    ("celsius", "grams"), [(0, 3.77), (10, 7.61), (20, 14.5), (30, 26.4), (120, 1000)]
+)
+def test_warm_air_holds_more_vapor(celsius: float, grams: float) -> None:
+    """Shares of the mass of moist air at 1013 hPa, from tables. Boiling water has no limit."""
+    held = most_vapor(np.array([celsius + 273.15]), np.array([101_325.0]))
+    assert 1000 * held[0] == pytest.approx(grams, rel=0.01)
+
+
+@settings(max_examples=10, deadline=None)
+@given(st.floats(0.5, 3), st.floats(3, 12))
+def test_fog_from_a_stack_stays_in_moist_air(extra: float, speed: float) -> None:
+    """In air that is full of vapor, no droplet vanishes while the plume still rises."""
+    warmth = np.array([288 - LAPSE * 150])
+    push = np.array([101_325 * math.exp(-150 * GRAVITY / 287.05 / 287.3)])
+    full = float(most_vapor(warmth, push)[0])
+    water = full + extra / 1000
+    fog = replace(STACK, temperature=Celsius(float(warmth[0]) - 273.15), water=water)
+    course = follow(fog, air((speed, 0), holding=LAPSE, moist=1))
+    flow = math.pi * 9 * 15 * float(push[0]) / 287.05 / float(warmth[0])
+    out = DROPLET_AREA * flow * extra / 1000
+    assert course.droplet_areas[0] == pytest.approx(out, rel=0.02)
+    assert (course.droplet_areas[course.ages < 3] > 0.98 * out).all()
+    assert course.droplet_spreads[0] == pytest.approx(1.5, rel=0.02)
+
+
+@settings(max_examples=10, deadline=None)
+@given(st.floats(20, 60), st.floats(3, 12), st.floats(0.1, 0.9))
+def test_steam_vanishes_sooner_in_drier_air(celsius: float, speed: float, moist: float) -> None:
+    """The last droplets float in the middle. Dry smoke from the same stack never has any."""
+    push = np.array([99_500.0])
+    water = float(most_vapor(np.array([celsius + 273.15]), push)[0])
+    steam = replace(STACK, temperature=Celsius(celsius), water=water)
+    wetter, drier = courses(
+        [steam, steam], [air((speed, 0), 0.006, moist=share) for share in (moist, moist / 2)]
+    )
+    assert (wetter.droplet_areas >= drier.droplet_areas - 1e-9).all()
+    assert wetter.droplet_areas.max() > 0
+    last = np.flatnonzero(wetter.droplet_areas > 0)[-1]
+    assert 0 < wetter.droplet_spreads[last] < wetter.spreads[last]
+    assert wetter.droplet_areas[-1] == pytest.approx(0, abs=1e-6)
+    assert follow(replace(steam, water=0.0), air((speed, 0))).droplet_areas.max() == 0
+
+
+LAND = Path(__file__).parent / "land"
+
+
+@settings(max_examples=10, deadline=None)
+@given(st.floats(0, 3600), st.floats(50, 60))
+def test_real_steam_is_seen_in_winter(passed: float, celsius: float) -> None:
+    """On a cold moist morning, the steam of a washed stack reaches hundreds of meters."""
+    lengths = []
+    for name in ("winter.csv", "summer.csv"):
+        record = read_weather((LAND / name).read_text(encoding="utf-8"))
+        outside = air_column(record, Seconds(float(record.moments[0]) + passed))
+        water = most_vapor(np.array([celsius + 273.15]), np.array([98_000.0]))
+        steam = replace(
+            STACK,
+            height=Meters(float(outside.heights[0]) + 150),
+            temperature=Celsius(celsius),
+            water=float(water[0]),
+        )
+        course = follow(steam, outside)
+        away = np.hypot(course.places[:, 0], course.places[:, 1])
+        lengths.append(away[course.droplet_areas > 50].max(initial=0))
+    assert lengths[0] > 200
+    assert lengths[1] < 60
