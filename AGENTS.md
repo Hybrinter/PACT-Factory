@@ -21,14 +21,24 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `strength` | Tests notice when a function is broken |
 
 - `fix` cannot shorten long strings or docstrings. Wrap those yourself.
-- Before reading many files or searching broadly, use SpannerCG to get exact line-numbered source,
-  call paths and blast radius in fewer tokens (MCP tool `spannercg_explore` when available, or CLI):
-  - `spannercg explore "<query>"` — relevant symbols' verbatim source, callers and tests.
-  - `spannercg node <symbol>` — one symbol's source and caller/callee trail.
-  - `spannercg callers <symbol>`, `spannercg callees <symbol>`, `spannercg impact <symbol>` —
-    dependencies and blast radius.
-  - `spannercg affected [files...]` — tests affected by changed source files.
-  - `spannercg sync` — update the local index after editing files.
+- For dependency questions skip exploration. Start with
+  `spannercg callers SYMBOL --repo hybrinter/pact-factory`,
+  or substitute `callees`, `node` or `impact`. Find candidate tests with
+  `spannercg affected FILE --repo hybrinter/pact-factory`. Results can miss callers.
+  Keep all required checks.
+- Read a known file or line range directly. Before broad searches or tracing unfamiliar
+  code across files, start with one focused SpannerCG lookup from the repository root:
+  `spannercg explore "symbol caller" --repo hybrinter/pact-factory --max-files 1`.
+  Use exact function names together, omit file names and widen to 3 files only if needed.
+  With MCP use `spannercg_explore` with `repo: "hybrinter/pact-factory"` and `maxFiles: 1`.
+  Always name the repo. The default background process can keep an old graph.
+- Treat returned source as read. For missing details or a failed lookup, go straight to
+  targeted local reads. Confirm the exact definition and test names you cite from source.
+  Read docs, decisions, hardware records and settings directly.
+- The graph follows main. Check changed paths with `git diff --name-only <indexed-commit>`
+  and `git ls-files --others --exclude-standard`. Read changed and new files locally.
+  The first field of `~/.local/state/pact-graph/verified` on the sync host is the indexed commit.
+  If freshness is unknown, verify relevant lines locally before editing. Never sync a worktree.
 - Use the names in `docs/vocabulary.toml`. Rename only with `uv run tools/rename.py OLD NEW`.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
 - Read the decisions for your area in `docs/decisions/` first. Only the owner changes a settled one.
