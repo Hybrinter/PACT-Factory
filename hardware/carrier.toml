@@ -188,6 +188,7 @@ date = 2026-12-31
 [attitude.pitch]
 value = 7.99
 unit = "deg"
+status = "provisional"
 code = [
     "pact.bench.world.orbit.MOUNT_PITCH_DEGREES",
     "pact.flight.tracking.geometry.MOUNT_PITCH_DEGREES",
