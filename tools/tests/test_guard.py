@@ -296,21 +296,27 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         (UNIT, "a", "b", ["unit-guard"]),
         (UNIT, "", "import os  # noqa: F401", ["unit-guard", "checker-guard"]),
         ("packages/new/src/pact/new/units.py", None, "", ["checker-guard"]),
-        (BOOK, '{"a": 1}', '{"a": 2}', ["config-guard"]),
-        (BOOK, None, '{"a": 1}', ["config-guard"]),
-        (BOOK, '{"a": 1}', None, ["config-guard"]),
-        ("config/new.json", None, "{}", ["config-guard"]),
-        (RECORDS, "a", "b", ["config-guard"]),
-        ("packages/common/src/pact/common/settings_file.py", "a", "b", ["config-guard"]),
+        (BOOK, '{"a": 1}', '{"a": 2}', ["settings-guard"]),
+        (BOOK, None, '{"a": 1}', ["settings-guard"]),
+        (BOOK, '{"a": 1}', None, ["settings-guard"]),
+        ("config/new.json", None, "{}", ["settings-guard"]),
+        ("config/books/flight_settings.json", None, "{}", ["settings-guard"]),
+        ("config/books/fixed_values.json", None, "{}", ["settings-guard"]),
+        (RECORDS, "a", "b", ["settings-guard"]),
+        ("packages/common/src/pact/common/settings_file.py", "a", "b", ["settings-guard"]),
+        ("packages/common/src/pact/common/fixed_values.py", "a", "b", ["settings-guard"]),
         (APPROVED, None, "a", ["acceptance-guard"]),
         (APPROVED, "a", "b", ["acceptance-guard"]),
         (APPROVED, "a", None, ["acceptance-guard"]),
         (APPROVED, "", "import os  # noqa: F401", ["acceptance-guard", "checker-guard"]),
-        ("cards/flight-1a2b3c4d.json", None, "{}", ["flight-guard"]),
-        ("cards/flight-1a2b3c4d.json", "{}", None, ["flight-guard"]),
+        ("cards/flight-1a2b3c4d.json", None, "{}", ["flight-card-guard"]),
+        ("cards/flight-1a2b3c4d.json", "{}", None, ["flight-card-guard"]),
+        ("config/cards/flight-1a2b3c4d.json", None, "{}", ["flight-card-guard"]),
+        ("config/cards/flight-1a2b3c4d.json", "{}", None, ["flight-card-guard"]),
+        ("config/cards/a.py", None, "", ["flight-card-guard", "checker-guard"]),
         ("cards/log.toml", None, "", []),
-        ("cards/log.toml", None, "[", ["flight-guard"]),
-        ("cards/a.py", None, "", ["flight-guard", "checker-guard"]),
+        ("cards/log.toml", None, "[", ["flight-card-guard"]),
+        ("cards/a.py", None, "", ["flight-card-guard", "checker-guard"]),
         ("packages/ground/src/pact/ground/readiness.py", "a", "b", ["checker-guard"]),
         (PAYLOAD, None, "[a]\n", ["hardware-guard"]),
         (PAYLOAD, "[a]", "[a", ["hardware-guard"]),
@@ -397,8 +403,17 @@ SETTING: dict[str, object] = {
 def test_a_changed_setting_is_shown_with_what_counts(edit: dict[str, object], said: str) -> None:
     old, new = {"t": {"a": SETTING, "b": SETTING}}, {"t": {"a": SETTING | edit, "b": SETTING}}
     found = list(guard.file_changes(BOOK, json.dumps(old), json.dumps(new), set()))
-    assert [change.guard.name for change in found] == ["config-guard"]
+    assert [change.guard.name for change in found] == ["settings-guard"]
     assert f"`flight.t.a` {said}" in str(found[0])
+
+
+def test_a_flight_settings_book_keeps_its_short_name_in_reports() -> None:
+    old, new = {"t": {"a": SETTING}}, {"t": {"a": SETTING | {"value": 20}}}
+    path = "config/books/flight_settings.json"
+    found = list(guard.file_changes(path, json.dumps(old), json.dumps(new), set()))
+    assert [change.guard.name for change in found] == ["settings-guard"]
+    assert "`flight.t.a`" in found[0].said
+    assert "flight_settings." not in found[0].said
 
 
 PART = '[a]\nstatus = "settled"\nsource = "datasheet: x"\n[a.b]\nunit = "V"\n'
@@ -489,7 +504,7 @@ def test_the_owner_sees_how_many_settled_values_are_weak() -> None:
 def test_a_named_number_in_code_is_reported(old: str, new: str, said: list[str]) -> None:
     found = list(guard.file_changes(CODE, old, new, set()))
     assert [text for text in said if text not in "\n".join(map(str, found))] == []
-    assert [change.guard.name for change in found] == ["config-guard"] * len(said)
+    assert [change.guard.name for change in found] == ["settings-guard"] * len(said)
     names = guard.summary(guard.CONFIG, found, {CODE: old}, {CODE: new})
     assert names == [f"{text.split('`')[1]} (number in code)" for text in said]
 

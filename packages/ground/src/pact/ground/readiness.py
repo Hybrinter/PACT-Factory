@@ -8,6 +8,7 @@ rules and the public keys lie in tools/, where only the owner accepts a change.
 import ast
 import datetime as dt
 import hashlib
+import json
 import re
 import tomllib
 from collections.abc import Iterator, Mapping
@@ -37,6 +38,8 @@ CARDS = "cards/"
 LOG = f"{CARDS}log.toml"
 RULES = "tools/flight/rules.toml"
 SIGNERS = "tools/flight/signers"
+FIXED_BOOK = "config/fixed.json"
+FIXED_VALUES = "tools/flight/fixed.toml"
 ENOUGH = {Level.PIL: (Level.PIL, Level.HIL), Level.HIL: (Level.HIL,)}
 
 
@@ -297,6 +300,42 @@ def open_conflicts(repository: Mapping[str, bytes]) -> tuple[str, ...]:
     )
 
 
+def fixed_problems(repository: Mapping[str, bytes]) -> tuple[str, ...]:
+    """List the fixed values that are not settled yet, which stops new flight cards.
+
+    Args:
+        repository: The content of its files by path. Only config/fixed.json counts, and
+            tools/flight/fixed.toml, which lists the values that have to be there.
+
+    Returns:
+        Each value that is missing or not settled, in the order of the alphabet. If there is no
+        config/fixed.json, only that.
+
+    Defaults:
+        A value that is missing in the book counts as not settled, and the answer says so.
+
+    Raises:
+        ValueError: If the list is missing, or one of the two files cannot be read.
+    """
+    if FIXED_BOOK not in repository:
+        return (f"there is no {FIXED_BOOK}",)
+    try:
+        wanted = tomllib.loads(repository[FIXED_VALUES].decode())
+        book = json.loads(repository[FIXED_BOOK])
+        names = {(group, name) for file in (wanted, book) for group in file for name in file[group]}
+        states = {
+            f"{group}.{name}": book.get(group, {}).get(name, {"status": "missing"})["status"]
+            for group, name in names
+        }
+    except (AttributeError, LookupError, TypeError, ValueError) as error:
+        raise ValueError(f"{FIXED_BOOK} or its list cannot be read: {error}") from error
+    return tuple(
+        f"the fixed value {name} is {state}, not settled"
+        for name, state in sorted(states.items())
+        if state != "settled"
+    )
+
+
 def obstacles(card: bytes, repository: Mapping[str, bytes]) -> tuple[str, ...]:
     """Say what keeps a card from flying with this version of the repository.
 
@@ -358,7 +397,8 @@ def card_to_send(root: Path, digest: str, software: str) -> bytes:
     Raises:
         ValueError: If the card is missing or not ready, the payload has other software, or this is
             not the newest version of a release branch, without changes. Also if the payload exceeds
-            a limit of the carrier, unless it has used this card before. The text says which.
+            a limit of the carrier or a fixed value is not settled, unless the payload has used
+            this card before. The text says which.
 
     Defaults:
         Without a log, the payload has not used any card yet.
@@ -376,6 +416,7 @@ def card_to_send(root: Path, digest: str, software: str) -> bytes:
     if found := obstacles(card, checkout.files):
         raise ValueError(f"the card is not ready: {'; '.join(found)}")
     used = {entry.card for entry in read_log(checkout.files.get(LOG, b"")).used}
-    if digest not in used and (exceeded := open_conflicts(checkout.files)):
-        raise ValueError(f"no new card may be sent: {'; '.join(exceeded)}")
+    reasons = (*open_conflicts(checkout.files), *fixed_problems(checkout.files))
+    if digest not in used and reasons:
+        raise ValueError(f"no new card may be sent: {'; '.join(reasons)}")
     return card
