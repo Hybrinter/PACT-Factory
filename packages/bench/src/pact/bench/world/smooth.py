@@ -16,7 +16,7 @@ POWERS = [powers for powers in product(range(DEGREE + 1), repeat=3) if sum(power
 type Values = NDArray[np.float64]
 
 
-@dataclass(frozen=True, slots=True, eq=False)
+@dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class Smooth:
     """Several values as polynomials of row, column and height, up to the third degree.
 
@@ -68,7 +68,11 @@ def smoothed(places: NDArray[np.float64], values: NDArray[np.float64]) -> Smooth
     lowest, highest = places.min(axis=0), places.max(axis=0)
     middle, reach = (highest + lowest) / 2, (highest - lowest) / 2
     factors = np.linalg.lstsq(_products((places - middle) / reach), values)[0]
-    return Smooth(*(one.astype(np.float32) for one in (factors, middle, reach)))
+    return Smooth(
+        factors=factors.astype(np.float32),
+        middle=middle.astype(np.float32),
+        reach=reach.astype(np.float32),
+    )
 
 
 def _between(nodes: Values, wanted: Values) -> tuple[NDArray[np.int64], Values]:
