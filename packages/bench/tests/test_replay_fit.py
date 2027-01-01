@@ -453,6 +453,16 @@ def test_missing_files_are_fetched_or_named(raw: Path, monkeypatch: pytest.Monke
     assert fetched == [raw]
 
 
+def test_nothing_is_fetched_unasked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fetch = Mock()
+    monkeypatch.setattr(command, "fetch", fetch)
+    monkeypatch.setattr(command, "ProcessPoolExecutor", SameProcess)
+    monkeypatch.setattr("sys.argv", ["pact-replay", str(tmp_path), "--seed", "3"])
+    with pytest.raises(SystemExit, match="no records"):
+        command.main()
+    fetch.assert_not_called()
+
+
 def test_the_command_explains_itself(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -576,6 +586,14 @@ def test_a_solution_within_bounds_is_the_best_one(seed: int, count: int) -> None
     assert np.abs(pull[is_inside]).max(initial=0) < 1e-9
     assert (pull[solved == least] < 1e-9).all()
     assert (pull[solved == most] > -1e-9).all()
+
+
+def test_a_solution_that_no_bound_stops_takes_one_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    solve = Mock(side_effect=np.linalg.lstsq)
+    monkeypatch.setattr(np.linalg, "lstsq", solve)
+    solved = fit._within_bounds(np.array([[1.0, 0.5]]), np.array([-1.0]), np.array([1.0]))
+    assert solved.tolist() == [0.5]
+    assert solve.call_count == 1
 
 
 @given(gaps=st.lists(st.floats(1, 700), min_size=2, max_size=60))
