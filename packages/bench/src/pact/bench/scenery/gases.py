@@ -1,17 +1,25 @@
-"""Computes how much light gases swallow, line by line, from the HITRAN database (SIM-004)."""
+"""Computes how much light gases swallow, line by line, from the HITRAN database (SIM-004).
+
+HITRAN's own client, `hapi`, is written in a way that Python warns about when it first compiles it.
+Only that warning is ignored, and only while it is loaded.
+"""
 
 import math
+import warnings
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-import hapi
 import numpy as np
 import sasktran2
 from numpy.typing import NDArray
 
 from pact.bench.world.air import AIR_DEPTH, VAPOR_DEPTH
 from pact.common.contracts.units import Unitless
+
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", SyntaxWarning)
+    import hapi
 
 AVOGADRO = 6.02214076e23
 GRAVITY = 9.80665

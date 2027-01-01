@@ -6,7 +6,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-import hapi
 import numpy as np
 import pytest
 from hypothesis import given, settings
@@ -44,11 +43,13 @@ class Hitran:
         assert high > 1e7 / 420
         assert groups == {"ParameterGroups": ["par_line"]}
         assert kinds
-        assert {hapi.ISO_ID[kind][hapi.ISO_ID_INDEX["M"]] for kind in kinds} == {NUMBERS[molecule]}
+        assert {gases.hapi.ISO_ID[kind][gases.hapi.ISO_ID_INDEX["M"]] for kind in kinds} == {
+            NUMBERS[molecule]
+        }
         self.asked.append(molecule)
         line = f" {NUMBERS[molecule]}{LINE}"
         (self.folder / f"{molecule}.data").write_text(line, encoding="ascii")
-        header = hapi.HITRAN_DEFAULT_HEADER | {"table_name": molecule, "number_of_rows": 1}
+        header = gases.hapi.HITRAN_DEFAULT_HEADER | {"table_name": molecule, "number_of_rows": 1}
         (self.folder / f"{molecule}.header").write_text(json.dumps(header), encoding="ascii")
 
 
@@ -59,7 +60,7 @@ def hitran(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Hitran]:
     server = Hitran(root / "hitran_lines")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("SASKTRAN2_DATABASE_ROOT", str(root))
-        patch.setattr(hapi, "fetch_by_ids", server.fetch)
+        patch.setattr(gases.hapi, "fetch_by_ids", server.fetch)
         fetch_lines(NUMBERS, server.folder)
         yield server
 
@@ -73,8 +74,8 @@ def test_only_missing_lines_are_fetched(first: list[str], second: list[str]) -> 
     with TemporaryDirectory() as name, pytest.MonkeyPatch.context() as patch:
         server = Hitran(Path(name) / "new" / "lines")
         opened: list[str] = []
-        patch.setattr(hapi, "db_begin", opened.append)
-        patch.setattr(hapi, "fetch_by_ids", server.fetch)
+        patch.setattr(gases.hapi, "db_begin", opened.append)
+        patch.setattr(gases.hapi, "fetch_by_ids", server.fetch)
         fetch_lines(first, server.folder)
         fetch_lines(second, server.folder)
         fetch_lines(first + second, server.folder)
@@ -85,8 +86,8 @@ def test_only_missing_lines_are_fetched(first: list[str], second: list[str]) -> 
 
 def test_an_unreachable_server_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The next run then tries again."""
-    monkeypatch.setattr(hapi, "db_begin", Mock())
-    monkeypatch.setattr(hapi, "fetch_by_ids", Mock(side_effect=OSError("no network")))
+    monkeypatch.setattr(gases.hapi, "db_begin", Mock())
+    monkeypatch.setattr(gases.hapi, "fetch_by_ids", Mock(side_effect=OSError("no network")))
     with pytest.raises(OSError, match="no network"):
         fetch_lines(["O2"], tmp_path)
 
