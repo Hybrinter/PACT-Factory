@@ -8,9 +8,11 @@ import satkit
 
 from pact.bench.world.attitude import recorded_turns, turned_by
 from pact.bench.world.flight_records import (
+    ElementSet,
     RecordedAttitude,
     RecordedOrbit,
     read_attitude,
+    read_element_sets,
     read_orbit,
 )
 from pact.bench.world.propagation import DAY, day_states
@@ -28,10 +30,12 @@ class TrueOrbit:
     Attributes:
         flight: What moves it. Its first and last day are margins, and not replayed.
         attitude: How it was turned.
+        element_sets: What Space-Track published about it. The simulated truth does not use them.
     """
 
     flight: RecordedOrbit
     attitude: RecordedAttitude
+    element_sets: tuple[ElementSet, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -86,6 +90,7 @@ def replayed_orbit() -> TrueOrbit:
     return TrueOrbit(
         flight=read_orbit((records / "orbit.csv").read_bytes().decode()),
         attitude=read_attitude((records / "attitude.csv").read_bytes().decode()),
+        element_sets=read_element_sets((records / "elements.csv").read_bytes().decode()),
     )
 
 
