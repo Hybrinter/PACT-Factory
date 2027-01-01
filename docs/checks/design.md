@@ -29,11 +29,11 @@ The starting point (tested): a deliberately bad 112-line module passed all seven
 
 **A finished feature,** before it is offered for `main`, runs every required check above on everything it changed, and `tests-all`: every test in the repository, with 1,000 random inputs for each property test instead of 100.
 
-**Every night,** on `main` and on each open feature, `tests-nightly` runs every test with 10,000 inputs, and `strength-nightly` judges the whole repository. A failure blocks nothing. The factory opens an issue labelled `nightly-failed` and closes it once the check passes again.
+**Every night,** on `main`, two workflows run. `.github/workflows/deep.yml` runs every test with 50,000 inputs, split over several machines; to go faster, add a number to its list of shards. The daily run of `ci.yml` has `strength` judge the whole repository. A failure blocks nothing. GitHub mails whoever last changed the schedule in the workflow, so the owner should.
 
-- **New inputs each time.** The per-component checks try the same inputs on every run, so that a builder never fails by bad luck. `tests-all` and `tests-nightly` use a new seed, and print the command options that repeat the run. They can therefore find an old fault that the change did not cause.
-- **`strength-nightly` uses the usual inputs.** With more, the tests would notice more faults, so it would be more lenient than the check on each component. With new ones, a function close to the limit would pass one night and fail the next.
-- A test that sets its own `max_examples` keeps it in all of these runs.
+- **New inputs each time.** The per-component checks try the same inputs on every run, so that a builder never fails by bad luck. `tests-all` and the nightly run use a new seed, and print the command options that repeat the run. They can therefore find an old fault that the change did not cause.
+- **The daily `strength` uses the usual inputs.** With more, the tests would notice more faults, so it would be more lenient than the check on each component. With new ones, a function close to the limit would pass one night and fail the next.
+- A slow test sets its own, lower `max_examples`. The nightly run raises it as much as it raises the others, 500 times, so a limit of 15 becomes 7,500.
 
 **`guard`: only the owner accepts a protected change.** It compares a pull request with its target, `main` or a release branch, and sorts what it finds under ten guards. Each has a label of its own, so the owner can accept a decision and send back a change to a check that came with it.
 

@@ -83,7 +83,6 @@ class Plan:
     strength: bool
     package: bool
     audit: bool
-    deep: bool
     reason: str
 
     def github_outputs(self) -> list[str]:
@@ -97,7 +96,6 @@ class Plan:
             ("strength", self.strength),
             ("package", self.package),
             ("audit", self.audit),
-            ("deep", self.deep),
             ("reason", self.reason),
         )
         return [
@@ -106,7 +104,7 @@ class Plan:
         ]
 
 
-def full_plan(reason: str, *, strength: bool = True, deep: bool = False) -> Plan:
+def full_plan(reason: str, *, strength: bool = True) -> Plan:
     """Return a plan that runs every heavy check (with optional push/schedule flags)."""
     return Plan(
         mode="full",
@@ -117,7 +115,6 @@ def full_plan(reason: str, *, strength: bool = True, deep: bool = False) -> Plan
         strength=strength,
         package=True,
         audit=True,
-        deep=deep,
         reason=reason,
     )
 
@@ -125,7 +122,7 @@ def full_plan(reason: str, *, strength: bool = True, deep: bool = False) -> Plan
 def choose(changed: set[str] | None, *, target: str = "main", event: str = "pull_request") -> Plan:
     """Choose the conservative check plan for a set of changed paths."""
     if event in {"schedule", "workflow_dispatch"}:
-        chosen = full_plan(f"{event} runs the full suite and deep randomized tests", deep=True)
+        chosen = full_plan(f"{event} runs the full suite")
     elif event == "push":
         chosen = full_plan(
             "push runs the full suite without strength (daily runs strength)", strength=False
@@ -144,7 +141,6 @@ def choose(changed: set[str] | None, *, target: str = "main", event: str = "pull
             strength=False,
             package=False,
             audit=False,
-            deep=False,
             reason="only docs/hardware metadata changed; static checks validate every link",
         )
     elif all(scope.is_any(path, (*METADATA_ONLY, *CONFIG_ONLY)) for path in changed):
@@ -157,7 +153,6 @@ def choose(changed: set[str] | None, *, target: str = "main", event: str = "pull
             strength=False,
             package=False,
             audit=False,
-            deep=False,
             reason="only settings books/metadata changed; running live config tests on Ubuntu",
         )
     elif all(scope.is_any(path, (*METADATA_ONLY, *CONFIG_ONLY, *CODE_ONLY)) for path in changed):
@@ -170,7 +165,6 @@ def choose(changed: set[str] | None, *, target: str = "main", event: str = "pull
             strength=True,
             package=True,
             audit=True,
-            deep=False,
             reason="only packages/tests/config/metadata changed; skipping isolated checker tests",
         )
     else:

@@ -49,8 +49,9 @@ To submit a change, push a branch, open a pull request and run `gh pr merge --au
 once Hybrinter has approved it and the checks pass. Agents do this as `Quoraxial`, which cannot
 approve or change workflows. [More about the two accounts](docs/checks/design.md#2-the-checks).
 
-For deeper randomized property testing, run `deep.py` with a fresh or saved seed:
-`uv run python -P tools/codecheck/deep.py --examples 10000 --seed <seed>`.
+Every night, [a workflow of its own](.github/workflows/deep.yml) runs every test with 50,000 new random
+inputs. To repeat a run, give `uv run python -P tools/codecheck/deep.py` the options that it printed,
+such as `--examples 50000 --shard 1/2 --seed <seed>`.
 
 [docs/checks/design.md](docs/checks/design.md) explains what the checks are for and what comes next.
 

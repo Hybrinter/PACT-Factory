@@ -27,7 +27,7 @@ ELSEWHERE = {"guard"}  # runs in its own workflow, because only that one reads t
 INCLUDED = {"acceptance": "tests"}  # CI runs the first as a part of the second
 LATER = {
     "tools/codecheck/accept.py",  # runs `guard` in CI, where the labels are
-    "tools/codecheck/deep.py",  # runs daily in CI, not on each change
+    "tools/codecheck/deep.py",  # runs every night in its own workflow
     "tools/codecheck/plan.py",  # chooses the heavy CI jobs and local scope
 }
 
@@ -78,14 +78,26 @@ def test_ci_runs_every_check_without_a_job_of_its_own() -> None:
     assert set(step) == {"name", "env", "run"}
 
 
-def test_ci_plans_jobs_and_runs_daily_deep_fuzzing() -> None:
+def test_ci_plans_jobs() -> None:
     jobs = read(".github/workflows/ci.yml")["jobs"]
     assert "plan" in jobs
     assert "proof" in jobs
-    assert "deep" in jobs
     assert any("tools/codecheck/plan.py" in s.get("run", "") for s in jobs["plan"]["steps"])
     assert any("tools/codecheck/proof.py" in s.get("run", "") for s in jobs["proof"]["steps"])
-    assert any("tools/codecheck/deep.py" in s.get("run", "") for s in jobs["deep"]["steps"])
+
+
+def test_deep_runs_every_night_in_its_own_workflow() -> None:
+    workflow = read(".github/workflows/deep.yml")
+    assert set(workflow[True]) == {"schedule", "workflow_dispatch"}  # YAML takes `on` for true
+    assert workflow["permissions"] == {"contents": "read"}
+    assert workflow["env"] == read(".github/workflows/ci.yml")["env"]
+    job = workflow["jobs"]["deep"]
+    shards = job["strategy"]["matrix"]["shard"]
+    assert shards == list(range(1, len(shards) + 1))
+    command = job["steps"][-1]["run"]
+    assert "python -P tools/codecheck/deep.py" in command
+    assert "--shard ${{ matrix.shard }}/${{ strategy.job-total }}" in command
+    assert not [run for run in ci_commands() if "tools/codecheck/deep.py" in run]
 
 
 @pytest.mark.parametrize("name", sorted(check.APART - ELSEWHERE))

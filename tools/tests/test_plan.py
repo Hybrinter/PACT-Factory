@@ -34,7 +34,6 @@ def test_metadata_only_changes_skip_heavy_jobs(paths: set[str]) -> None:
             chosen.strength,
             chosen.package,
             chosen.audit,
-            chosen.deep,
         )
     )
 
@@ -66,7 +65,6 @@ def test_package_code_changes_run_all_shipped_checks_and_skip_isolated_tool_test
         (chosen.tests, chosen.arm, chosen.proof, chosen.strength, chosen.package, chosen.audit)
     )
     assert chosen.tool_tests is False
-    assert chosen.deep is False
 
 
 @pytest.mark.parametrize(
@@ -112,12 +110,10 @@ def test_release_branches_and_non_pr_events_always_run_conservatively() -> None:
     assert pushed.mode == "full"
     assert all((pushed.tests, pushed.arm, pushed.proof))
     assert not pushed.strength
-    assert not pushed.deep
 
     scheduled = plan.choose(None, event="schedule")
     assert scheduled.mode == "full"
     assert scheduled.strength
-    assert scheduled.deep
 
 
 def test_cli_prints_github_output_and_reads_git_diff(
