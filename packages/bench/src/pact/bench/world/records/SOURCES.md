@@ -87,3 +87,30 @@ To make them again, which takes about three minutes and 80 MB of downloads:
 ```bash
 OMP_NUM_THREADS=1 uv run pact-scenery air FOLDER --jobs 6
 ```
+
+## Light in droplets, smoke and dust
+
+What a layer of particles does to light (SIM-004, SIM-016). `pact-scenery` computed both tables on
+1 January 2027 with sasktran2 2026.11.0.
+
+| Record | What it holds |
+| --- | --- |
+| `layers.csv` | For 4 kinds of particles, 9 narrow bands, 10 optical depths and 8 heights of the Sun: the light that gets through, the light that is sent back to where it comes from, and the light that is scattered more than once and then seen |
+| `spheres.csv` | For each kind and band: how much of a depth counts, and how much light a particle turns aside by 0 to 180 degrees |
+
+The particles are assumptions of ours, and all of them are spheres:
+
+| Kind | Half are smaller than | Sizes spread by | Refractive index |
+| --- | --- | --- | --- |
+| Droplets | 5 micrometers | 1.4 | water (sasktran2) |
+| Smoke | 0.1 micrometers | 1.7 | 1.52 - 0.01i |
+| Soot | 0.08 micrometers | 1.8 | 1.75 - 0.44i |
+| Dust | 0.8 micrometers | 2.0 | 1.53 - 0.002i |
+
+The realism report compares plumes with real ones (SIM-018), and these numbers may change then.
+
+To make them again, in about a minute:
+
+```bash
+OMP_NUM_THREADS=2 uv run pact-scenery layers FOLDER
+```

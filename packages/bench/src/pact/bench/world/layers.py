@@ -97,7 +97,7 @@ def read_layers(layers: str, spheres: str) -> Mapping[Particles, LayerTable]:
         spheres: The contents of `spheres.csv`.
 
     Returns:
-        One table for each kind of particles.
+        One table for each kind of particles in them.
 
     Raises:
         ValueError: If a row is missing or damaged.
@@ -108,7 +108,7 @@ def read_layers(layers: str, spheres: str) -> Mapping[Particles, LayerTable]:
     angles = np.array([name.split("/") for name in head[HEAD_OF_LAYERS:]], dtype=np.float64)
     views, azimuths = np.unique(angles[:, 0]), np.unique(angles[:, 1])
     tables = {}
-    for particles in Particles:
+    for particles in map(Particles, dict.fromkeys(row[0] for row in kinds)):
         cases = np.array([row[1:] for row in rows if row[0] == particles], dtype=np.float64)
         one = np.array([row[1:] for row in kinds if row[0] == particles], dtype=np.float64)
         depths, zeniths = np.unique(cases[:, 1]), np.unique(cases[:, 2])
