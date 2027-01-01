@@ -21,24 +21,20 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `strength` | Tests notice when a function is broken |
 
 - `fix` cannot shorten long strings or docstrings. Wrap those yourself.
-- For dependency questions skip exploration. Start with
-  `spannercg callers SYMBOL --repo hybrinter/pact-factory`,
-  or substitute `callees`, `node` or `impact`. Find candidate tests with
-  `spannercg affected FILE --repo hybrinter/pact-factory`. Results can miss callers.
-  Keep all required checks.
-- Read a known file or line range directly. Before broad searches or tracing unfamiliar
-  code across files, start with one focused SpannerCG lookup from the repository root:
-  `spannercg explore "symbol caller" --repo hybrinter/pact-factory --max-files 1`.
-  Use exact function names together, omit file names and widen to 3 files only if needed.
-  With MCP use `spannercg_explore` with `repo: "hybrinter/pact-factory"` and `maxFiles: 1`.
-  Always name the repo. The default background process can keep an old graph.
-- Treat returned source as read. For missing details or a failed lookup, go straight to
-  targeted local reads. Confirm the exact definition and test names you cite from source.
-  Read docs, decisions, hardware records and settings directly.
-- The graph follows main. Check changed paths with `git diff --name-only <indexed-commit>`
-  and `git ls-files --others --exclude-standard`. Read changed and new files locally.
-  The first field of `~/.local/state/pact-graph/verified` on the sync host is the indexed commit.
-  If freshness is unknown, verify relevant lines locally before editing. Never sync a worktree.
+- Read known lines, docs, decisions, hardware records and settings directly.
+- Before broad code searches, query the target worktree. On the agent host use
+  `pact-graph explore SYMBOL CALLER --path "$PWD"` or MCP `spannercg_explore` with
+  `projectPath` set to the absolute target directory. Pass the other checkout's path
+  when reviewing another branch. Check the returned root and commit.
+- Use exact Python function or class names. Start with one file and widen with
+  `--max-files 3` or `maxFiles: 3`. Reuse returned lines. Read missing details locally.
+  For direct callers use `pact-graph callers SYMBOL` or MCP mode `callers`.
+  Name matches can miss aliases and dynamic calls. Confirm cited tests and definitions.
+- For broader context use `pact-graph graph SYMBOL` or MCP mode `graph`. This uses shared
+  SpannerCG when Python files match verified main and local definitions otherwise.
+  Native `spannercg impact SYMBOL --repo hybrinter/pact-factory` and `affected FILE`
+  describe main only. Never sync a worktree. If the adapter is unavailable, use targeted
+  local searches. Keep all required checks.
 - Use the names in `docs/vocabulary.toml`. Rename only with `uv run tools/rename.py OLD NEW`.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
 - Read the decisions for your area in `docs/decisions/` first. Only the owner changes a settled one.
