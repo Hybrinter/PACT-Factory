@@ -426,6 +426,15 @@ def test_a_damaged_copy_is_not_sent() -> None:
     assert sender.damaged() == ()
 
 
+@given(st.integers(41, 200))
+def test_a_cancelled_parcel_is_gone_and_never_sent(size: int) -> None:
+    drive = Drive()
+    sender = Transfers(drive, drive, LIMITS)
+    sender.cancel(sender.send(parcel(size)))
+    assert drive.names() == ()
+    assert spoken(sender, 0.0) == []
+
+
 def test_a_parcel_that_is_stored_needs_no_good_copy() -> None:
     drive = Drive()
     sender = Transfers(drive, drive, LIMITS)
