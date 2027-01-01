@@ -82,5 +82,5 @@ def test_curves_of_the_third_degree_are_read_exactly(
     own = np.arange(len(wanted))
     table = np.polynomial.polynomial.polyval(axis, factors)[:, None] + own
     held = np.polynomial.polynomial.polyval(np.clip(wanted, -1, 7), factors) + own
-    found = curved(np.stack([table, 2 * table]), axis, wanted)
+    found = curved(np.stack([table, 2 * table]).astype(np.float64), axis, wanted)
     assert found == pytest.approx(np.stack([held, 2 * held]), abs=1e-7)
