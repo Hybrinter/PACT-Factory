@@ -188,14 +188,17 @@ class ClearEarth(Scene):
         here, there = narrow_shares(shares, band), narrow_shares(nearby, band)
         surface = here * (sunlit * facing[:, None] + skylit) + there * around
         light = path + surface / (1 - back * there) + shares[:, -1:] * level * np.exp(waves)
-        return np.maximum(light, 0).astype(np.float32).reshape(*rows.shape, -1)
+        return np.maximum(light, 0).astype(np.float32)
 
     @override
     def light(self, view: TrueView, band: Band, rows: ImagePlaces, columns: ImagePlaces) -> Light:
         lighting = self._lighting(view, band)
-        strips = rows.size // PIXELS_AT_ONCE + 1
-        pieces = zip(np.array_split(rows, strips), np.array_split(columns, strips), strict=True)
-        return np.concatenate([self._strip(lighting, band, *piece) for piece in pieces])
+        flat = rows.ravel(), columns.ravel()
+        strips = [
+            self._strip(lighting, band, *(one[start : start + PIXELS_AT_ONCE] for one in flat))
+            for start in range(0, rows.size, PIXELS_AT_ONCE)
+        ]
+        return np.concatenate(strips).reshape(*rows.shape, -1)
 
     @override
     def truth(
