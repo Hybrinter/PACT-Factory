@@ -207,18 +207,48 @@ def test_light_adds_up_in_a_full_image(
 
 
 @settings(max_examples=10, deadline=None)
-@given(st.sampled_from(list(Band)), st.floats(179.3, 180.7), st.integers(-1, 1))
-def test_land_goes_on_beyond_the_last_meridian(band: Band, longitude: float, turns: int) -> None:
-    """Longitudes of heights and colors may count from different sides of 180 degrees."""
-    terrain = replace(plane(20), west=Degrees(168))
-    ground = replace(even([800] * 6), west=Degrees(167 + 360 * turns))
-    view = looking(90, 50, longitude, 12)
-    light = ClearEarth(terrain, ground, CLEAR, WIND).light(view, band, *pixels())
-    same = replace(ground, west=Degrees(167))
-    assert (light > 0).all()
-    assert light == pytest.approx(
-        ClearEarth(terrain, same, CLEAR, WIND).light(view, band, *pixels())
+@given(
+    st.sampled_from(list(Band)),
+    st.floats(-0.6, 0.6),
+    st.sampled_from([45.0, 90.0, 135.0]),
+    st.integers(0, 1),
+)
+def test_the_sun_rises_and_sets_gently(band: Band, late: float, gimbal: float, end: int) -> None:
+    """Within one image, the Sun can be up on one side and down on the other."""
+    water = Plane(plane(20), [0, 0, 0, 0, 0, 10_000])
+    light = water.light(looking(gimbal, 50, 7, (-7.18, 9.09)[end] + late, WIDE), band)
+    brightest = water.light(looking(90, 50, 7, 0, WIDE), band).max(axis=0)
+    assert np.isfinite(light).all()
+    assert (light < brightest).all()
+
+
+@settings(max_examples=15, deadline=None)
+@given(st.sampled_from(list(Band)), st.floats(-175, 535), st.integers(-1, 1))
+def test_longitudes_count_from_anywhere(band: Band, longitude: float, turns: int) -> None:
+    """Heights, colors and the map of the whole world agree, and single pixels do not jump."""
+    width = 0.0002
+    sloped = replace(
+        even([0] * 6),
+        west=Degrees(longitude - 200 * width + 360 * turns),
+        column_spacing=Degrees(width),
+        shares=np.tile(20 * np.arange(401, dtype=np.uint16), (11, 6, 1)).swapaxes(1, 2),
     )
+    terrain = replace(plane(20), west=Degrees(longitude - 12))
+    near = replace(SMALL, focal_length=Pixels(80_000))
+    view = looking(90, 50, longitude, 24 - longitude % 360 / 15, near)
+    light = ClearEarth(terrain, sloped, CLEAR, WIND).light(view, band, *pixels())
+    steps = np.diff(light, axis=0)
+    assert (np.abs(np.diff(steps, axis=0)) < 0.05 * np.abs(steps).mean(axis=(0, 1))).all()
+    world = replace(
+        even([800] * 6),
+        west=Degrees(-180),
+        shares=np.full((11, 361, 6), 800, dtype=np.uint16),
+    )
+    alike = [
+        ClearEarth(terrain, ground, CLEAR, WIND).light(view, band, *pixels())
+        for ground in (world, replace(even([800] * 6), west=Degrees(longitude - 13 + 360 * turns)))
+    ]
+    assert alike[0] == pytest.approx(alike[1])
 
 
 def spotted(cells: int) -> Ground:
