@@ -218,7 +218,11 @@ jobs:
   # A pull request checks what it affects, and a stuck run must not hold it up for hours. The daily
   # run checks everything, so a push does not run this.
   strength:
-    name: Strength of the tests
+    name: Strength of the tests (${{ matrix.shard }})
+    strategy:
+      fail-fast: false # one run reports every problem
+      matrix:
+        shard: [1, 2, 3, 4]
     needs: [plan]
     if: ${{ needs.plan.outputs.strength == 'true' }}
     runs-on: ubuntu-24.04
@@ -236,7 +240,9 @@ jobs:
       - name: Strength
         env:
           SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
-        run: uv run python -P tools/codecheck/strength.py --verbose --jobs 4 --since "$SINCE"
+        run: >-
+          uv run python -P tools/codecheck/strength.py --jobs 4 --since "$SINCE"
+          --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
   # Daily randomized Hypothesis fuzzing across every property test with a fresh seed.
   deep:
