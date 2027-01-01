@@ -1,6 +1,6 @@
 {
   "gimbal": {
-    "highest_rate": {
+    "max_gimbal_driver_rate": {
       "meaning": "No speed above this leaves the driver, whoever asks for it.",
       "value": 5,
       "unit": "deg/s",
@@ -9,7 +9,7 @@
       "reason": "It keeps energy, power and forces small, even if other code is wrong.",
       "decision": "HAR-007"
     },
-    "observing_rate": {
+    "max_gimbal_observing_rate": {
       "meaning": "The highest speed while observing.",
       "value": 3,
       "unit": "deg/s",
@@ -18,7 +18,7 @@
       "reason": "Tracking needs up to 2.65 degrees per second, and a rewind 2.",
       "decision": "HAR-009"
     },
-    "stow_rate": {
+    "max_gimbal_stow_rate": {
       "meaning": "The highest speed of a stow.",
       "value": 2,
       "unit": "deg/s",
@@ -27,7 +27,7 @@
       "reason": "A full stow then takes about 45 seconds.",
       "decision": "HAR-009"
     },
-    "search_rate": {
+    "max_gimbal_search_rate": {
       "meaning": "The highest speed while searching for the reference mark.",
       "value": 1,
       "unit": "deg/s",
@@ -36,7 +36,7 @@
       "reason": "The search may touch a hard stop (SAF-009).",
       "decision": "HAR-009"
     },
-    "diagnosis_rate": {
+    "max_gimbal_diagnosis_rate": {
       "meaning": "The highest speed during a diagnosis.",
       "value": 1,
       "unit": "deg/s",
@@ -45,7 +45,7 @@
       "reason": "A diagnosis may follow a fault.",
       "decision": "HAR-009"
     },
-    "slowest_rate": {
+    "min_gimbal_driver_rate": {
       "meaning": "The slowest speed that the controller can be ordered to turn at.",
       "value": 0.01,
       "unit": "deg/s",
@@ -53,7 +53,7 @@
       "source": "computed: a turn per second has 36,000 speed steps (`controller.speed_steps_per_turn` in hardware/payload.toml)",
       "reason": "It is one speed step of the controller."
     },
-    "braking_factor": {
+    "gimbal_braking_safety_factor": {
       "meaning": "Near an end of its range, the gimbal turns at this fraction, as 1 / factor, of the speed from which a stop would just fit.",
       "value": 4,
       "unit": "none",
@@ -63,7 +63,7 @@
       "revisit": "A bench test shows that the stage swings or creeps on after a stop.",
       "decision": "HAR-010"
     },
-    "near_reference": {
+    "reference_mark_angle_margin": {
       "meaning": "The reference mark counts as possibly behind if the last known angle is at most this far beyond it.",
       "value": 1,
       "unit": "deg",
@@ -73,7 +73,7 @@
       "revisit": "The search is tried on the bench.",
       "decision": "SAF-009"
     },
-    "look_back": {
+    "search_look_back_angle": {
       "meaning": "How far a search first turns away from the stow if the mark may be behind.",
       "value": 5,
       "unit": "deg",
@@ -83,7 +83,7 @@
       "revisit": "The search is tried on the bench.",
       "decision": "SAF-009"
     },
-    "lowest": {
+    "min_gimbal_angle": {
       "meaning": "The smallest gimbal angle that may be ordered, which is that of a stow (SAF-003).",
       "value": null,
       "unit": "deg",
@@ -92,7 +92,7 @@
       "revisit": "The angles at which the gimbal touches the built stops are measured.",
       "decision": "HAR-019"
     },
-    "highest": {
+    "max_gimbal_angle": {
       "meaning": "The largest gimbal angle that may be ordered.",
       "value": null,
       "unit": "deg",
@@ -101,7 +101,7 @@
       "revisit": "The angles at which the gimbal touches the built stops are measured.",
       "decision": "HAR-019"
     },
-    "tolerance": {
+    "gimbal_angle_tolerance": {
       "meaning": "How far from an angle still counts as being there. A stop may end this far outside the range.",
       "value": null,
       "unit": "deg",
@@ -109,7 +109,7 @@
       "reason": "It has to be at least a few counts of the encoder.",
       "revisit": "The real stage is measured on the bench."
     },
-    "largest_drift": {
+    "max_gimbal_rest_drift_angle": {
       "meaning": "How far the gimbal angle may change at rest before it counts as a movement that nobody ordered.",
       "value": null,
       "unit": "deg",
@@ -117,7 +117,7 @@
       "reason": "It depends on how still the real stage holds.",
       "revisit": "The real stage is measured on the bench."
     },
-    "reversal_error": {
+    "search_reversal_lag_angle": {
       "meaning": "How far the stage may lag behind at a hard stop before the search turns around.",
       "value": null,
       "unit": "deg",
@@ -126,8 +126,8 @@
       "revisit": "The real stage is measured on the bench."
     }
   },
-  "built": {
-    "reference": {
+  "as_built": {
+    "reference_mark_angle": {
       "meaning": "The gimbal angle of the reference mark.",
       "value": 3,
       "unit": "deg",
@@ -137,7 +137,7 @@
       "revisit": "The mark is measured on the mounted stage.",
       "decision": "HAR-005"
     },
-    "mount_pitch": {
+    "mount_pitch_angle": {
       "meaning": "How far the mount turns the experiment nose up against the axes of the station.",
       "value": 7.99,
       "unit": "deg",
@@ -146,7 +146,7 @@
       "reason": "The station flies about 8 degrees nose down, so the experiment is about level.",
       "revisit": "Aegis explains the 16 degrees (HAR-030), and the built mount has been measured (HAR-029)."
     },
-    "stow_offset": {
+    "encoder_stow_offset_angle": {
       "meaning": "What the encoder reads at the gimbal angle 0, which is that of a stow.",
       "value": null,
       "unit": "deg",
@@ -154,7 +154,7 @@
       "reason": "It depends on how the stage is mounted.",
       "revisit": "The mark is measured on the mounted stage."
     },
-    "stow_direction": {
+    "stow_search_direction_code": {
       "meaning": "The number, 0 or 1, that the controller takes for a search towards the stow.",
       "value": null,
       "unit": "none",
@@ -162,7 +162,7 @@
       "reason": "The manual does not say which is which.",
       "revisit": "The direction is measured on the mounted stage."
     },
-    "drive_bytes": {
+    "imagery_drive_bytes": {
       "meaning": "The size of the imagery drive (HAR-002).",
       "value": 4000000000000,
       "unit": "byte",
@@ -172,8 +172,8 @@
       "decision": "HAR-002"
     }
   },
-  "times": {
-    "contact_limit": {
+  "timing": {
+    "ground_contact_timeout": {
       "meaning": "How long the ground may be silent before the payload enters safe mode.",
       "value": 1814400,
       "unit": "s",
@@ -182,7 +182,7 @@
       "reason": "It is three weeks.",
       "decision": "SAF-007"
     },
-    "longest_initialization": {
+    "max_initialization_duration": {
       "meaning": "How long an initialization may take before it has failed.",
       "value": 120,
       "unit": "s",
@@ -191,7 +191,7 @@
       "reason": "From nadir, the search for the reference mark takes 87 seconds.",
       "decision": "SAF-018"
     },
-    "longest_diagnosis": {
+    "max_diagnosis_duration": {
       "meaning": "How long a step of a diagnosis may take before it has failed.",
       "value": 300,
       "unit": "s",
@@ -200,7 +200,7 @@
       "reason": "not recorded",
       "decision": "SAF-019"
     },
-    "longest_stow": {
+    "max_stow_duration": {
       "meaning": "How long a stow may take before it has failed.",
       "value": 300,
       "unit": "s",
@@ -209,7 +209,7 @@
       "reason": "With a long search for the reference mark it takes about 3 minutes.",
       "decision": "SAF-025"
     },
-    "longest_search": {
+    "max_reference_search_duration": {
       "meaning": "How long finding the reference mark may take before it has failed.",
       "value": null,
       "unit": "s",
@@ -217,7 +217,7 @@
       "reason": "It has to fit into an initialization.",
       "revisit": "The search is tried on the bench."
     },
-    "longest_silence": {
+    "gimbal_silence_timeout": {
       "meaning": "How long the gimbal may fail to answer or to take orders before it has failed.",
       "value": null,
       "unit": "s",
@@ -225,7 +225,7 @@
       "reason": "It depends on how reliable the real line is.",
       "revisit": "The driver is tried with the real controller."
     },
-    "braking_time": {
+    "gimbal_braking_delay": {
       "meaning": "The sum of all delays with which the gimbal obeys, times how much faster than ordered it may turn.",
       "value": null,
       "unit": "s",
@@ -234,7 +234,7 @@
       "revisit": "The real stage is measured on the bench.",
       "decision": "HAR-010"
     },
-    "motor_time_limit": {
+    "motor_run_timeout": {
       "meaning": "After this, the controller switches its motor off, even if the payload says nothing.",
       "value": null,
       "unit": "s",

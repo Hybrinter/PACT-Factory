@@ -1,8 +1,8 @@
 {
-  "name": {
+  "settings_name": {
     "meaning": "Identifies this set in health reports. Each new set gets a new one.",
     "value": null,
-    "bench": "draft",
+    "bench_value": "draft",
     "unit": "none",
     "status": "open",
     "reason": "Each set that is sent gets a name of its own, and none has been sent.",
@@ -12,7 +12,7 @@
     "name": {
       "meaning": "As in the announcement of its transfer.",
       "value": null,
-      "bench": "no-model",
+      "bench_value": "no-model",
       "unit": "none",
       "status": "open",
       "reason": "No model has been trained.",
@@ -21,7 +21,7 @@
     "sha256": {
       "meaning": "The digest of the whole file, as 64 hexadecimal digits in lower case.",
       "value": null,
-      "bench": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bench_value": "0000000000000000000000000000000000000000000000000000000000000000",
       "unit": "none",
       "status": "open",
       "reason": "No model has been trained.",
@@ -32,7 +32,7 @@
     "name": {
       "meaning": "As in the announcement of its transfer.",
       "value": null,
-      "bench": "no-calibration",
+      "bench_value": "no-calibration",
       "unit": "none",
       "status": "open",
       "reason": "The cameras have not been calibrated.",
@@ -41,15 +41,15 @@
     "sha256": {
       "meaning": "The digest of the whole file, as 64 hexadecimal digits in lower case.",
       "value": null,
-      "bench": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bench_value": "0000000000000000000000000000000000000000000000000000000000000000",
       "unit": "none",
       "status": "open",
       "reason": "The cameras have not been calibrated.",
       "revisit": "The cameras are calibrated."
     }
   },
-  "requirements": {
-    "least_plumes_found": {
+  "model_requirements": {
+    "min_plumes_found_share": {
       "meaning": "From 0 to 1.",
       "value": 0.9,
       "unit": "none",
@@ -58,7 +58,7 @@
       "reason": "not recorded",
       "revisit": "A test or a measurement supports a value."
     },
-    "most_false_alarms": {
+    "max_false_alarm_share": {
       "meaning": "From 0 to 1.",
       "value": 0.1,
       "unit": "none",
@@ -67,7 +67,7 @@
       "reason": "not recorded",
       "revisit": "A test or a measurement supports a value."
     },
-    "time_limit": {
+    "max_inference_duration": {
       "meaning": "For the slowest image, on the computer that flies.",
       "value": 1,
       "unit": "s",
@@ -79,7 +79,7 @@
   },
   "imaging": {
     "visible": {
-      "duration": {
+      "exposure_duration": {
         "meaning": "How long the sensor collects light.",
         "value": 0.0012,
         "unit": "s",
@@ -88,7 +88,7 @@
         "reason": "Near 5 degrees, an image stays sharp at 2 degrees per second up to 1.26 ms.",
         "revisit": "An exposure is measured with the real camera."
       },
-      "gain": {
+      "gain_factor": {
         "meaning": "Amplification as a factor, where 1 leaves the signal as it is.",
         "value": 1,
         "unit": "none",
@@ -99,7 +99,7 @@
       }
     },
     "swir": {
-      "duration": {
+      "exposure_duration": {
         "meaning": "How long the sensor collects light.",
         "value": 0.0017,
         "unit": "s",
@@ -108,7 +108,7 @@
         "reason": "A SWIR exposure may be 1.45 times as long as a visible one and stays as sharp.",
         "revisit": "An exposure is measured with the real camera."
       },
-      "gain": {
+      "gain_factor": {
         "meaning": "Amplification as a factor, where 1 leaves the signal as it is.",
         "value": 1,
         "unit": "none",
@@ -118,7 +118,7 @@
         "revisit": "A test or a measurement supports a value."
       }
     },
-    "search_interval": {
+    "search_capture_interval": {
       "meaning": "From one matched pair to the next in search and rewind mode.",
       "value": 1,
       "unit": "s",
@@ -127,7 +127,7 @@
       "reason": "not recorded",
       "revisit": "A test or a measurement supports a value."
     },
-    "tracking_interval": {
+    "tracking_capture_interval": {
       "meaning": "From one matched pair to the next in tracking mode.",
       "value": 1,
       "unit": "s",
@@ -136,7 +136,7 @@
       "reason": "At one image per second, plumes stayed in view in the simulation.",
       "revisit": "The simulation is repeated, with the measured motor and real model output."
     },
-    "largest_duty": {
+    "max_camera_duty_share": {
       "meaning": "The share of time that the cameras may run, from 0 to 1, to limit heat.",
       "value": 0.4,
       "unit": "none",
@@ -148,7 +148,7 @@
     }
   },
   "detection": {
-    "score_threshold": {
+    "plume_score_threshold": {
       "meaning": "The lowest model score, from 0 to 1, of a pixel in the plume mask.",
       "value": 0.5,
       "unit": "none",
@@ -157,7 +157,7 @@
       "reason": "not recorded",
       "revisit": "A test or a measurement supports a value."
     },
-    "smallest_plume": {
+    "min_plume_pixels": {
       "meaning": "The fewest connected pixels that count.",
       "value": 20,
       "unit": "px",
@@ -166,7 +166,7 @@
       "reason": "not recorded",
       "revisit": "A test or a measurement supports a value."
     },
-    "tile_overlap": {
+    "tile_overlap_pixels": {
       "meaning": "By how many pixels neighboring tiles overlap.",
       "value": 32,
       "unit": "px",
@@ -195,7 +195,7 @@
       "reason": "not recorded",
       "decision": "TRK-005"
     },
-    "earliest_confirmation": {
+    "min_confirmation_delay": {
       "meaning": "How long after the first detection another image can confirm it at the earliest, because images shortly after each other repeat the same error.",
       "value": 0.8,
       "unit": "s",
@@ -204,7 +204,7 @@
       "reason": "Images shortly after each other repeat the same error.",
       "revisit": "The simulation is repeated, with the measured motor and real model output."
     },
-    "confirmation_time": {
+    "max_confirmation_delay": {
       "meaning": "How long after the first detection another image has to confirm it (TRK-005).",
       "value": 5,
       "unit": "s",
@@ -213,7 +213,7 @@
       "reason": "Without it, a false first detection cost half of the simulated passes.",
       "decision": "TRK-005"
     },
-    "confirmation_distance": {
+    "max_confirmation_angle": {
       "meaning": "How far from the anchor that image may show the plumes.",
       "value": 0.012,
       "unit": "rad",
@@ -222,7 +222,7 @@
       "reason": "not recorded",
       "revisit": "The simulation is repeated, with the measured motor and real model output."
     },
-    "longest_gap": {
+    "max_plume_gap_duration": {
       "meaning": "How long an image may show no plume before all count as lost.",
       "value": 15,
       "unit": "s",
@@ -231,8 +231,8 @@
       "reason": "not recorded",
       "revisit": "The simulation is repeated, with the measured motor and real model output."
     },
-    "encounter_separation": {
-      "meaning": "How long a plume must have been out of sight to start a new encounter when it is found again; at least `longest_gap` (TRK-006).",
+    "min_encounter_separation_duration": {
+      "meaning": "How long a plume must have been out of sight to start a new encounter when it is found again; at least `max_plume_gap_duration` (TRK-006).",
       "value": 60,
       "unit": "s",
       "status": "provisional",
@@ -241,7 +241,7 @@
       "revisit": "Recorded passes show how long clouds hide a plume.",
       "decision": "TRK-006"
     },
-    "request_interval": {
+    "pointing_request_interval": {
       "meaning": "From one pointing request to the next.",
       "value": 0.2,
       "unit": "s",
@@ -250,7 +250,7 @@
       "reason": "With one request a second instead of five, a rewind smears by up to 1.2 pixels.",
       "revisit": "The simulation is repeated, with the measured motor and real model output."
     },
-    "fastest_rewind": {
+    "max_rewind_rate": {
       "meaning": "The highest speed of a rewind; always positive (TRK-010).",
       "value": 2,
       "unit": "deg/s",
@@ -260,8 +260,8 @@
       "revisit": "Motor and model are so slow that plumes found during a rewind get lost.",
       "decision": "TRK-010"
     },
-    "slowest_rewind": {
-      "meaning": "The speed that a rewind keeps even if images smear; positive and at most `fastest_rewind` (TRK-014).",
+    "min_rewind_rate": {
+      "meaning": "The speed that a rewind keeps even if images smear; positive and at most `max_rewind_rate` (TRK-014).",
       "value": 1,
       "unit": "deg/s",
       "status": "provisional",
@@ -270,7 +270,7 @@
       "revisit": "The exposures are known, or a test shows how much smear the model can take.",
       "decision": "TRK-014"
     },
-    "largest_smear": {
+    "max_rewind_smear": {
       "meaning": "How far the image of either camera may move during an exposure in a rewind, in that camera's own pixels (TRK-013).",
       "value": 1,
       "unit": "px",
@@ -279,7 +279,7 @@
       "reason": "The images taken during a rewind have to show the next plume.",
       "decision": "TRK-010"
     },
-    "speed_error": {
+    "max_motor_overspeed_share": {
       "meaning": "By which share the motor may turn faster than told, from 0 to below 1 (TRK-012).",
       "value": 0.1,
       "unit": "none",
@@ -289,7 +289,7 @@
       "revisit": "The true speed of the motor is measured.",
       "decision": "TRK-012"
     },
-    "oldest_orbit_data": {
+    "max_orbit_data_age": {
       "meaning": "The age at which orbit data is reported as too old (TRK-003).",
       "value": 604800,
       "unit": "s",
@@ -301,7 +301,7 @@
     }
   },
   "estimation": {
-    "position_noise": {
+    "plume_position_noise": {
       "meaning": "One standard deviation of the middle of all plumes in an image.",
       "value": 100,
       "unit": "px",
@@ -311,7 +311,7 @@
       "revisit": "Recorded model output does not fit the assumed noise.",
       "decision": "TRK-008"
     },
-    "noise_memory": {
+    "noise_correlation_duration": {
       "meaning": "Images less than this apart share the same error, so they count as one.",
       "value": 2,
       "unit": "s",
@@ -321,7 +321,7 @@
       "revisit": "Recorded model output does not fit the assumed noise.",
       "decision": "TRK-008"
     },
-    "first_drift": {
+    "initial_drift_rate_uncertainty": {
       "meaning": "One standard deviation of the drift at the start of an encounter.",
       "value": 0.001,
       "unit": "rad/s",
@@ -331,7 +331,7 @@
       "revisit": "Recorded model output does not fit the assumed noise.",
       "decision": "TRK-008"
     },
-    "drift_change": {
+    "drift_rate_change_uncertainty": {
       "meaning": "One standard deviation of what the drift gains or loses in one second. Over a longer time it grows with the square root.",
       "value": 0.0001,
       "unit": "rad/s",
@@ -341,7 +341,7 @@
       "revisit": "Recorded model output does not fit the assumed noise.",
       "decision": "TRK-008"
     },
-    "first_surprise": {
+    "initial_residual_tolerance": {
       "meaning": "How far a measurement may differ from the estimate and still count in full.",
       "value": 0.008,
       "unit": "rad",
@@ -350,7 +350,7 @@
       "reason": "not recorded",
       "revisit": "The simulation is repeated, with the measured motor and real model output."
     },
-    "surprise_growth": {
+    "residual_tolerance_growth_rate": {
       "meaning": "By how much more it may differ for each second without a fitting image.",
       "value": 0.002,
       "unit": "rad/s",
@@ -359,8 +359,8 @@
       "reason": "not recorded",
       "revisit": "The simulation is repeated, with the measured motor and real model output."
     },
-    "largest_surprise": {
-      "meaning": "How far it may differ at most; at least `first_surprise`.",
+    "max_residual_tolerance": {
+      "meaning": "How far it may differ at most; at least `initial_residual_tolerance`.",
       "value": 0.025,
       "unit": "rad",
       "status": "provisional",
@@ -370,7 +370,7 @@
     }
   },
   "pointing": {
-    "error": {
+    "lqr_angle_error": {
       "meaning": "Between the requested and the measured angle; always positive.",
       "value": 0.0035,
       "unit": "rad",
@@ -380,8 +380,8 @@
       "revisit": "The simulation is repeated, with the measured motor and real model output.",
       "decision": "TRK-009"
     },
-    "error_duration": {
-      "meaning": "How long an error of that size may last; always positive. It sets the weight of the integral, which is 1 / (error x error_duration) squared.",
+    "lqr_error_duration": {
+      "meaning": "How long an error of that size may last; always positive. It sets the weight of the integral, which is 1 / (lqr_angle_error x lqr_error_duration) squared.",
       "value": 13,
       "unit": "s",
       "status": "provisional",
@@ -390,7 +390,7 @@
       "revisit": "The simulation is repeated, with the measured motor and real model output.",
       "decision": "TRK-009"
     },
-    "correction": {
+    "lqr_rate_correction": {
       "meaning": "What `motion` adds to the predicted rate; always positive.",
       "value": 0.0022,
       "unit": "rad/s",
@@ -400,7 +400,7 @@
       "revisit": "The simulation is repeated, with the measured motor and real model output.",
       "decision": "TRK-009"
     },
-    "largest_correction": {
+    "max_rate_correction": {
       "meaning": "What `motion` adds at most, whatever the error; always positive.",
       "value": 0.03,
       "unit": "rad/s",
@@ -409,8 +409,8 @@
       "reason": "not recorded",
       "revisit": "The simulation is repeated, with the measured motor and real model output."
     },
-    "largest_integral": {
-      "meaning": "How much of that may come from the integral; at most `largest_correction`.",
+    "max_integral_rate_correction": {
+      "meaning": "How much of that may come from the integral; at most `max_rate_correction`.",
       "value": 0.003,
       "unit": "rad/s",
       "status": "provisional",
@@ -420,7 +420,7 @@
     }
   },
   "storage": {
-    "reserved_bytes": {
+    "reserved_drive_bytes": {
       "meaning": "Space that stored images must leave free for work in progress (DAT-003). Less than the drive holds, because images are deleted to make this space.",
       "value": 400000000000,
       "unit": "byte",
@@ -430,7 +430,7 @@
       "revisit": "The space for work in progress is worked out.",
       "decision": "DAT-003"
     },
-    "stored_without_plumes": {
+    "stored_no_plume_share": {
       "meaning": "The share of stored images without plumes at which a full drive stops deleting those first, from 0 to 1 (DAT-005).",
       "value": 0.5,
       "unit": "none",
@@ -440,7 +440,7 @@
       "revisit": "Training shows that a share other than half works better.",
       "decision": "DAT-005"
     },
-    "downlinked_without_plumes": {
+    "downlinked_no_plume_share": {
       "meaning": "The share of downlinked images to pick from those without plumes, from 0 to 1 (DAT-007).",
       "value": 0.5,
       "unit": "none",
@@ -450,7 +450,7 @@
       "revisit": "Training shows which share generalizes best. Half may be too many.",
       "decision": "DAT-007"
     },
-    "quality_preference": {
+    "downlink_quality_weight": {
       "meaning": "How strongly downlink prefers better images. At 0 all are equally likely; at 1 the chance grows in proportion to the score (DAT-004).",
       "value": 1,
       "unit": "none",

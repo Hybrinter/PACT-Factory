@@ -94,7 +94,7 @@ orbit.
   everything that can change in orbit, `ground_settings.json` for the ground and
   `training_settings.json` for the next model. The code has no defaults. Each setting has a unit, a
   status, a source and a reason. Its meaning comes from the docstring; `tools/fix.py` copies it.
-- **Three statuses.** `open`: nobody has a value, and `bench` may hold a stand-in for tests.
+- **Three statuses.** `open`: nobody has a value, and `bench_value` may hold a stand-in for tests.
   `provisional`: the best guess so far. `settled`: the owner accepts it for flight. The source says
   how well the number is supported.
 - **A settings card is what programs read.** `make_card` writes names and numbers, with angles in
@@ -118,6 +118,16 @@ orbit.
   `tools/fix.py` makes `pact.common.fixed_values` from it, which is part of the software. The payload
   never reads the book. An open value gives no constant, and no flight card is accepted before every
   one is settled. Numbers of a protocol stay beside the code that speaks it.
+- **A name says bound, subject and quantity:** `max_gimbal_stow_rate`.
+  - Bounds are `min_` and `max_`, never `longest_` or `smallest_`. `_timeout` and `_threshold` are
+    bounds already.
+  - In a settings book, the group may be the subject: `tracking.max_rewind_rate`. A fixed value always
+    names its subject, because its constant stands alone.
+  - The last word says what kind of number it is: `_angle`, `_rate`, `_duration`, `_interval`,
+    `_delay`, `_timeout`, `_age`, `_tolerance`, `_margin`, `_share` (from 0 to 1), `_factor`,
+    `_threshold`, `_weight`, `_noise`, `_uncertainty` or `_code`.
+  - Units belong to the type. Only whole numbers carry one: `_bytes` and `_pixels`.
+  - `lqr_` marks the weights of the controller (TRK-009), which are no bounds.
 - **A setting names its decision,** never the other way round.
 
 ## Python version

@@ -79,7 +79,7 @@ why = """
 Nothing else can be changed in orbit. A detection threshold belongs to one model, so both have to
 change together."""
 revisit = "Flight software can be updated in orbit."
-code = ["pact.common.contracts.configuration.Configuration"]
+code = ["pact.common.contracts.configuration.FlightSettings"]
 
 [DAT-009]
 title = "Settings change only in standby mode"

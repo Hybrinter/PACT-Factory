@@ -20,14 +20,14 @@ def make_mask(scores: ImagePixels, threshold: Unitless) -> PlumeMask:
 
 
 def find_plumes(
-    scores: ImagePixels, mask: PlumeMask, smallest_plume: int
+    scores: ImagePixels, mask: PlumeMask, min_plume_pixels: int
 ) -> tuple[PlumeRegion, ...]:
     """Group marked pixels that touch, also at corners, and describe each group.
 
     Args:
         scores: From 0 to 1 by row and column.
         mask: From `make_mask`, for the same scores.
-        smallest_plume: The fewest pixels that a group needs to count.
+        min_plume_pixels: The fewest pixels that a group needs to count.
 
     Returns:
         The groups that count, largest first; empty if there are none.

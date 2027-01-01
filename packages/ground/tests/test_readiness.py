@@ -13,8 +13,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from pact.common.contracts.configuration import read_configuration
-from pact.common.settings_file import Purpose, make_card, read_card
+from pact.common.contracts.configuration import read_flight_settings
+from pact.common.settings_file import CardPurpose, make_card, read_card
 from pact.common.software import LIBRARIES
 from pact.ground.evidence import (
     PARTS,
@@ -63,16 +63,16 @@ def settle(entry: dict[str, object]) -> dict[str, object]:
     """Pretend that somebody settled a setting."""
     if "status" not in entry:
         return entry
-    value = entry["bench"] if entry["value"] is None else entry["value"]
+    value = entry["bench_value"] if entry["value"] is None else entry["value"]
     return entry | {"status": "settled", "value": value}
 
 
 BOOK = json.dumps(
     json.loads((ROOT / "config/books/flight_settings.json").read_bytes(), object_hook=settle)
 ).encode()
-CARD = make_card(BOOK, read_configuration, Purpose.FLIGHT)
+CARD = make_card(BOOK, read_flight_settings, CardPurpose.FLIGHT)
 DIGEST = hashlib.sha256(CARD).hexdigest()
-RECORD = read_card(CARD, read_configuration, allow_test=False)
+RECORD = read_card(CARD, read_flight_settings, allow_test=False)
 
 
 def fixed(status: str = "settled") -> bytes:
@@ -426,7 +426,7 @@ def test_a_missing_fixed_book_is_a_problem() -> None:
 
 
 def test_a_test_card_is_never_ready(release: Release) -> None:
-    card = make_card(BOOK, read_configuration, Purpose.TEST)
+    card = make_card(BOOK, read_flight_settings, CardPurpose.TEST)
     release.files[card_path(hashlib.sha256(card).hexdigest())] = card
     assert obstacles(card, release.files) == ("this is not a flight card",)
 

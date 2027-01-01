@@ -144,7 +144,7 @@ class UseAttitude:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class UseConfiguration:
+class UseFlightSettings:
     """Replace all settings at once, with the model and calibration, and keep them after a restart.
 
     The files that they name must have been uploaded before. A model that proves too weak on board
@@ -168,7 +168,7 @@ class SendImages:
     image_ids: tuple[str, ...]
 
 
-type Command = ModeCommand | UseOrbitData | UseAttitude | UseConfiguration | SendImages
+type Command = ModeCommand | UseOrbitData | UseAttitude | UseFlightSettings | SendImages
 
 
 class Outcome(StrEnum):

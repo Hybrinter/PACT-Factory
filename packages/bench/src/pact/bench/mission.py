@@ -10,7 +10,7 @@ from pact.bench.world.link import Conditions
 from pact.bench.world.orbit import MountError, TrueOrbit
 from pact.bench.world.scene import Scene
 from pact.common.contracts.commands import Command
-from pact.common.contracts.configuration import Configuration
+from pact.common.contracts.configuration import FlightSettings
 from pact.common.contracts.health import Mode
 from pact.common.contracts.units import Radians, Seconds
 from pact.ground.session import GroundState
@@ -63,7 +63,7 @@ class Scenario:
     mechanics: Mechanics
     resting_angle: Radians
     link: Conditions
-    configuration: Configuration
+    configuration: FlightSettings
     commands: tuple[PlannedCommand, ...]
     failures: tuple[Failure, ...]
 

@@ -8,7 +8,12 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
-from pact.common.fixed_values import OBSERVING_RATE, SEARCH_RATE, SLOWEST_RATE, STOW_RATE
+from pact.common.fixed_values import (
+    MAX_GIMBAL_OBSERVING_RATE,
+    MAX_GIMBAL_SEARCH_RATE,
+    MAX_GIMBAL_STOW_RATE,
+    MIN_GIMBAL_DRIVER_RATE,
+)
 from pact.flight.drivers.xdc import to_speed_steps
 from pact.flight.motion.limits import (
     Limits,
@@ -46,7 +51,9 @@ def made(field: str, value: float) -> Limits:
     )
 
 
-def limited(target: float, angle: float, highest_rate: RadiansPerSecond = OBSERVING_RATE) -> Move:
+def limited(
+    target: float, angle: float, highest_rate: RadiansPerSecond = MAX_GIMBAL_OBSERVING_RATE
+) -> Move:
     wanted = Move(gimbal_angle=Radians(math.radians(target)), rate=FAST)
     move = limit_move(wanted, Radians(math.radians(angle)), highest_rate, INVENTED)
     assert move is not None
@@ -140,11 +147,19 @@ TYPICAL = Stage(steps=(5,), dead_time=4, lag=4, reading_age=10, speed_error=1.13
 
 
 @settings(max_examples=40, deadline=None)
-@given(STAGES, st.floats(0.011, 0.49), st.sampled_from([OBSERVING_RATE, STOW_RATE]))
-@example(TYPICAL, 0.1, OBSERVING_RATE)
-@example(replace(TYPICAL, dead_time=50, lag=50), 0.011, OBSERVING_RATE)
-@example(replace(TYPICAL, steps=(2,), dead_time=0, lag=50, reading_age=0), 0.011, OBSERVING_RATE)
-@example(replace(TYPICAL, steps=(5, 5, 5, 40)), 0.02, OBSERVING_RATE)
+@given(
+    STAGES,
+    st.floats(0.011, 0.49),
+    st.sampled_from([MAX_GIMBAL_OBSERVING_RATE, MAX_GIMBAL_STOW_RATE]),
+)
+@example(TYPICAL, 0.1, MAX_GIMBAL_OBSERVING_RATE)
+@example(replace(TYPICAL, dead_time=50, lag=50), 0.011, MAX_GIMBAL_OBSERVING_RATE)
+@example(
+    replace(TYPICAL, steps=(2,), dead_time=0, lag=50, reading_age=0),
+    0.011,
+    MAX_GIMBAL_OBSERVING_RATE,
+)
+@example(replace(TYPICAL, steps=(5, 5, 5, 40)), 0.02, MAX_GIMBAL_OBSERVING_RATE)
 def test_a_stage_that_obeys_late_arrives_and_can_stop_in_time_at_any_moment(
     stage: Stage, rate_at_end: float, highest_rate: RadiansPerSecond
 ) -> None:
@@ -158,17 +173,20 @@ def test_a_stage_that_obeys_late_arrives_and_can_stop_in_time_at_any_moment(
 def test_without_the_factor_the_simulated_stage_goes_too_far(stage: Stage) -> None:
     limits = limits_for(stage, 0.1)
     hasty = replace(limits, braking_time=limits.braking_time * 0.25)
-    furthest, _ = furthest_stop(stage, hasty, OBSERVING_RATE)
+    furthest, _ = furthest_stop(stage, hasty, MAX_GIMBAL_OBSERVING_RATE)
     assert furthest > limits.highest + limits.tolerance
 
 
 def test_the_slowest_rate_is_the_smallest_step_of_the_driver() -> None:
-    assert to_speed_steps(SLOWEST_RATE) == 1
-    assert driver_rate(SLOWEST_RATE) == pytest.approx(float(SLOWEST_RATE))
+    assert to_speed_steps(MIN_GIMBAL_DRIVER_RATE) == 1
+    assert driver_rate(MIN_GIMBAL_DRIVER_RATE) == pytest.approx(float(MIN_GIMBAL_DRIVER_RATE))
 
 
 def test_the_highest_rates_are_those_that_the_owner_was_shown() -> None:
-    rates = [math.degrees(rate) for rate in (OBSERVING_RATE, STOW_RATE, SEARCH_RATE)]
+    rates = [
+        math.degrees(rate)
+        for rate in (MAX_GIMBAL_OBSERVING_RATE, MAX_GIMBAL_STOW_RATE, MAX_GIMBAL_SEARCH_RATE)
+    ]
     assert rates == pytest.approx([3, 2, 1])
 
 
@@ -190,11 +208,11 @@ def test_outside_the_range_the_gimbal_creeps_back(angle: float, target: float) -
 @given(st.floats(allow_nan=False, allow_infinity=False), st.floats(-10, 100))
 def test_a_target_changes_only_if_it_is_outside_the_range(target: float, angle: float) -> None:
     wanted = Move(gimbal_angle=Radians(target), rate=FAST)
-    move = limit_move(wanted, Radians(math.radians(angle)), STOW_RATE, INVENTED)
+    move = limit_move(wanted, Radians(math.radians(angle)), MAX_GIMBAL_STOW_RATE, INVENTED)
     assert move is not None
     nearest = sorted((float(INVENTED.lowest), target, float(INVENTED.highest)))[1]
     assert float(move.gimbal_angle) == nearest
-    assert 0 < float(move.rate) <= float(STOW_RATE)
+    assert 0 < float(move.rate) <= float(MAX_GIMBAL_STOW_RATE)
 
 
 @given(ANY_NUMBER, ANY_NUMBER, ANY_NUMBER, ANY_NUMBER)

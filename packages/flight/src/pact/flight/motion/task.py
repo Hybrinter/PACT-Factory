@@ -7,13 +7,13 @@ from pact.common.contracts.commands import FindReference, SlowMove, TakeRawImage
 from pact.common.contracts.health import FaultKind, GimbalFault, Mode, OtherFault, Process
 from pact.common.contracts.units import Radians, Seconds
 from pact.common.fixed_values import (
-    LONGEST_DIAGNOSIS,
-    LONGEST_INITIALIZATION,
-    LONGEST_STOW,
-    LOOK_BACK,
-    NEAR_REFERENCE,
-    REFERENCE,
-    SEARCH_RATE,
+    MAX_DIAGNOSIS_DURATION,
+    MAX_GIMBAL_SEARCH_RATE,
+    MAX_INITIALIZATION_DURATION,
+    MAX_STOW_DURATION,
+    REFERENCE_MARK_ANGLE,
+    REFERENCE_MARK_ANGLE_MARGIN,
+    SEARCH_LOOK_BACK_ANGLE,
 )
 from pact.flight.motion.limits import (
     Limits,
@@ -63,9 +63,9 @@ def new_task(*, must_clear: bool, settings_digest: str | None) -> Task:
 
 
 _TIME_LIMITS = {
-    Mode.INITIALIZATION: LONGEST_INITIALIZATION,
-    Mode.DIAGNOSIS: LONGEST_DIAGNOSIS,
-    Mode.STOW: LONGEST_STOW,
+    Mode.INITIALIZATION: MAX_INITIALIZATION_DURATION,
+    Mode.DIAGNOSIS: MAX_DIAGNOSIS_DURATION,
+    Mode.STOW: MAX_STOW_DURATION,
 }
 
 _SILENCE = {
@@ -130,8 +130,10 @@ def which_search(task: Task, last_angle: Radians | None, uptime: Seconds) -> Ord
         or lies further back, as after a stow. Otherwise `FIND_REFERENCE`.
     """
     began_at = uptime if task.search_since is None else task.search_since
-    is_beyond = last_angle is None or last_angle <= REFERENCE + NEAR_REFERENCE
-    is_short = SEARCH_RATE * (uptime - began_at) < LOOK_BACK
+    is_beyond = (
+        last_angle is None or last_angle <= REFERENCE_MARK_ANGLE + REFERENCE_MARK_ANGLE_MARGIN
+    )
+    is_short = MAX_GIMBAL_SEARCH_RATE * (uptime - began_at) < SEARCH_LOOK_BACK_ANGLE
     return Order.LOOK_BACK if is_beyond and is_short else Order.FIND_REFERENCE
 
 

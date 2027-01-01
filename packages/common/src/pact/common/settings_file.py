@@ -21,7 +21,7 @@ SETTLED = "settled"
 CARD = {"purpose", "layout", "not_settled", "settings"}
 
 
-class Purpose(StrEnum):
+class CardPurpose(StrEnum):
     """What a card may be used for."""
 
     TEST = "test"
@@ -45,7 +45,7 @@ class Unit[Quantity](Protocol):
         ...
 
 
-class SettingsFile:
+class CardValues:
     """The values of one card, each of which has to be read once."""
 
     def __init__(self, values: Mapping[str, object]) -> None:
@@ -169,18 +169,18 @@ def _entries(book: Mapping[str, object]) -> dict[str, Mapping[str, object]]:
 
 def _exported(entry: Mapping[str, object]) -> object:
     """Pick the value or its stand-in, in the unit that formulas expect."""
-    value = entry["bench"] if entry["value"] is None else entry["value"]
+    value = entry["bench_value"] if entry["value"] is None else entry["value"]
     return math.radians(cast("float", value)) if entry["unit"] in IN_DEGREES else value
 
 
 def make_card[Record](
-    book: bytes, read: Callable[[SettingsFile], Record], purpose: Purpose
+    book: bytes, read: Callable[[CardValues], Record], purpose: CardPurpose
 ) -> bytes:
     """Make a card from a book that passed the check `settings`.
 
     Args:
         book: The content of a file in config/.
-        read: Reads the record that the book explains, such as `read_configuration`.
+        read: Reads the record that the book explains, such as `read_flight_settings`.
         purpose: For flight, every value has to be settled.
 
     Returns:
@@ -192,13 +192,13 @@ def make_card[Record](
     """
     entries = _entries(_parse(book))
     not_settled = sorted(name for name, entry in entries.items() if entry["status"] != SETTLED)
-    if purpose is Purpose.FLIGHT and not_settled:
+    if purpose is CardPurpose.FLIGHT and not_settled:
         raise ValueError(f"not settled: {', '.join(not_settled)}")
-    empty = [name for name, e in entries.items() if e["value"] is None and "bench" not in e]
+    empty = [name for name, e in entries.items() if e["value"] is None and "bench_value" not in e]
     if empty:
         raise ValueError(f"nothing to test with: {', '.join(empty)}")
     values = {name: _exported(entry) for name, entry in sorted(entries.items())}
-    file = SettingsFile(values)
+    file = CardValues(values)
     read(file)
     card = {
         "purpose": purpose,
@@ -210,13 +210,13 @@ def make_card[Record](
 
 
 def read_card[Record](
-    data: bytes, read: Callable[[SettingsFile], Record], *, allow_test: bool
+    data: bytes, read: Callable[[CardValues], Record], *, allow_test: bool
 ) -> Record:
     """Read a card, and refuse one that is not meant for this software or this use.
 
     Args:
         data: The whole card.
-        read: Reads the record that it holds, such as `read_configuration`.
+        read: Reads the record that it holds, such as `read_flight_settings`.
         allow_test: Whether a test card will do. Only a test may say so, never the installed
             program.
 
@@ -230,11 +230,11 @@ def read_card[Record](
     card = _parse(data)
     if card.keys() != CARD or not isinstance(card["settings"], dict):
         raise ValueError("this is not a settings card")
-    if card["purpose"] != Purpose.FLIGHT and not allow_test:
+    if card["purpose"] != CardPurpose.FLIGHT and not allow_test:
         raise ValueError("this is not a flight card")
-    if card["purpose"] == Purpose.FLIGHT and card["not_settled"] != []:
+    if card["purpose"] == CardPurpose.FLIGHT and card["not_settled"] != []:
         raise ValueError("a flight card holds values that are not settled")
-    file = SettingsFile(cast("dict[str, object]", card["settings"]))
+    file = CardValues(cast("dict[str, object]", card["settings"]))
     record = read(file)
     if file.finish() != card["layout"]:
         raise ValueError("the card was made for software with other units")

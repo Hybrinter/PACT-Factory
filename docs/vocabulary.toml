@@ -24,6 +24,10 @@ not = "The orientation of the cameras, which the mount and the gimbal change."
 means = "The station's present attitude and the ones to come, as the ground uploads them."
 not = "The attitude that the station really has, which can differ."
 
+[bench_value]
+means = "The stand-in for a value that is still open, in a settings book. Only a test card takes it."
+not = "A measurement on the bench, which is a source."
+
 [carrier]
 means = "The pallet carrier (PC) of Aegis that our experiment is bolted to. It powers us and passes our data on. It is attached to TAMU-SPIRIT, in location N1."
 not = "TAMU-SPIRIT, which holds many carriers, or ELC-3, which holds TAMU-SPIRIT. PC never means a personal computer here."
@@ -79,11 +83,25 @@ not = "A settings book, from which cards are made. Nothing is ever uploaded from
 means = "A limit that protects hardware or people, or a fact of how the payload is built. It is part of the software, so no upload can change it."
 not = "A setting, which a card can change, or a number that a protocol dictates."
 
+[flight_card]
+means = "A settings card made only of settled values, with a signed hardware result that fits it. Only this kind flies (DAT-012)."
+not = "A test card, which the payload refuses in orbit."
+
+[flight_settings]
+means = "All settings that can change in orbit, as the code reads them from one settings card."
+not = "The fixed values, which no upload can change."
+
 [gimbal_angle]
 means = "How far the gimbal has turned the cameras back from the stow: 0 in the stow, where they face forward, and 90 degrees straight down on the experiment's own axes."
 not = "The off-nadir angle, which counts from true nadir and depends on the attitude. If the experiment flies level, the two add up to 90 degrees."
 unit = "Radians"
 retired = ["gimbal_elevation", "gimbal_pitch"]
+
+[ground_contact_timeout]
+means = "How long the ground may be silent before the deadman timer puts the payload in safe mode (SAF-007)."
+not = "How long the ground waits for the answer to a command: `command_reply_timeout`."
+unit = "Seconds"
+retired = ["contact_limit"]
 
 [hardware_result]
 means = "The signed file that says which hardware tests a settings card passed, with which software and at which level."
@@ -152,6 +170,11 @@ retired = ["velocity_direction"]
 [reboost]
 means = "A burn that lifts the station's orbit. Orbit data from before it misleads more with every hour after it."
 
+[residual]
+means = "How far the plumes are from where the orbit predicts them, along the track. The filter estimates it from images."
+not = "The pointing error, which is between the requested and the measured gimbal angle."
+unit = "Radians"
+
 [rewind_mode]
 means = "The gimbal returns to the entry angle after an encounter and takes images. A new plume starts tracking mode at once."
 retired = ["slew_back"]
@@ -162,6 +185,10 @@ retired = ["safe_state", "safing_mode"]
 
 [search_mode]
 means = "The gimbal waits at the entry angle and takes images until one shows a plume."
+
+[setting_name]
+means = "What a setting or fixed value is called: bound, subject, quantity, as in `max_gimbal_stow_rate`. Bounds are `min_` and `max_`. docs/design.md has the rules."
+not = "A name with a unit. Only whole numbers need one: `_bytes` and `_pixels`."
 
 [settings_book]
 means = "A file in config/books/ that explains every setting, such as flight_settings.json: its value, unit, status, source and reason."
@@ -193,6 +220,10 @@ means = "The station flies turned by about 180 degrees in yaw, for hours. The pa
 [tamu_spirit]
 means = "The facility of Aegis on ELC-3 that holds several carriers, ours among them. It is turned nose up against ELC-3, because the station flies nose down."
 not = "The carrier, which is only the part that our experiment is bolted to."
+
+[test_card]
+means = "A settings card for the bench. It may hold values that are not settled, and the payload refuses it in orbit."
+not = "A flight card."
 
 [tile]
 means = "A square part of an image, which the model judges by itself."

@@ -23,11 +23,11 @@ import serial
 
 from pact.common.contracts.devices import DeviceError
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
-from pact.common.fixed_values import HIGHEST_RATE
+from pact.common.fixed_values import MAX_GIMBAL_DRIVER_RATE
 
 COUNTS_PER_TURN = 129_600
 SPEED_STEPS_PER_TURN = 36_000
-HIGHEST_SPEED_STEPS = round(float(HIGHEST_RATE) / math.tau * SPEED_STEPS_PER_TURN)
+HIGHEST_SPEED_STEPS = round(float(MAX_GIMBAL_DRIVER_RATE) / math.tau * SPEED_STEPS_PER_TURN)
 BAUD_RATE = 115_200
 LONGEST_LINE = 16
 MOST_LINES = 50

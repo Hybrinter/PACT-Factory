@@ -29,11 +29,11 @@ class Residual:
     correlation: Unitless
 
 
-def first_residual(position_noise: Radians, settings: EstimationSettings) -> Residual:
+def first_residual(plume_position_noise: Radians, settings: EstimationSettings) -> Residual:
     """Start at the anchor, about which nothing better is known yet.
 
     Args:
-        position_noise: That of the settings, as an angle.
+        plume_position_noise: That of the settings, as an angle.
         settings: The uncertainty of the drift.
 
     Returns:
@@ -62,7 +62,7 @@ def predict_residual(
 
 
 def correct_residual(
-    residual: Residual, measured: Radians, since_last: Seconds, largest_surprise: Radians
+    residual: Residual, measured: Radians, since_last: Seconds, max_residual_tolerance: Radians
 ) -> Residual:
     """Take one measurement into account.
 
@@ -73,13 +73,13 @@ def correct_residual(
         residual: Predicted for the moment of the measurement.
         measured: The offset that an image shows.
         since_last: The time since the last measurement; more than 0.
-        largest_surprise: How far `measured` may differ from the offset. If it differs more, only
-            this much counts.
+        max_residual_tolerance: How far `measured` may differ from the offset. If it differs
+            more, only this much counts.
 
     Returns:
         A better offset and drift, with smaller uncertainties.
 
     Raises:
-        ValueError: If `since_last` or `largest_surprise` is not positive.
+        ValueError: If `since_last` or `max_residual_tolerance` is not positive.
     """
     raise NotImplementedError
