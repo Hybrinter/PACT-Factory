@@ -11,8 +11,7 @@ from dataclasses import dataclass
 
 from pact.common.contracts.orbit import Attitude, Position, StationState
 from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond
-
-MOUNT_PITCH_DEGREES = 7.99
+from pact.common.fixed_values import MOUNT_PITCH
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -47,7 +46,7 @@ def gimbal_angle_at(off_nadir_angle: Radians, attitude: Attitude) -> Radians:
     """
     w, x, y, z = attitude.w, attitude.x, attitude.y, attitude.z
     forward, down = 2 * (x * z - w * y), 1 - 2 * (x * x + y * y)
-    closest = math.atan2(down, forward) + math.radians(MOUNT_PITCH_DEGREES)
+    closest = math.atan2(down, forward) + float(MOUNT_PITCH)
     level = math.cos(float(off_nadir_angle))
     across = math.sqrt(max(0.0, forward * forward + down * down - level * level))
     return Radians(math.remainder(closest - math.atan2(across, level), math.tau))

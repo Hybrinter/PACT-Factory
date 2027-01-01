@@ -26,8 +26,9 @@ from pact.common.contracts.messages import (
     TaskFinished,
 )
 from pact.common.contracts.units import Radians, Seconds
+from pact.common.fixed_values import DIAGNOSIS_RATE, SEARCH_RATE
 from pact.flight.motion.deadman_timer import contact_time_left
-from pact.flight.motion.limits import DIAGNOSIS_RATE, SEARCH_RATE, Limits, Move, limit_move
+from pact.flight.motion.limits import Limits, Move, limit_move
 from pact.flight.motion.mode_state import (
     ModeState,
     Readiness,
