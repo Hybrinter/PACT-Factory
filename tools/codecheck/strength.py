@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, replace
 from multiprocessing.connection import wait
 from multiprocessing.context import SpawnContext
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 # `python -P` leaves out this file's own directory, so that nothing there can hide a library.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
@@ -94,7 +94,7 @@ def start(job: worker.Job) -> Runner:
     process = SPAWN.Process(target=worker.work, args=(job, theirs), daemon=True)
     process.start()
     theirs.close()
-    return Runner(job, process, cast("Connection", ours))
+    return Runner(job, process, ours)
 
 
 def listen(runner: Runner, outcome: Outcome) -> None:
