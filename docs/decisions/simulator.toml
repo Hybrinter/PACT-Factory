@@ -34,16 +34,17 @@ If the real images are worse than the simulated ones, the model finds fewer plum
 every test before."""
 
 [SIM-004]
-title = "How do the simulated scenes become realistic?"
-status = "open"
-date = 2026-12-29
-question = """
-The first scenes have an invented ground, square clouds and simple plumes, just to join the parts.
-Which real images, clouds, plumes, haze and sunlight replace them, so that we can
-test how the model copes with places it has never seen?"""
+title = "Simulated scenes are real ground with computed light, plumes and clouds"
+status = "provisional"
+date = 2027-01-01
+decision = """
+Real satellite images are lit by the real Sun through computed air. Plumes follow physics in the
+real weather of the simulated days, and clouds have the thickness of real ones. Terrain, glint,
+shadows and haze are included. Nothing is pasted in from training images."""
 why = """
 The closer the scenes are to what the cameras will see, the more a good result says about the
-flight."""
+flight. Pasted plumes cannot drift, cast shadows or be seen at an angle."""
+revisit = "The owner has seen the finished simulator and its realism report, and settles this."
 
 [SIM-005]
 title = "Which duty cycle do the simulated cameras have?"
@@ -149,3 +150,84 @@ why = """
 We know neither when we may upload nor how well turns are announced. A nominal case shows what each
 kind of bad data costs."""
 revisit = "Aegis names the hours of contact, or TRK-019 or TRK-022 is answered."
+
+[SIM-015]
+title = "The simulated ground is a prepared library of at most 200 GB"
+status = "settled"
+date = 2027-01-01
+decision = """
+It holds whole daylight orbits and single passes over other regions and seasons, all at 20 m. The
+payload stands by over other land. A run that looks past prepared ground by mistake ends with a
+verdict that says so. The library stays out of git, which holds its list of files."""
+why = """
+Several orbits test searching, false alarms and repeated encounters, not only single plumes. The
+whole Earth would take terabytes."""
+
+[SIM-016]
+title = "Simulated plumes rise from real industrial sites in real weather"
+status = "provisional"
+date = 2027-01-01
+decision = """
+The sites come from Climate TRACE and WRI. Their emissions are drawn from distributions that are
+fitted to real outlines. Wind, temperature and humidity of the hour decide how a plume rises,
+drifts and condenses. Wildfire smoke and other plumes have a line of their own in every score."""
+why = """
+Plumes then appear where and when they would in orbit, and look different each time. Few stacks
+publish what they emit each hour."""
+revisit = "The realism report shows that size, contrast or direction does not fit."
+
+[SIM-017]
+title = "How often plumes appear is measured on dates picked blindly"
+status = "provisional"
+date = 2027-01-01
+decision = """
+At 300 sites worldwide, 10 dates each are drawn without looking at the images. Each image is marked:
+plume, no plume, or hidden by cloud. Until simulated and real shares agree over all dates, reports
+give a range and no rate."""
+why = """
+Images that were chosen because they show a plume cannot tell how often there is one. At 624
+European sites in 2019, 42% of the images showed one in December and 9% in July."""
+revisit = "The images are marked, or a region turns out to need more sites."
+
+[SIM-018]
+title = "How close simulated scenes have to come to real ones"
+status = "settled"
+date = 2027-01-01
+decision = """
+Light within 10% per band. Quartiles of plume size, contrast, texture and clouds within 25%. Plume
+direction as close to the wind as in real images. Share of images with a plume within 10 points.
+Landmarks within 28 m from above. With too few real examples, the report says "not shown"."""
+why = "Limits that are set before the results cannot be fitted to them."
+
+[SIM-019]
+title = "Some places, weeks and clouds are withheld before anything is fitted"
+status = "settled"
+date = 2027-01-01
+decision = """
+Withheld are some squares of 50 km with all their sites, and some weeks, clouds and seeds. No
+fit uses them, and no image for training shows them. What a run says about the model counts only
+there. They are looked at once, with everything else frozen."""
+why = "Otherwise the test would leak into the training, and a good score would prove nothing."
+
+[SIM-020]
+title = "When a simulated plume counts as followed"
+status = "settled"
+date = 2027-01-01
+decision = """
+While an industrial plume is in the image and the model marked a visible one within the time after
+which the payload gives up (15 s). A mark has to cover part of a plume that changes the image there
+by 5 sigma of the noise; its shadow is no plume. The share of time with such marks is given too.
+This measures TRK-001."""
+why = """
+A short cloud should not count as a loss. Holding on to a roof in front of a hidden plume should not
+count as following."""
+
+[SIM-021]
+title = "Scenes count from 20 degrees of Sun"
+status = "provisional"
+date = 2027-01-01
+decision = """
+With a lower Sun, scenes are still drawn, but reported by themselves. At night they are dark. The
+limit is a setting of the scenario."""
+why = "The owner chose 20 degrees as a generous first guess."
+revisit = "The owner has seen one scene at 60, 40, 30, 20, 10 and 5 degrees, at several exposures."

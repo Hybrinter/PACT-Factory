@@ -303,3 +303,16 @@ code = [
     "pact.common.contracts.configuration.TrackingSettings",
     "pact.flight.tracking.geometry.gimbal_angle_at",
 ]
+
+[TRK-028]
+title = "The model marks every visible plume and names no kinds"
+status = "provisional"
+date = 2027-01-01
+decision = """
+Steam and smoke are one class. Industrial sites stay the main target, but any other plume may be
+followed. Gas that only absorbs light, such as methane, is no target."""
+why = """
+At 45 degrees, the color camera could show at most about 73% of the outlined plumes clearly. Kinds
+differ even less, and no public label names them. One infrared band cannot tell thin gas from dark
+ground."""
+revisit = "A filter is chosen (HAR-024), or labels name the kinds."

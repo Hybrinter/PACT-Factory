@@ -42,8 +42,8 @@ def tracking_verdicts(recording: Recording) -> tuple[Verdict, ...]:
         recording: Of a mission with at least one plume within reach.
 
     Returns:
-        Whether each such plume had an encounter, whether it was tracked for long enough (TRK-001),
-        and whether its images arrived and could be opened.
+        Whether each such plume had an encounter, whether it was followed for long enough (TRK-001,
+        measured as SIM-020 says), and whether its images arrived and could be opened.
     """
     raise NotImplementedError
 
