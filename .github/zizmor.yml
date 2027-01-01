@@ -1,0 +1,6 @@
+# Settings of `zizmor`, which looks for security mistakes in the workflows.
+rules:
+  dangerous-triggers:
+    ignore:
+      # `pull_request_target` is meant here: the guard only reads a pull request and never runs it.
+      - guard.yml

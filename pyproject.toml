@@ -52,7 +52,10 @@ test = [
     "pytest-timeout>=2.4",
     "pytest-xdist>=3.8",
 ]
-audit = ["pip-audit>=2.10"]
+audit = [
+    "pip-audit>=2.10",
+    "zizmor>=1.33",
+]
 dev = [
     { include-group = "workspace" },
     { include-group = "extras" },

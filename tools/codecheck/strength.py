@@ -81,6 +81,7 @@ class Outcome:
     ran: set[str] = field(default_factory=set[str])
     seconds: float = 0.0
     results: dict[int, worker.Result] = field(default_factory=dict[int, worker.Result])
+    stuck: list[int] = field(default_factory=list[int])  # faults that hung or crashed the tests
     spoiled: str = ""
 
 
@@ -104,7 +105,7 @@ def listen(runner: Runner, outcome: Outcome) -> None:
             raise CannotJudgeError(f"{message.test} fails before anything is broken\n{message.why}")
         case worker.Baseline():
             outcome.facts, outcome.ran = message.facts, message.ran
-            outcome.seconds = message.seconds
+            outcome.seconds = max(outcome.seconds, message.seconds)
         case worker.Begun():
             runner.running, runner.begun = message, time.monotonic()
         case worker.Result():
@@ -124,6 +125,7 @@ def restart(runner: Runner, outcome: Outcome) -> Runner:
         reason = "the tests ended early, as if one of them stops the program"
         raise CannotJudgeError(f"{reason}\n{log[-LOG_TAIL:]}")
     number = runner.running.number
+    outcome.stuck.append(number)
     text = "made the tests hang or crash"
     outcome.results[number] = worker.Result(number, text=text, caught=True, by_property=True)
     left = [n for n in runner.job.faults if n not in outcome.results]
@@ -306,6 +308,18 @@ def share_of(plan: Plan, place: int, count: int) -> set[int]:
     return mine
 
 
+def note_stuck(root: Path, plan: Plan, stuck: list[int]) -> None:
+    """Name the faults that hung or crashed the tests. That counts as noticed, but takes minutes."""
+    every = [fault for _, planned in plan for fault in planned]
+    for fault in (every[number] for number in sorted(stuck)):
+        path = str(root / fault.target.path)
+        seeded = faults.seed(Path(path).read_text(encoding="utf-8"), path, fault)
+        print(
+            f"note: {fault.target.path}:{seeded.line}: a fault in `{fault.target.name}` hung or "
+            f"crashed the tests; a quick test that notices it saves minutes: {seeded.text}"
+        )
+
+
 def check(root: Path, given: argparse.Namespace) -> list[Finding]:
     """Check the functions of a repository, print what was tried and return the findings."""
     changed = scope.changed_paths(root, given.since)
@@ -336,6 +350,7 @@ def check(root: Path, given: argparse.Namespace) -> list[Finding]:
         f"{len(numbers)} of {len(owners)} faults, {unnoticed} unnoticed, {len(outcome.ran)} tests: "
         f"{time.monotonic() - begun:.1f}s (the tests alone take {outcome.seconds:.1f}s)"
     )
+    note_stuck(root, plan, outcome.stuck)
     return judge(plan, mine, outcome, errors.Promises(root, chosen.sources))
 
 
