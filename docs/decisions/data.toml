@@ -351,3 +351,16 @@ across the facility, and what share of the facility's shared downlink rate is ou
 why = """
 Weekday allowances stay in carrier.toml for now while the shared downlink rate moves to
 facility.toml; confirming ownership fixes where both limits belong."""
+
+[DAT-033]
+title = "Simulated images join the training only if they help on real ones"
+status = "provisional"
+date = 2027-01-01
+decision = """
+First, what the images show has to meet SIM-018. Then real and simulated ones together have to beat
+real ones alone in three repeats, on real places that were not in the training, at equal false
+alarms and with no plume size getting worse. The places of SIM-019 are not used for this."""
+why = """
+The public images are few, mostly of white plumes and all from above. But a model can also learn the
+mistakes of a simulator."""
+revisit = "There are labeled real images from 45 degrees off nadir."
