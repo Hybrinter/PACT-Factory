@@ -11,8 +11,8 @@ from pact.flight.motion.limits import Limits
 from pact.flight.motion.stow import is_at_stow, plan_stow
 
 INVENTED = Limits(
-    lowest=Radians(0.0),
-    highest=Radians(math.radians(88)),
+    lowest=Radians(math.radians(1)),
+    highest=Radians(math.radians(89)),
     tolerance=Radians(math.radians(0.1)),
     braking_time=Seconds(0.25),
     longest_search=Seconds(100.0),
@@ -24,7 +24,7 @@ def test_every_stow_faces_forward_in_the_end_and_gets_slower_near_it(angle: floa
     move = plan_stow(Radians(math.radians(angle)), INVENTED)
     assert move is not None
     assert move.gimbal_angle == INVENTED.lowest
-    room = max(0.0, min(angle, 88 - angle))
+    room = max(0.0, min(angle - 1, 89 - angle))
     assert math.degrees(move.rate) == pytest.approx(min(2, room + 0.1))
 
 
@@ -48,7 +48,7 @@ def test_a_stow_that_obeys_at_once_arrives_after_about_45_seconds() -> None:
     assert 43 < steps * 0.05 < 50
 
 
-@given(st.floats(-0.3, 0.3))
+@given(st.floats(0.7, 1.3))
 def test_only_angles_near_the_stow_count_as_there(angle: float) -> None:
-    if abs(abs(angle) - 0.1) > 1e-9:
-        assert is_at_stow(Radians(math.radians(angle)), INVENTED) == (abs(angle) < 0.1)
+    if abs(abs(angle - 1) - 0.1) > 1e-9:
+        assert is_at_stow(Radians(math.radians(angle)), INVENTED) == (abs(angle - 1) < 0.1)

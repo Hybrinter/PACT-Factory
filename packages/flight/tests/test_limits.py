@@ -21,8 +21,8 @@ from pact.flight.motion.limits import (
 )
 
 INVENTED = Limits(
-    lowest=Radians(0.0),
-    highest=Radians(math.radians(88)),
+    lowest=Radians(math.radians(1)),
+    highest=Radians(math.radians(89)),
     tolerance=Radians(math.radians(0.1)),
     braking_time=Seconds(0.25),
     longest_search=Seconds(100.0),
@@ -176,13 +176,13 @@ def test_the_highest_rates_are_those_that_the_owner_was_shown() -> None:
 
 
 @pytest.mark.parametrize(
-    ("angle", "expected"), [(0, 0.1), (0.1, 0.2), (2, 2.1), (3, 3), (45, 3), (88, 0.1), (87, 1.1)]
+    ("angle", "expected"), [(1, 0.1), (1.1, 0.2), (3, 2.1), (4, 3), (45, 3), (89, 0.1), (88, 1.1)]
 )
 def test_the_rate_falls_towards_both_ends(angle: float, expected: float) -> None:
     assert math.degrees(limited(60, angle).rate) == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("angle", [-0.001, -5, -310, 88.001, 90, 95])
+@pytest.mark.parametrize("angle", [0.999, -5, -310, 89.001, 90, 95])
 @pytest.mark.parametrize("target", [-10, 45, 90])
 def test_outside_the_range_the_gimbal_creeps_back(angle: float, target: float) -> None:
     move = limited(target, angle)
@@ -254,7 +254,7 @@ def test_a_search_has_to_fit_into_an_initialization() -> None:
 def test_the_range_has_to_be_wider_than_twice_the_tolerance() -> None:
     narrow = replace(INVENTED, highest=INVENTED.lowest + INVENTED.tolerance * 2.01)
     assert narrow.highest > narrow.lowest
-    for width in (2.0, 0.0, -1.0):
+    for width in (1.999, 0.0, -1.0):
         with pytest.raises(ValueError, match="do not protect"):
             replace(INVENTED, highest=INVENTED.lowest + INVENTED.tolerance * width)
 

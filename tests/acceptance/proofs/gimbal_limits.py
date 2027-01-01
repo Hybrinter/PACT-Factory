@@ -16,7 +16,7 @@ from pact.flight.motion.limits import Limits, Move, limit_move
 from pact.flight.motion.stow import is_at_stow, plan_stow
 
 ANGLES = tuple(Radians(count * math.tau / 129_600) for count in range(-1_800, 34_201))
-LOWEST, MIDDLE, HIGHEST = (Radians(math.radians(degrees)) for degrees in (0, 45, 88))
+LOWEST, MIDDLE, HIGHEST = (Radians(math.radians(degrees)) for degrees in (1, 45, 88))
 TOLERANCE = Radians(0.001)
 BRAKING_TIME = Seconds(0.25)
 LIMITS = Limits(
