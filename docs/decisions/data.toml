@@ -340,3 +340,14 @@ reports which one it uses and any damage that it found. Observing needs an order
 why = """
 Every one of these cards was tested as a whole. A card lost on a Friday could otherwise not be
 replaced before Monday (DAT-027)."""
+
+[DAT-032]
+title = "Who shares the weekday data allowances and the downlink rate?"
+status = "open"
+date = 2027-01-01
+question = """
+Are the recorded weekday uplink and downlink allowances exclusively ours, per carrier, or shared
+across the facility, and what share of the facility's shared downlink rate is ours?"""
+why = """
+Weekday allowances stay in carrier.toml for now while the shared downlink rate moves to
+facility.toml; confirming ownership fixes where both limits belong."""

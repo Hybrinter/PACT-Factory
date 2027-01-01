@@ -6,9 +6,9 @@ title = "The record in hardware/ says what the hardware is"
 status = "settled"
 date = 2026-12-28
 decision = """
-It lists our parts and what the carrier offers and allows. The owner accepts each change. Code and
-settings repeat a value only where a check compares it with the record. Whoever learns something
-else changes the record first."""
+It lists our parts and what the carrier and facility offer and allow. The owner accepts each change.
+Code and settings repeat a value only where a check compares it with the record. Whoever learns
+something else changes the record first."""
 why = """
 The proposal, the design review, the thermal model and the makers contradict each other. Numbers
 copied from any of them went stale without anybody noticing."""
@@ -160,8 +160,8 @@ status = "settled"
 date = 2026-12-28
 decision = """
 For a part: a measurement of ours, then its maker's newest document, then our own documents. For the
-carrier: the newest answer from Aegis, then its guide, then our own. Only the owner decides
-otherwise or goes beyond a maker's limit. The record keeps the losing values."""
+carrier or facility: the newest answer from Aegis, then its guide, then our own. Only the owner
+decides otherwise or goes beyond a maker's limit. The record keeps the losing values."""
 why = """
 Our own documents copied numbers that have changed since. A test that a part survives once does not
 show that its maker's limit is wrong."""
@@ -179,7 +179,7 @@ This repository is public. A marked gap keeps others from guessing the value or 
 wrong document."""
 
 [HAR-016]
-title = "Exceeding a limit of the carrier stops new flight cards"
+title = "Exceeding a limit of the carrier or facility stops new flight cards"
 status = "settled"
 date = 2026-12-28
 decision = """
@@ -395,12 +395,12 @@ why = """
 They decide how cold unpowered parts get (HAR-018) and how long the cameras may run (HAR-003)."""
 
 [HAR-035]
-title = "Which plug and which protocol connect us to the carrier?"
+title = "Which protocol and pinout connect us to the carrier?"
 status = "open"
-date = 2026-12-31
+date = 2027-01-01
 question = """
-We use Ethernet, probably with an RJ45 plug. Which plug and pins does Aegis provide, and which
-protocol do our messages follow?"""
+The link uses Ethernet over an RJ45 plug. Which pinout, protocol and other interface details does
+Aegis require for our messages?"""
 
 [HAR-036]
 title = "How often do solar arrays and sunlight spoil the images?"
@@ -429,3 +429,41 @@ question = """
 The code uses 115,200 baud, the highest rate over USB. HAR-021 plans the serial line of the
 controller, which takes at most 76,800. Which one will the real controller use?"""
 why = "With the wrong rate, the payload cannot talk to the controller, so it cannot stow."
+
+[HAR-039]
+title = "Which parts must endure environment limits on their own?"
+status = "open"
+date = 2027-01-01
+question = """
+Which parts must survive demanded facility or carrier temperature and environment ranges by
+themselves, unpowered or operating, and what thermal model or test justifies checking a part's
+rating against an exposure (HAR-018, HAR-034)?"""
+why = """
+A part's rating must cover a demanded range, the reverse of within. Linking storage ratings before
+enclosure protection is known would block flight cards prematurely."""
+
+[HAR-040]
+title = "Launch vibration applies to both carrier and experiment"
+status = "provisional"
+date = 2027-01-01
+decision = """
+The recorded launch vibration applies at both the carrier and experiment level: the experiment rides
+attached to the carrier in soft stow inside Cargo Dragon's pressurized cargo area, and we assume
+experiment-level testing."""
+why = """
+Because the experiment is mounted to the carrier during launch, testing at the experiment level
+conservatively covers what reaches our parts without waiting on a carrier transfer model."""
+revisit = """
+Aegis specifies separate experiment-level vibration limits or tests the integrated carrier."""
+
+[HAR-041]
+title = "Which on-orbit external-element limits remain inside the facility?"
+status = "open"
+date = 2027-01-01
+question = """
+TAMU-SPIRIT flies separately and shields experiments while supplying structure, power and data to
+the carrier. Which residual on-orbit limits (outgassing, radiation, atomic oxygen, UV, EMI) still
+apply to our experiment?"""
+why = """
+Launch loads belong to the carrier, not the facility, while residual ISS external-element exposure
+is unrecorded outside simulator assumptions (SIM-012)."""
