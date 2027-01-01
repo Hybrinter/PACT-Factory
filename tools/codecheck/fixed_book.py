@@ -26,7 +26,7 @@ PLAIN = ("Unitless", "int")
 
 
 def required(root: Path) -> dict[str, str]:
-    """List every value that the book has to hold, such as `gimbal.max_gimbal_stow_rate`."""
+    """List every value that the book has to hold, such as `gimbal.stow_rate`."""
     groups = tomllib.loads((root / REQUIRED).read_text(encoding="utf-8"))
     return {
         f"{group}.{name}": kind for group, kinds in groups.items() for name, kind in kinds.items()
@@ -34,7 +34,7 @@ def required(root: Path) -> dict[str, str]:
 
 
 def constant(name: str) -> str:
-    """Say how the code calls a value: `MAX_GIMBAL_STOW_RATE` for `gimbal.max_gimbal_stow_rate`."""
+    """Say how the code calls a value: `STOW_RATE` for `gimbal.stow_rate`."""
     return name.rpartition(".")[2].upper()
 
 

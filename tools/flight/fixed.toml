@@ -1,37 +1,35 @@
 # The names that config/fixed.json has to hold, each with its type in the code. The type decides the
-# unit. So nobody can make a flight card possible by leaving out a value that is still open. Each
-# name becomes a constant without its group, such as `MAX_GIMBAL_STOW_RATE`, so it has to be clear
-# alone.
+# unit. So nobody can make a flight card possible by leaving out a value that is still open.
 
 [gimbal]
-max_gimbal_driver_rate = "RadiansPerSecond"
-max_gimbal_observing_rate = "RadiansPerSecond"
-max_gimbal_stow_rate = "RadiansPerSecond"
-max_gimbal_search_rate = "RadiansPerSecond"
-max_gimbal_diagnosis_rate = "RadiansPerSecond"
-min_gimbal_driver_rate = "RadiansPerSecond"
-gimbal_braking_safety_factor = "Unitless"
-reference_mark_angle_margin = "Radians"
-search_look_back_angle = "Radians"
-min_gimbal_angle = "Radians"
-max_gimbal_angle = "Radians"
-gimbal_angle_tolerance = "Radians"
-max_gimbal_rest_drift_angle = "Radians"
-search_reversal_lag_angle = "Radians"
+highest_rate = "RadiansPerSecond"
+observing_rate = "RadiansPerSecond"
+stow_rate = "RadiansPerSecond"
+search_rate = "RadiansPerSecond"
+diagnosis_rate = "RadiansPerSecond"
+slowest_rate = "RadiansPerSecond"
+braking_factor = "Unitless"
+near_reference = "Radians"
+look_back = "Radians"
+lowest = "Radians"
+highest = "Radians"
+tolerance = "Radians"
+largest_drift = "Radians"
+reversal_error = "Radians"
 
-[as_built]
-reference_mark_angle = "Radians"
-mount_pitch_angle = "Radians"
-encoder_stow_offset_angle = "Radians"
-stow_search_direction_code = "int"
-imagery_drive_bytes = "int"
+[built]
+reference = "Radians"
+mount_pitch = "Radians"
+stow_offset = "Radians"
+stow_direction = "int"
+drive_bytes = "int"
 
-[timing]
-ground_contact_timeout = "Seconds"
-max_initialization_duration = "Seconds"
-max_diagnosis_duration = "Seconds"
-max_stow_duration = "Seconds"
-max_reference_search_duration = "Seconds"
-gimbal_silence_timeout = "Seconds"
-gimbal_braking_delay = "Seconds"
-motor_run_timeout = "Seconds"
+[times]
+contact_limit = "Seconds"
+longest_initialization = "Seconds"
+longest_diagnosis = "Seconds"
+longest_stow = "Seconds"
+longest_search = "Seconds"
+longest_silence = "Seconds"
+braking_time = "Seconds"
+motor_time_limit = "Seconds"
