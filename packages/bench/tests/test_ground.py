@@ -34,9 +34,9 @@ def angles(zenith: float, view: float, azimuth: float) -> SkyAngles:
 
 
 def mixed(leaves: float, shadows: float) -> NDArray[np.float64]:
-    """Mix the kernels. Both are 0 if Sun and station stand overhead."""
+    """Mix the kernels. Both are 0 if Sun and station stand overhead. No land is darker than 0."""
     share: NDArray[np.float64] = (ISOTROPIC + leaves * LEAVES + shadows * SHADOWS) / ISOTROPIC
-    return share
+    return np.maximum(share, 0)
 
 
 @given(st.floats(0, 80))

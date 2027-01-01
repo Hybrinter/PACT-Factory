@@ -151,14 +151,15 @@ def glare(angles: SkyAngles, seen: Degrees) -> Values:
         seen: How far the Sun was from straight up in the photograph, which looked straight down.
 
     Returns:
-        A factor for each direction in the first axis and each measured band in the second.
+        A factor for each direction in the first axis and each measured band in the second, never
+        below 0. The formula behind it was made for higher Suns than 6 degrees.
     """
     then = SkyAngles(zeniths=np.array([float(seen)]), views=np.zeros(1), azimuths=np.zeros(1))
     now, before = (
         ISOTROPIC + leaves[:, None] * LEAVES + shadows[:, None] * SHADOWS
         for leaves, shadows in map(_kernels, (angles, then))
     )
-    return now / before
+    return np.maximum(now / before, 0)
 
 
 def glitter(angles: SkyAngles, wind: MetersPerSecond) -> Values:
