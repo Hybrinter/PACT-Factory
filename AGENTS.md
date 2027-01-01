@@ -2,6 +2,14 @@
 
 Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Every check must pass.
 
+**Before you grep for or open a Python function or class, run `pact-graph explore NAME`.** For its
+callers, run `pact-graph callers NAME`. Both read your current checkout, edits included.
+
+- Give exact names, several at once if you like: `pact-graph explore limits open_conflicts`. Add
+  `--max-files 3` if a name is defined in several files, and `--path DIRECTORY` for another checkout.
+- `callers` matches names, so it can miss aliases and dynamic calls. Confirm what you rely on.
+- If it is not installed or finds nothing, search as usual. Never run `spannercg sync`.
+
 | Check | What it tests |
 | --- | --- |
 | `lint`, `format`, `spelling` | Style, naming, docstrings and line length |
@@ -22,19 +30,6 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 
 - `fix` cannot shorten long strings or docstrings. Wrap those yourself.
 - Read known lines, docs, decisions, hardware records and settings directly.
-- Before broad code searches, query the target worktree. On the agent host use
-  `pact-graph explore SYMBOL CALLER --path "$PWD"` or MCP `spannercg_explore` with
-  `projectPath` set to the absolute target directory. Pass the other checkout's path
-  when reviewing another branch. Check the returned root and commit.
-- Use exact Python function or class names. Start with one file and widen with
-  `--max-files 3` or `maxFiles: 3`. Reuse returned lines. Read missing details locally.
-  For direct callers use `pact-graph callers SYMBOL` or MCP mode `callers`.
-  Name matches can miss aliases and dynamic calls. Confirm cited tests and definitions.
-- For broader context use `pact-graph graph SYMBOL` or MCP mode `graph`. This uses shared
-  SpannerCG when Python files match verified main and local definitions otherwise.
-  Native `spannercg impact SYMBOL --repo hybrinter/pact-factory` and `affected FILE`
-  describe main only. Never sync a worktree. If the adapter is unavailable, use targeted
-  local searches. Keep all required checks.
 - Use the names in `docs/vocabulary.toml`. Rename only with `uv run tools/rename.py OLD NEW`.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
 - Read the decisions for your area in `docs/decisions/` first. Only the owner changes a settled one.

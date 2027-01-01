@@ -80,6 +80,8 @@ A change to the checks counts also if it looks stricter. Until 2026-12-26 additi
 
 **Formatting is automatic, so agents do not spend attempts on it.** `tools/fix.py` runs after each edit in Claude Code (layout and import order only), before each commit, and in the factory just before it commits a build. It cannot shorten long strings or docstrings. Files in `specs/` are left out: ruff also formats Python samples in Markdown, and no builder may edit a brief.
 
+**Claude Code is reminded of `pact-graph`.** When it searches by hand for a function or class of this repository, `tools/remind.py` names the lookup that answers it. It never stops the search, and says nothing where `pact-graph` is not installed.
+
 **Instructions stay short.** `AGENTS.md` says how to run the fixer and the checks, with one line for each check. `CLAUDE.md` imports it with `@AGENTS.md`, and a test enforces that pointer.
 
 Two changes to the factory support this: it formats before it commits, and it tells checks which files changed.
