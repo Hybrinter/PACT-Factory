@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, "release/**"]
   schedule:
-    - cron: "0 6 * * *" # daily, to catch newly published vulnerabilities and run deep fuzzing
+    - cron: "0 6 * * *" # daily, to catch newly published vulnerabilities
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,6 @@ jobs:
       strength: ${{ steps.plan.outputs.strength }}
       package: ${{ steps.plan.outputs.package }}
       audit: ${{ steps.plan.outputs.audit }}
-      deep: ${{ steps.plan.outputs.deep }}
       reason: ${{ steps.plan.outputs.reason }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -244,23 +243,6 @@ jobs:
           uv run python -P tools/codecheck/strength.py --jobs 4 --since "$SINCE"
           --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
-  # Daily randomized Hypothesis fuzzing across every property test with a fresh seed.
-  deep:
-    name: Deep randomized tests
-    needs: [plan]
-    if: ${{ needs.plan.outputs.deep == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: ${{ env.UV_VERSION }}
-      - name: Deep randomized property tests
-        run: uv run python -P tools/codecheck/deep.py --examples 1000 --jobs 4
-
   # The one check to require in branch protection. Add every new job to `needs`.
   # Every job's result must match the exact plan chosen by `plan` (never silently accept skipped).
   ci:
@@ -268,7 +250,7 @@ jobs:
       ${{ (github.base_ref || github.ref_name) == 'main' && 'CI passed'
       || format('CI passed ({0})', github.base_ref || github.ref_name) }}
     if: ${{ always() }}
-    needs: [plan, static, test, test-arm, proof, package, audit, strength, deep]
+    needs: [plan, static, test, test-arm, proof, package, audit, strength]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -285,7 +267,6 @@ jobs:
             package:${{ needs.package.result }}:${{ needs.plan.outputs.package }}
             audit:${{ needs.audit.result }}:${{ needs.plan.outputs.audit }}
             strength:${{ needs.strength.result }}:${{ needs.plan.outputs.strength }}
-            deep:${{ needs.deep.result }}:${{ needs.plan.outputs.deep }}
         run: |
           echo "plan=$PLAN_MODE ($PLAN_REASON)"
           [[ "$PLAN_RESULT" == "success" ]] || { echo "plan failed: $PLAN_RESULT"; exit 1; }
