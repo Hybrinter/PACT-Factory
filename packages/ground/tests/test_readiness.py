@@ -370,7 +370,7 @@ def test_parts_that_nobody_can_tell_apart_prove_nothing(release: Release) -> Non
 
 def test_an_open_conflict_is_named_with_its_decision() -> None:
     assert open_conflicts({PARTS: STAGE}) == ()
-    said = "stage.width exceeds a limit of the carrier (HAR-017)"
+    said = "stage.width exceeds a limit of the carrier or facility (HAR-017)"
     assert open_conflicts({PARTS: TOO_WIDE}) == (said,)
 
 
@@ -385,7 +385,7 @@ def test_every_open_conflict_is_listed(facts: dict[str, int | None]) -> None:
         for name, number in facts.items()
     ]
     expected = tuple(
-        f"stage.{name} exceeds a limit of the carrier (HAR-{number})"
+        f"stage.{name} exceeds a limit of the carrier or facility (HAR-{number})"
         for name, number in facts.items()
         if number is not None
     )

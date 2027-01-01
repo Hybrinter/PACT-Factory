@@ -42,8 +42,8 @@ Linux x86 and Linux ARM. It also installs each built package by itself. The comp
 `main` has [its own workflow](.github/workflows/guard.yml). It blocks merge if a pull request
 changes something protected, until you add the label for it: `checker-change`, `decision-change`,
 `vocabulary-change`, `unit-change`, `acceptance-change`, `settings-change`, `flight-card-change`,
-`hardware-change` or `carrier-change`. The status `guard` says which ones are missing. A label
-holds until that part changes again. You still have to approve the pull request.
+`hardware-change`, `carrier-change` or `facility-change`. The status `guard` says which ones are
+missing. A label holds until that part changes again. You still have to approve the pull request.
 
 To submit a change, push a branch, open a pull request and run `gh pr merge --auto --merge`. It merges
 once Hybrinter has approved it and the checks pass. Agents do this as `Quoraxial`, which cannot

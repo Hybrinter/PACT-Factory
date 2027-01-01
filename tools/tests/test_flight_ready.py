@@ -245,7 +245,7 @@ def test_the_newest_version_of_the_branch_judges(before: Files, after: Files) ->
 def test_no_new_card_comes_while_the_payload_exceeds_a_limit(before: Files, after: Files) -> None:
     wide = {PARTS: TOO_WIDE}
     (said,) = flight_ready.refusals(BRANCH, before | wide, before | wide, after | wide)
-    assert said == f"{PATH}: stage.width exceeds a limit of the carrier (HAR-017)"
+    assert said == f"{PATH}: stage.width exceeds a limit of the carrier or facility (HAR-017)"
     old = after | wide
     assert flight_ready.refusals(BRANCH, old, old, old | {LOG: entry("used")}) == []
 

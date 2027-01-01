@@ -381,7 +381,7 @@ def test_missing_approvers_in_pyproject_fails_closed(pull: PullRequest) -> None:
 
 
 def test_every_guard_has_a_name_and_label_of_its_own() -> None:
-    assert len({guard.name for guard in GUARDS}) == len({guard.label for guard in GUARDS}) == 9
+    assert len({guard.name for guard in GUARDS}) == len({guard.label for guard in GUARDS}) == 10
 
 
 def test_decision_acceptance_survives_unrelated_decision_merged_from_main(

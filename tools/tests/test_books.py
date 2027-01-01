@@ -194,6 +194,7 @@ status = "open"
     [
         ({"source": "document: hardware/payload.toml#drive.size"}, []),
         ({"source": "document: hardware/payload.toml#drive.limit"}, []),
+        ({"source": "document: hardware/facility.toml#drive.size"}, []),
         ({"value": 16}, ["`hardware/payload.toml` says 15 s for `drive.size`"]),
         ({"value": 15.0}, ["`hardware/payload.toml` says 15 s for `drive.size`"]),
         ({"status": "settled"}, ["this cannot be more certain than `drive.size` of"]),
@@ -207,7 +208,7 @@ status = "open"
 )
 def test_a_setting_agrees_with_the_hardware(tmp_path: Path, gap: Fields, said: list[str]) -> None:
     (tmp_path / "hardware").mkdir()
-    for name, text in {"payload": FACTS, "carrier": "[", "x": ""}.items():
+    for name, text in {"payload": FACTS, "carrier": "[", "facility": FACTS, "x": ""}.items():
         (tmp_path / f"hardware/{name}.toml").write_text(text, encoding="utf-8")
     source = {"source": "document: hardware/payload.toml#drive.size"}
     found = messages(tmp_path, book(**source | gap))

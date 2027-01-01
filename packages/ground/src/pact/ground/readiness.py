@@ -277,7 +277,7 @@ def result_problems(path: str, repository: Mapping[str, bytes]) -> tuple[str, ..
 
 
 def open_conflicts(repository: Mapping[str, bytes]) -> tuple[str, ...]:
-    """List where the payload exceeds a limit of the carrier for now, which stops new flight cards.
+    """List where the payload exceeds a carrier or facility limit, which stops new flight cards.
 
     Args:
         repository: The content of its files by path. Only hardware/payload.toml counts.
@@ -294,7 +294,7 @@ def open_conflicts(repository: Mapping[str, bytes]) -> tuple[str, ...]:
     except (KeyError, ValueError) as error:
         raise ValueError(f"{PARTS} is missing or cannot be read: {error}") from error
     return tuple(
-        f"{part}.{name} exceeds a limit of the carrier ({fact['conflict']})"
+        f"{part}.{name} exceeds a limit of the carrier or facility ({fact['conflict']})"
         for part, facts in record.items()
         for name, fact in facts.items()
         if isinstance(fact, dict) and "conflict" in fact
@@ -398,8 +398,8 @@ def card_to_send(root: Path, digest: str, software: str) -> bytes:
     Raises:
         ValueError: If the card is missing or not ready, the payload has other software, or this is
             not the newest version of a release branch, without changes. Also if the payload exceeds
-            a limit of the carrier or a fixed value is not settled, unless the payload has used
-            this card before. The text says which.
+            a limit of the carrier or facility, or a fixed value is not settled, unless the payload
+            has used this card before. The text says which.
 
     Defaults:
         Without a log, the payload has not used any card yet.

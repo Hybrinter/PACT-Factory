@@ -6,7 +6,7 @@
                                                     hard refusals or comparison errors.
     python tools/codecheck/guard.py BASE HEAD       One commit against another.
 
-Each change belongs to one of nine guards, and each guard has a label of its own. The owner can so
+Each change belongs to one of ten guards, and each guard has a label of its own. The owner can so
 accept a decision and send back a change to a check that came with it. A change that fits no other
 guard belongs to `checker-guard`. In CI, accept.py runs this and reads the labels.
 
@@ -173,8 +173,24 @@ FLIGHT = Guard(
 )
 HARDWARE = Guard("hardware-guard", "hardware-change", "Hardware")
 CARRIER = Guard("carrier-guard", "carrier-change", "Carrier")
-RECORDS = {hardware.PAYLOAD: HARDWARE, hardware.CARRIER: CARRIER}
-GUARDS = (CHECKER, DECISION, VOCABULARY, UNIT, ACCEPTANCE, CONFIG, FLIGHT, HARDWARE, CARRIER)
+FACILITY = Guard("facility-guard", "facility-change", "Facility")
+RECORDS = {
+    hardware.PAYLOAD: HARDWARE,
+    hardware.CARRIER: CARRIER,
+    hardware.FACILITY: FACILITY,
+}
+GUARDS = (
+    CHECKER,
+    DECISION,
+    VOCABULARY,
+    UNIT,
+    ACCEPTANCE,
+    CONFIG,
+    FLIGHT,
+    HARDWARE,
+    CARRIER,
+    FACILITY,
+)
 
 
 @dataclass(frozen=True)
@@ -792,7 +808,7 @@ def explain(guard: Guard, found: Iterable[Change], base: str, new: Files) -> str
         lines.append(f"  note: {guard.note}")
     if guard is CONFIG:
         lines += [f"  note: {said}" for said in footing(new)]
-    if guard in {HARDWARE, CARRIER}:
+    if guard in RECORDS.values():
         record = hardware.readable(new.get(hardware.PAYLOAD, ""))
         lines += [f"  note: {said}" for said in hardware.conflicts(record)]
     return "\n".join(lines)
