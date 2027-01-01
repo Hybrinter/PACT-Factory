@@ -445,7 +445,7 @@ def test_a_changed_fact_is_shown_with_what_counts(old: str, new: str, said: str)
 
 
 def test_the_owner_sees_what_exceeds_the_carrier() -> None:
-    text = '[a]\n[a.b]\nwithin = "c.d"\nconflict = "HAR-017"\n'
+    text = '[a]\n[a.b]\nwithin = "hardware/carrier.toml#c.d"\nconflict = "HAR-017"\n'
     for kind, path in (
         (guard.HARDWARE, PAYLOAD),
         (guard.CARRIER, CARRIER),
@@ -453,7 +453,7 @@ def test_the_owner_sees_what_exceeds_the_carrier() -> None:
     ):
         found = [guard.Change(kind, path, "changed", whole=True)]
         said = guard.explain(kind, found, "0" * 40, {PAYLOAD: text})
-        assert "note: a.b exceeds c.d of the carrier: HAR-017" in said
+        assert "note: a.b exceeds hardware/carrier.toml#c.d: HAR-017" in said
         assert "note:" not in guard.explain(kind, found, "0" * 40, {PAYLOAD: "["})
 
 

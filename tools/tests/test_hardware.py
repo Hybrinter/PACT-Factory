@@ -28,6 +28,17 @@ unit = "V"
 status = "open"
 question = "How much is ours?"
 """
+FACILITY = """
+[volume]
+what = "Facility clearance"
+status = "settled"
+source = "document: guide, 2.2"
+date = 2026-12-28
+
+[volume.width]
+value = 180
+unit = "mm"
+"""
 PART = """
 [stage]
 what = "Turns the cameras"
@@ -43,7 +54,7 @@ LONG = "\n" + "\n".join(["x" * 49] * 5)
 GOOD = 'value = 150\nunit = "mm"\n'
 
 
-def build(root: Path, payload: str, carrier: str = CARRIER, facility: str = "") -> Path:
+def build(root: Path, payload: str, carrier: str = CARRIER, facility: str = FACILITY) -> Path:
     for name, text in {
         "hardware/payload.toml": payload,
         "hardware/carrier.toml": carrier,
@@ -77,10 +88,18 @@ def messages(root: Path, fact: str = GOOD, part: str = "") -> list[str]:
         GOOD + 'other = [{ value = 9, source = "owner: earlier", why = "Too low" }]\n',
         'value = 129600\nunit = "count"\ncode = ["pact.flight.drive.TURN"]\n',
         'value = 5\nunit = "count"\ncode = ["pact.flight.drive.RATE"]\n',
-        GOOD + 'within = "volume.width"\n',
-        'value = 200\nunit = "mm"\nwithin = "volume.width"\n',
-        'min = 5\nmax = 28\nunit = "V"\nwithin = "volume.voltage"\n',
-        'value = 201\nunit = "mm"\nwithin = "volume.width"\nconflict = "HAR-002"\n',
+        GOOD + 'within = "hardware/carrier.toml#volume.width"\n',
+        'value = 200\nunit = "mm"\nwithin = "hardware/carrier.toml#volume.width"\n',
+        'value = 180\nunit = "mm"\nwithin = "hardware/facility.toml#volume.width"\n',
+        'min = 5\nmax = 28\nunit = "V"\nwithin = "hardware/carrier.toml#volume.voltage"\n',
+        (
+            'value = 201\nunit = "mm"\n'
+            'within = "hardware/carrier.toml#volume.width"\nconflict = "HAR-002"\n'
+        ),
+        (
+            'value = 185\nunit = "mm"\n'
+            'within = "hardware/facility.toml#volume.width"\nconflict = "HAR-002"\n'
+        ),
     ],
 )
 def test_what_a_fact_may_say(tmp_path: Path, fact: str) -> None:
@@ -130,12 +149,33 @@ def test_what_a_fact_may_say(tmp_path: Path, fact: str) -> None:
         (GOOD + 'code = ["pact.flight.drive.act"]\n', "CODE stage.fact: `pact.flight.drive.act`"),
         (GOOD + 'code = ["pact.flight.x.A"]\n', "CODE stage.fact: `pact.flight.x.A` is no plain"),
         (GOOD + 'conflict = "HAR-002"\n', "LIMIT stage.fact: `conflict` needs the limit"),
-        (GOOD + 'within = "volume.x"\n', "LIMIT stage.fact: `within` cannot use `volume.x`"),
-        (GOOD + 'within = "volume.share"\n', "LIMIT stage.fact: `within` cannot use"),
-        (GOOD + 'within = "volume.voltage"\n', "LIMIT stage.fact: `within` cannot use"),
         (
-            GOOD + 'within = "volume.width"\nconflict = "HAR-002"\n',
-            "LIMIT stage.fact: this keeps to `volume.width` of carrier.toml, so remove",
+            GOOD + 'within = "volume.width"\n',
+            "LIMIT stage.fact: `within` has to name a fact of hardware/carrier.toml or",
+        ),
+        (
+            GOOD + 'within = "hardware/carrier.toml#volume"\n',
+            "LIMIT stage.fact: `within` has to name a fact of hardware/carrier.toml or",
+        ),
+        (
+            GOOD + 'within = "hardware/carrier.toml#volume.x"\n',
+            "LIMIT stage.fact: `within` has to name a fact of hardware/carrier.toml or",
+        ),
+        (
+            GOOD + 'within = "hardware/payload.toml#stage.fact"\n',
+            "LIMIT stage.fact: `within` has to name a fact of hardware/carrier.toml or",
+        ),
+        (
+            GOOD + 'within = "hardware/carrier.toml#volume.share"\n',
+            "LIMIT stage.fact: `within` cannot use `hardware/carrier.toml#volume.share`",
+        ),
+        (
+            GOOD + 'within = "hardware/carrier.toml#volume.voltage"\n',
+            "LIMIT stage.fact: `within` cannot use `hardware/carrier.toml#volume.voltage`",
+        ),
+        (
+            GOOD + 'within = "hardware/carrier.toml#volume.width"\nconflict = "HAR-002"\n',
+            "LIMIT stage.fact: this keeps to `hardware/carrier.toml#volume.width`, so remove",
         ),
     ],
 )
@@ -148,12 +188,28 @@ def test_what_a_fact_may_not_say(tmp_path: Path, fact: str, said: str) -> None:
 @pytest.mark.parametrize(
     ("fact", "said"),
     [
-        ('value = 200.1\nunit = "mm"\nwithin = "volume.width"\n', "this exceeds `volume.width`"),
-        ('min = 4\nmax = 28\nunit = "V"\nwithin = "volume.voltage"\n', "this exceeds"),
-        ('min = 6\nmax = 33\nunit = "V"\nwithin = "volume.voltage"\n', "this exceeds"),
         (
-            'value = 201\nunit = "mm"\nwithin = "volume.width"\nconflict = "HAR-001"\n',
-            "HAR-001 is not open, so this has to keep to `volume.width`",
+            'value = 200.1\nunit = "mm"\nwithin = "hardware/carrier.toml#volume.width"\n',
+            "this exceeds `hardware/carrier.toml#volume.width`;",
+        ),
+        (
+            'value = 181\nunit = "mm"\nwithin = "hardware/facility.toml#volume.width"\n',
+            "this exceeds `hardware/facility.toml#volume.width`;",
+        ),
+        (
+            'min = 4\nmax = 28\nunit = "V"\nwithin = "hardware/carrier.toml#volume.voltage"\n',
+            "this exceeds",
+        ),
+        (
+            'min = 6\nmax = 33\nunit = "V"\nwithin = "hardware/carrier.toml#volume.voltage"\n',
+            "this exceeds",
+        ),
+        (
+            (
+                'value = 201\nunit = "mm"\n'
+                'within = "hardware/carrier.toml#volume.width"\nconflict = "HAR-001"\n'
+            ),
+            "HAR-001 is not open, so this has to keep to `hardware/carrier.toml#volume.width`",
         ),
     ],
 )
@@ -163,6 +219,57 @@ def test_a_limit_is_exceeded_only_with_an_open_decision(
     found = messages(tmp_path, fact)
     assert len(found) == 1
     assert found[0].startswith(f"LIMIT stage.fact: {said}")
+    assert "of carrier.toml" not in found[0]
+
+
+def test_limits_and_conflicts_belong_only_in_payload(tmp_path: Path) -> None:
+    bad_carrier = CARRIER + '\n[volume.extra]\nvalue = 1\nunit = "mm"\nconflict = "HAR-002"\n'
+    bad_facility = (
+        FACILITY
+        + '\n[volume.extra]\nvalue = 1\nunit = "mm"\n'
+        + 'within = "hardware/carrier.toml#volume.width"\n'
+    )
+    root = build(tmp_path, PART.format(part="", fact=GOOD), bad_carrier, bad_facility)
+    found = [(one.path, one.rule, one.message) for one in hardware.check(root)]
+    assert found == [
+        (
+            "hardware/carrier.toml",
+            "LIMIT",
+            "volume.extra: `within` and `conflict` belong only in hardware/payload.toml",
+        ),
+        (
+            "hardware/facility.toml",
+            "LIMIT",
+            "volume.extra: `within` and `conflict` belong only in hardware/payload.toml",
+        ),
+    ]
+
+
+def test_malformed_limit_and_conflict_report_findings_without_crashing(tmp_path: Path) -> None:
+    bad_min = CARRIER + '\n[volume.bad_min]\nmin = "a"\nmax = 10\nunit = "V"\n'
+    bad_order = FACILITY + '\n[volume.bad_order]\nmin = 10\nmax = 5\nunit = "V"\n'
+    payload = (
+        PART.format(
+            part="",
+            fact='value = 5\nunit = "V"\nwithin = "hardware/carrier.toml#volume.bad_min"\n',
+        )
+        + '\n[stage.other]\nvalue = 5\nunit = "V"\n'
+        + 'within = "hardware/facility.toml#volume.bad_order"\n'
+        + '\n[stage.bad_conflict]\nvalue = 201\nunit = "mm"\n'
+        + 'within = "hardware/carrier.toml#volume.width"\nconflict = ["HAR-002"]\n'
+    )
+    root = build(tmp_path, payload, bad_min, bad_order)
+    found = [f"{one.path} {one.rule} {one.message}" for one in hardware.check(root)]
+    assert (
+        "hardware/payload.toml LIMIT stage.fact: `within` cannot use "
+        "`hardware/carrier.toml#volume.bad_min`: only numbers can be compared"
+    ) in found
+    assert (
+        "hardware/payload.toml LIMIT stage.other: `within` cannot use "
+        "`hardware/facility.toml#volume.bad_order`: the limit has `min` above `max`"
+    ) in found
+    assert "hardware/payload.toml SHAPE stage.bad_conflict: `conflict` has to be text" in found
+    assert any("LIMIT stage.bad_conflict:" in line and "is not open" in line for line in found)
 
 
 @pytest.mark.parametrize(
@@ -252,10 +359,13 @@ def test_the_exit_code_tells_a_missing_record_from_problems(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert hardware.main([str(tmp_path)]) == 2
-    wide = 'value = 201\nunit = "mm"\nwithin = "volume.width"\nconflict = "HAR-002"\n'
+    wide = (
+        'value = 201\nunit = "mm"\n'
+        'within = "hardware/carrier.toml#volume.width"\nconflict = "HAR-002"\n'
+    )
     root = build(tmp_path, PART.format(part="", fact=wide))
     assert hardware.main([str(root)]) == 0
-    said = "note: stage.fact exceeds volume.width of the carrier: HAR-002\n"
+    said = "note: stage.fact exceeds hardware/carrier.toml#volume.width: HAR-002\n"
     assert capsys.readouterr().out.endswith(said)
     assert messages(root, "value = 1\n") != []
     assert hardware.main([str(root)]) == 1
