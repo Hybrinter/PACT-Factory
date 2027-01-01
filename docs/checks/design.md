@@ -218,7 +218,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 1. **Built.** `rules` with `TEXT`, `LOOP`, `RECUR` and `COPY`; a `match` that misses a case is an error; `tools/fix.py` and `tools/check.py`; the edit and commit hooks; `AGENTS.md` and `CLAUDE.md`; 600 lines per component.
 2. **Built, in the factory.** Format before commit, which this repository's contract turns on, the list of changed files, and five attempts.
 3. **Built.** `guard`, required on `main`.
-4. **Built.** `strength`, required in the factory, in CI and in `tools/check.py`. A pull request may take 30 minutes for it in CI and a component 20 in the factory. The daily CI run checks everything and may take 4 hours.
+4. **Built.** `strength`, required in the factory, in CI and in `tools/check.py`. CI splits it over four machines. A pull request may take 30 minutes for it there and a component 20 in the factory. The daily CI run checks everything and may take 4 hours.
 5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. `strength` then gained `RAISES` and plain numbers as stubs for functions that return a unit.
 6. **Built.** The finished-feature and nightly runs.
 7. **Built.** `acceptance`. One test in `tests/acceptance/` stays on `main`, so that the check always has something to run. One real feature was built with the owner still reviewing: the measurement update of a Kalman filter, a trial that was kept out of `main`. It passed every check.
