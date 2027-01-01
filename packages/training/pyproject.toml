@@ -24,15 +24,6 @@ data = ["rasterio>=1.5"]
 # Several gigabytes, so `uv sync` leaves it out. Use `uv sync --all-packages --extra torch`.
 torch = ["torch>=2.13"]
 
-[tool.uv.sources]
-# On PyPI, the Windows builds cannot use a GPU and the Linux builds can.
-torch = { index = "pytorch-cu132", marker = "sys_platform == 'win32'" }
-
-[[tool.uv.index]]
-name = "pytorch-cu132"
-url = "https://download.pytorch.org/whl/cu132"
-explicit = true
-
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
 module-name = "pact.training"
