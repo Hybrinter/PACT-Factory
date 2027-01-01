@@ -1,10 +1,13 @@
 """Keep the settings books in config/ complete, short and true to the code.
 
     python tools/codecheck/books.py [ROOT]            Check them.
-    python tools/codecheck/books.py --write [ROOT]    Copy the meanings from the code, and lay out.
+    python tools/codecheck/books.py --write [ROOT]    Copy the meanings from the code, lay out, and
+                                                      make the module of fixed values.
 
 A settings book explains every setting of one record in the code: `flight.json` those of
 `Configuration`. It is nested like the record. JSON has no comments, so each remark needs a field.
+The fixed book, `fixed.json`, explains what no upload can change. Its meanings are its own, and
+tools/flight/fixed.toml lists what it has to hold.
 
 READ     The file is JSON that names nothing twice, laid out as `--write` does it.
 RECORD   It holds exactly the settings of the record, and the meanings are those of the docstrings.
@@ -14,10 +17,12 @@ VALUE    The value fits the type in the code, and the unit is the only one for t
 SOURCE   The source says what kind it is and where to find it. What it names exists. A few values
          are settled only by a measurement, whose report is in this repository. A fact in hardware/
          has the same value and unit, and is as certain as the setting.
+FIXED    No name of the fixed book is there twice or in a settings card, and the module that the
+         software imports is what the book gives.
 
 It cannot tell whether a value is right, or whether a source really says so. The exit code is 0 when
 nothing was found, 1 when something was, and 2 when only some of the books exist. It is also 0 while
-there is no config/.
+there is no config/, or neither a fixed book nor its module.
 """
 
 from __future__ import annotations
@@ -35,7 +40,7 @@ from typing import TYPE_CHECKING, cast
 # `python -P` leaves out this file's own directory, so that nothing there can hide a library.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from codecheck import decisions, hardware
+from codecheck import decisions, fixed_book, hardware
 from codecheck.rules import Finding
 from codecheck.scope import is_any
 
@@ -166,6 +171,19 @@ def in_code(root: Path, book: str) -> dict[str, Described]:
     path, record = RECORDS[book]
     body = ast.parse((root / path).read_text(encoding="utf-8")).body
     return described({n.name: n for n in body if isinstance(n, ast.ClassDef)}, record)
+
+
+def expected(root: Path, book: str, there: dict[str, object]) -> dict[str, Described]:
+    """List what belongs in a book. Only the fixed book says itself what its values mean."""
+    if book != fixed_book.NAME:
+        return in_code(root, book)
+    meanings = {
+        name: str(cast("Fields", value).get("meaning", ""))
+        for name, value in there.items()
+        if isinstance(value, dict)
+    }
+    kinds = fixed_book.required(root)
+    return {name: Described(meanings.get(name, ""), kind) for name, kind in kinds.items()}
 
 
 def shape(setting: Fields) -> list[str]:
@@ -311,24 +329,32 @@ def check_book(root: Path, book: str, known: set[str]) -> list[Finding]:
         content = read(text)
     except ValueError as error:
         return [Finding(path, 1, "READ", f"cannot be read: {error}")]
-    code, there = in_code(root, book), settings(content)
+    there = settings(content)
+    code = expected(root, book, there)
     found: list[Finding] = []
     if text != layout(complete(content, {})):
         found.append(Finding(path, 1, "READ", "run `uv run tools/fix.py` to lay it out"))
     missing = [name for name in code if name not in there]
+    unknown = "the code has no such setting"
+    if book == fixed_book.NAME:
+        unknown = f"{fixed_book.REQUIRED} has no such value"
     found += [Finding(path, 1, "RECORD", f"{name}: this setting is missing") for name in missing]
     for name, setting in there.items():
         said = code.get(name)
         problems: list[tuple[str, list[str]]]
         if said is None:
-            problems = [("RECORD", ["the code has no such setting"])]
+            problems = [("RECORD", [unknown])]
         elif not isinstance(setting, dict):
             problems = [("SHAPE", ["a setting has fields, such as `value` and `unit`"])]
         else:
             fields = cast("Fields", setting)
-            stale = fields.get("meaning") != said.meaning
+            is_told = book != fixed_book.NAME  # the docstring tells the meaning
+            stale = is_told and fields.get("meaning") != said.meaning
             problems = [
-                ("RECORD", ["the docstring does not say what it means"] * (not said.meaning)),
+                (
+                    "RECORD",
+                    ["the docstring does not say what it means"] * (is_told and not said.meaning),
+                ),
                 ("RECORD", ["run `uv run tools/fix.py` to copy its meaning"] * stale),
                 ("SHAPE", shape(fields)),
                 ("LONG", lengths(fields)),
@@ -343,6 +369,38 @@ def check_book(root: Path, book: str, known: set[str]) -> list[Finding]:
     return found
 
 
+def fixed_module(root: Path) -> str:
+    """Write the module that the fixed book gives. The book has to be free of findings."""
+    there = settings(read((root / fixed_book.BOOK).read_text(encoding="utf-8")))
+    entries = {name: cast("Fields", setting) for name, setting in there.items()}
+    known = {name: one["value"] for name, one in entries.items() if one["status"] != "open"}
+    return fixed_book.module(known, fixed_book.required(root))
+
+
+def check_fixed(root: Path, known: set[str]) -> list[Finding]:
+    """Check the fixed book and the module made from it."""
+    path = fixed_book.BOOK
+    if found := check_book(root, fixed_book.NAME, known):
+        return found
+    text = (root / path).read_text(encoding="utf-8")
+    uploaded = {fixed_book.constant(name) for name in in_code(root, "flight")}
+    names = list(settings(read(text)))
+    constants = [fixed_book.constant(name) for name in names]
+    for name, own in zip(names, constants, strict=True):
+        if constants.count(own) > 1:
+            said = f"{name}: another group has this name too"
+            found.append(Finding(path, line_of(text, name), "FIXED", said))
+        if own in uploaded:
+            said = f"{name}: a settings card has this name too, so give one of them another"
+            found.append(Finding(path, line_of(text, name), "FIXED", said))
+    module = root / fixed_book.MODULE
+    made = module.read_text(encoding="utf-8") if module.is_file() else ""
+    if not found and made != fixed_module(root):
+        said = f"run `uv run tools/fix.py` to make it from {path}"
+        found.append(Finding(fixed_book.MODULE, 1, "FIXED", said))
+    return found
+
+
 def check(root: Path) -> list[Finding]:
     """Check everything in config/."""
     known = decisions.numbers_in(root)
@@ -350,25 +408,40 @@ def check(root: Path) -> list[Finding]:
     for path in sorted((root / FOLDER).iterdir()):
         if path.suffix == ".json" and path.stem in RECORDS:
             found += check_book(root, path.stem, known)
+        elif path == root / fixed_book.BOOK:
+            found += check_fixed(root, known)
         else:
-            message = f"only {', '.join(f'{book}.json' for book in RECORDS)} belong here"
-            found.append(Finding(f"{FOLDER}/{path.name}", 1, "READ", message))
+            books = ", ".join(f"{book}.json" for book in (*RECORDS, fixed_book.NAME))
+            found.append(Finding(f"{FOLDER}/{path.name}", 1, "READ", f"only {books} belong here"))
+    if (root / fixed_book.MODULE).is_file() and not (root / fixed_book.BOOK).is_file():
+        said = f"the book of these values, {fixed_book.BOOK}, is missing"
+        found.append(Finding(fixed_book.MODULE, 1, "FIXED", said))
     return sorted(set(found))
 
 
 def write(root: Path) -> None:
-    """Copy the meanings into every book and lay it out. What cannot be read stays as it is."""
-    for book in RECORDS:
+    """Copy the meanings into every book, lay it out, and make the module of fixed values.
+
+    What cannot be read stays as it is, and so does the module while the fixed book has findings.
+    """
+    for book in (*RECORDS, fixed_book.NAME):
         path = root / FOLDER / f"{book}.json"
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")
         try:
-            better = layout(complete(read(text), in_code(root, book)))
+            content = read(text)
+            better = layout(complete(content, expected(root, book, settings(content))))
         except (ValueError, SyntaxError):
             continue  # the check says why
         if better != text:
             path.write_text(better, encoding="utf-8", newline="\n")
+    if not (root / fixed_book.BOOK).is_file():
+        return
+    found = check_fixed(root, decisions.numbers_in(root))
+    if [finding.path for finding in found] == [fixed_book.MODULE]:
+        made = fixed_module(root)
+        (root / fixed_book.MODULE).write_text(made, encoding="utf-8", newline="\n")
 
 
 def main(arguments: list[str]) -> int:
@@ -388,6 +461,8 @@ def main(arguments: list[str]) -> int:
     for finding in found:
         print(finding)
     print(f"{len(found)} problems")
+    if not found and not (root / fixed_book.BOOK).is_file():
+        print(f"note: there is no {fixed_book.BOOK} yet")
     return 1 if found else 0
 
 

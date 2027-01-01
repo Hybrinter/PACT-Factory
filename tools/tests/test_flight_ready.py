@@ -24,7 +24,14 @@ from pact.ground.evidence import (
     real_parts,
     write_result,
 )
-from pact.ground.readiness import RULES, SIGNERS, card_path, read_rules
+from pact.ground.readiness import (
+    FIXED_BOOK,
+    FIXED_VALUES,
+    RULES,
+    SIGNERS,
+    card_path,
+    read_rules,
+)
 from pact.ground.software import expected_software
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,6 +69,10 @@ STAGE = b'[stage]\nmodel = "A"\nserial = "7"\nin_tests = ["hil"]\n'
 TOO_WIDE = STAGE + b'[stage.width]\nvalue = 9\nconflict = "HAR-017"\n'
 
 
+def fixed(status: str) -> bytes:
+    return json.dumps({"gimbal": {"rate": {"value": 1, "status": status}}}).encode()
+
+
 def rules(software: str = "") -> bytes:
     return f'required_level = "hil"\nsoftware_in_orbit = "{software}"\n'.encode()
 
@@ -84,6 +95,8 @@ def before(own_key: Path) -> Files:
         "uv.lock": "".join(locked).encode(),
         TEST: b"def test_a(): ...\n",
         PARTS: STAGE,
+        FIXED_BOOK: fixed("settled"),
+        FIXED_VALUES: b'[gimbal]\nrate = "Seconds"\n',
         RULES: rules(),
         SIGNERS: f"{SIGNER} {own_key.with_suffix('.pub').read_text()}".encode(),
     }
@@ -158,7 +171,9 @@ def found(files: Files) -> str:
 @pytest.mark.parametrize(
     ("edit", "said"),
     [
-        (put(SIGNERS, b"mine"), f"may change only that and config/, not {SIGNERS}"),
+        (put(SIGNERS, b"mine"), f"may change only that and {flight_ready.BOOK}, not {SIGNERS}"),
+        (put(FIXED_BOOK, b"{}"), f"not {FIXED_BOOK}"),
+        (put("config/ground.json", b""), "not config/ground.json"),
         (put(NOTE, b""), f"not {NOTE}"),
         (put(flight_ready.BOOK, OPEN), "gives no flight card: not settled: "),
         (put(flight_ready.BOOK, b"{"), "gives no flight card: Expecting"),
@@ -270,3 +285,11 @@ def test_it_needs_no_package_of_ours_installed() -> None:
     done = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True)
     assert done.stderr == ""
     assert done.returncode == 0
+
+
+def test_no_new_card_comes_before_every_fixed_value_is_settled(before: Files, after: Files) -> None:
+    provisional = {FIXED_BOOK: fixed("provisional")}
+    (said,) = flight_ready.refusals(
+        BRANCH, before | provisional, before | provisional, after | provisional
+    )
+    assert said == f"{PATH}: the fixed value gimbal.rate is provisional, not settled"

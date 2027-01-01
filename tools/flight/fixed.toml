@@ -1,0 +1,35 @@
+# The names that config/fixed.json has to hold, each with its type in the code. The type decides the
+# unit. So nobody can make a flight card possible by leaving out a value that is still open.
+
+[gimbal]
+highest_rate = "RadiansPerSecond"
+observing_rate = "RadiansPerSecond"
+stow_rate = "RadiansPerSecond"
+search_rate = "RadiansPerSecond"
+diagnosis_rate = "RadiansPerSecond"
+slowest_rate = "RadiansPerSecond"
+braking_factor = "Unitless"
+near_reference = "Radians"
+look_back = "Radians"
+lowest = "Radians"
+highest = "Radians"
+tolerance = "Radians"
+largest_drift = "Radians"
+reversal_error = "Radians"
+
+[built]
+reference = "Radians"
+mount_pitch = "Radians"
+stow_offset = "Radians"
+stow_direction = "int"
+drive_bytes = "int"
+
+[times]
+contact_limit = "Seconds"
+longest_initialization = "Seconds"
+longest_diagnosis = "Seconds"
+longest_stow = "Seconds"
+longest_search = "Seconds"
+longest_silence = "Seconds"
+braking_time = "Seconds"
+motor_time_limit = "Seconds"

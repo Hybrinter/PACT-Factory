@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from codecheck import books
+from codecheck import books, fixed_book
 
 CODE = '''
 class Inner:
@@ -275,7 +275,7 @@ def test_a_number_is_finite(tmp_path: Path, value: str) -> None:
         ("flight.tracking.confirmation_distance", "Radians", ("rad",)),
         ("flight.pointing.correction", "RadiansPerSecond", ("rad/s",)),
         ("flight.pointing.error_duration", "Seconds", ("s",)),
-        ("flight.storage.drive_bytes", "int", ("byte",)),
+        ("flight.storage.reserved_bytes", "int", ("byte",)),
         ("flight.x", "Kelvin", ()),
     ],
 )
@@ -330,6 +330,125 @@ def test_the_exit_code_tells_missing_books_from_problems(
     assert books.main([str(root)]) == 0
     assert messages(root, book(unit="ms")) != []
     assert books.main([str(root)]) == 1
+
+
+KINDS = """
+[gimbal]
+rate = "RadiansPerSecond"
+factor = "Unitless"
+lowest = "Radians"
+[times]
+limit = "Seconds"
+"""
+MODULE = f"""{fixed_book.HEAD}
+
+import math
+from typing import Final
+
+from pact.common.contracts.units import RadiansPerSecond, Seconds
+
+RATE: Final = RadiansPerSecond(math.radians(0.01))
+FACTOR: Final = 4
+LIMIT: Final = Seconds(120)
+"""
+
+
+def fixed() -> dict[str, Fields]:
+    lowest = setting("The smallest angle.", None, "deg", status="open")
+    del lowest["source"]
+    lowest["value"] = None
+    return {
+        "gimbal": {
+            "rate": setting("How fast.", 0.01, "deg/s"),
+            "factor": setting("How often.", 4, "none"),
+            "lowest": lowest,
+        },
+        "times": {"limit": setting("How long.", 120, "s")},
+    }
+
+
+def build_fixed(root: Path, content: Mapping[str, object], kinds: str = KINDS) -> Path:
+    build(root, books.layout(book()))
+    for name, text in {
+        fixed_book.REQUIRED: kinds,
+        fixed_book.BOOK: books.layout(books.complete({**content}, {})),
+        fixed_book.MODULE: "",
+    }.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    return root
+
+
+def test_the_module_is_what_the_fixed_book_gives(tmp_path: Path) -> None:
+    root = build_fixed(tmp_path, fixed())
+    (said,) = books.check(root)
+    assert said.path == fixed_book.MODULE
+    assert "run `uv run tools/fix.py` to make it" in said.message
+    assert books.main(["--write", str(root)]) == 0
+    assert (root / fixed_book.MODULE).read_text(encoding="utf-8") == MODULE
+    assert books.check(root) == []
+    (root / fixed_book.MODULE).write_text(MODULE.replace("120", "121"), encoding="utf-8")
+    assert [one.path for one in books.check(root)] == [fixed_book.MODULE]
+
+
+def test_a_module_imports_only_what_it_needs() -> None:
+    made = fixed_book.module({"as_built.drive_bytes": 9}, {"as_built.drive_bytes": "int"})
+    assert "from typing import Final\n\nDRIVE_BYTES: Final = 9\n" in made
+    assert "math" not in made
+    assert "units" not in made
+
+
+@pytest.mark.parametrize(
+    ("group", "name", "changed", "said"),
+    [
+        ("gimbal", "rate", None, "RECORD gimbal.rate: this setting is missing"),
+        ("gimbal", "lowest", None, "RECORD gimbal.lowest: this setting is missing"),
+        ("gimbal", "more", setting("x", 1, "s"), "RECORD gimbal.more: tools/flight/fixed.toml has"),
+        ("gimbal", "rate", setting("x", 1, "rad/s"), "VALUE gimbal.rate: `unit` has to be `deg/s`"),
+        ("gimbal", "rate", setting("", 1, "deg/s"), "SHAPE gimbal.rate: `meaning` has to be text"),
+        ("times", "limit", setting("x", 1, "s", decision="TRK-9"), "SOURCE times.limit: there is"),
+        ("times", "limit", 1, "RECORD times: tools/flight/fixed.toml has no such"),
+    ],
+)
+def test_the_fixed_book_is_checked_like_every_book(
+    tmp_path: Path, group: str, name: str, changed: object, said: str
+) -> None:
+    content = fixed()
+    content[group][name] = changed
+    if changed is None:
+        del content[group][name]
+    root = build_fixed(tmp_path, content)
+    found = [f"{one.rule} {one.message}" for one in books.check(root)]
+    assert any(one.startswith(said) for one in found)
+    assert books.main(["--write", str(root)]) == 0
+    assert (root / fixed_book.MODULE).read_text(encoding="utf-8") == ""
+
+
+def test_a_fixed_value_has_a_name_of_its_own(tmp_path: Path) -> None:
+    kinds = KINDS + 'rate = "Seconds"\ngap = "Seconds"\n'
+    content = fixed()
+    content["times"] |= {"rate": setting("x", 1, "s"), "gap": setting("x", 1, "s")}
+    root = build_fixed(tmp_path, content, kinds)
+    assert [one.message for one in books.check(root)] == [
+        "gimbal.rate: another group has this name too",
+        "times.rate: another group has this name too",
+        "times.gap: a settings card has this name too, so give one of them another",
+    ]
+
+
+def test_the_module_needs_its_book(tmp_path: Path) -> None:
+    root = build_fixed(tmp_path, fixed())
+    (root / fixed_book.BOOK).unlink()
+    assert books.main(["--write", str(root)]) == 0
+    assert [one.message for one in books.check(root)] == [
+        "the book of these values, config/fixed.json, is missing"
+    ]
+
+
+def test_every_fixed_value_has_a_known_type_and_no_name_twice() -> None:
+    kinds = fixed_book.required(Path(__file__).resolve().parents[2])
+    assert all(books.units(name, kind) for name, kind in kinds.items())
+    assert len({fixed_book.constant(name) for name in kinds}) == len(kinds)
 
 
 def test_the_records_of_this_repository_can_be_read() -> None:

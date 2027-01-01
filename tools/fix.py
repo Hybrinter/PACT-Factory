@@ -1,6 +1,7 @@
 """Fix what can be fixed without judgment: formatting, import order and other safe corrections.
 
-It also copies what each setting means from the code into the settings books in config/.
+It also copies what each setting means from the code into the settings books in config/, and
+makes the module of fixed values from config/fixed.json.
 
 uv run tools/fix.py            Fix every file.
 uv run tools/fix.py --edited   Format the one file that a Claude Code hook names on stdin.
