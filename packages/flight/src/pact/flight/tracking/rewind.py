@@ -41,8 +41,10 @@ def plan_frames(
         The visible frame, then the SWIR frame.
     """
     return (
-        PlannedFrame(exposure=visible.duration, focal_length=view.focal_length),
-        PlannedFrame(exposure=swir.duration, focal_length=view.focal_length * alignment.scale),
+        PlannedFrame(exposure=visible.exposure_duration, focal_length=view.focal_length),
+        PlannedFrame(
+            exposure=swir.exposure_duration, focal_length=view.focal_length * alignment.scale
+        ),
     )
 
 
@@ -75,10 +77,10 @@ def rewind_rate(
         settings: The two speeds of a rewind, the largest smear and the error of the motor.
 
     Returns:
-        A negative rate, as a rewind turns towards the stow. Its speed lies from `slowest_rewind` to
-        `fastest_rewind`. In between, no frame smears by more than `largest_smear`, even if the
-        motor turns faster than told by `speed_error`. At `slowest_rewind` frames may smear more
-        (TRK-014).
+        A negative rate, as a rewind turns towards the stow. Its speed lies from `min_rewind_rate`
+        to `max_rewind_rate`. In between, no frame smears by more than `max_rewind_smear`, even if
+        the motor turns faster than told by `max_motor_overspeed_share`. At `min_rewind_rate` frames
+        may smear more (TRK-014).
 
     Raises:
         ValueError: If there is no frame, or one has no positive exposure and focal length.
@@ -88,10 +90,10 @@ def rewind_rate(
     ):
         raise ValueError(f"cannot tell how much these frames would smear: {frames}")
     sharp = min(
-        Radians(settings.largest_smear / frame.focal_length) / frame.exposure for frame in frames
+        Radians(settings.max_rewind_smear / frame.focal_length) / frame.exposure for frame in frames
     )
-    allowed = (sharp - ground_rate) / (1 + settings.speed_error)
-    return -min(max(allowed, settings.slowest_rewind), settings.fastest_rewind)
+    allowed = (sharp - ground_rate) / (1 + settings.max_motor_overspeed_share)
+    return -min(max(allowed, settings.min_rewind_rate), settings.max_rewind_rate)
 
 
 def rewind_request(

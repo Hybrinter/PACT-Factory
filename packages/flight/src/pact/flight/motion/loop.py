@@ -26,7 +26,7 @@ from pact.common.contracts.messages import (
     TaskFinished,
 )
 from pact.common.contracts.units import Radians, Seconds
-from pact.common.fixed_values import DIAGNOSIS_RATE, SEARCH_RATE
+from pact.common.fixed_values import MAX_GIMBAL_DIAGNOSIS_RATE, MAX_GIMBAL_SEARCH_RATE
 from pact.flight.motion.deadman_timer import contact_time_left
 from pact.flight.motion.limits import Limits, Move, limit_move
 from pact.flight.motion.mode_state import (
@@ -103,7 +103,7 @@ class Situation:
         target: The gimbal angle where the movement of the mode ends, or nothing if it has none.
         may_search: Whether the mode searches for an unknown position, there is time left for that,
             and no fault of the gimbal is listed.
-        search: Which way a search has to turn now, `FIND_REFERENCE` or `LOOK_BACK`.
+        search: Which way a search has to turn now, `FIND_REFERENCE` or `SEARCH_LOOK_BACK_ANGLE`.
         has_answer: Whether the gimbal has answered in this step.
         angle: Where it is, or nothing if it has no reference yet.
         running: The last order that it took since the mode began.
@@ -150,8 +150,8 @@ def decide(situation: Situation, limits: Limits) -> Move | Order:
         return Order.STOP
     if situation.mode is Mode.STOW:
         return plan_stow(situation.angle, limits) or Order.STOP
-    wanted = Move(gimbal_angle=situation.target, rate=DIAGNOSIS_RATE)
-    return limit_move(wanted, situation.angle, DIAGNOSIS_RATE, limits) or Order.STOP
+    wanted = Move(gimbal_angle=situation.target, rate=MAX_GIMBAL_DIAGNOSIS_RATE)
+    return limit_move(wanted, situation.angle, MAX_GIMBAL_DIAGNOSIS_RATE, limits) or Order.STOP
 
 
 def carry_out(gimbal: Gimbal, order: Move | Order) -> None:
@@ -170,9 +170,9 @@ def carry_out(gimbal: Gimbal, order: Move | Order) -> None:
         case Order.STOP:
             gimbal.stop()
         case Order.FIND_REFERENCE:
-            gimbal.find_reference(SEARCH_RATE * -1)
+            gimbal.find_reference(MAX_GIMBAL_SEARCH_RATE * -1)
         case Order.LOOK_BACK:
-            gimbal.find_reference(SEARCH_RATE)
+            gimbal.find_reference(MAX_GIMBAL_SEARCH_RATE)
         case Order.NOTHING:
             pass
 

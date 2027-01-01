@@ -392,7 +392,7 @@ SETTING: dict[str, object] = {
             "was provisional and is now settled, with the source `simulated: docs/x.md`",
         ),
         ({"status": "open"}, "was provisional and is now open"),
-        ({"bench": 3}, "is tested with `3` s instead of `None` s"),
+        ({"bench_value": 3}, "is tested with `3` s instead of `None` s"),
         ({"reason": "It worked."}, "has another `reason`"),
     ],
 )

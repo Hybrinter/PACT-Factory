@@ -1,7 +1,7 @@
 """Turning the cameras to face forward, from wherever they are (SAF-003)."""
 
 from pact.common.contracts.units import Radians
-from pact.common.fixed_values import STOW_RATE
+from pact.common.fixed_values import MAX_GIMBAL_STOW_RATE
 from pact.flight.motion.limits import Limits, Move, limit_move
 
 
@@ -16,8 +16,8 @@ def plan_stow(angle: Radians, limits: Limits) -> Move | None:
         A movement from `limit_move`, which gets slower towards the end; or nothing if the angle is
         not finite. The gimbal then has to stop.
     """
-    wanted = Move(gimbal_angle=limits.lowest, rate=STOW_RATE)
-    return limit_move(wanted, angle, STOW_RATE, limits)
+    wanted = Move(gimbal_angle=limits.lowest, rate=MAX_GIMBAL_STOW_RATE)
+    return limit_move(wanted, angle, MAX_GIMBAL_STOW_RATE, limits)
 
 
 def is_at_stow(angle: Radians, limits: Limits) -> bool:

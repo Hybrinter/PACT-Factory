@@ -252,7 +252,7 @@ in `config/books/flight_settings.json`, which names this page as a source.
 | Noise of the middle of all plumes | 100 pixels, shared by frames within 2 s | Assumed |
 | Drift at the start | 0 ± 1 mrad/s, as from 3° of pitch | Computed |
 | Random change of the drift | 0.1 mrad/s per √s | Computed |
-| Largest surprise | 8 mrad, growing by 2 mrad/s without a fitting image, at most 25 | Simulated |
+| Residual tolerance | 8 mrad, growing by 2 mrad/s without a fitting image, at most 25 | Simulated |
 | Confirming the first detection | Within 12 mrad, after 0.8 to 5 s | Simulated |
 | Giving up lost plumes | After 15 s | Simulated |
 | Requests | 5 a second | Assumed |

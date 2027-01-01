@@ -1,5 +1,5 @@
 {
-  "architecture": {
+  "model_architecture": {
     "meaning": "Which of the known network designs to use.",
     "value": "unet",
     "unit": "none",
@@ -8,7 +8,7 @@
     "reason": "not recorded",
     "revisit": "A test or a measurement supports a value."
   },
-  "tile_size": {
+  "tile_size_pixels": {
     "meaning": "The height and width in pixels of the tiles that it learns from.",
     "value": 256,
     "unit": "px",
@@ -17,7 +17,7 @@
     "reason": "not recorded",
     "revisit": "A test or a measurement supports a value."
   },
-  "epochs": {
+  "max_training_epochs": {
     "meaning": "How often it sees every sample, at most.",
     "value": 100,
     "unit": "none",
@@ -44,7 +44,7 @@
     "reason": "not recorded",
     "revisit": "A test or a measurement supports a value."
   },
-  "seed": {
+  "random_seed": {
     "meaning": "The same one repeats a training as closely as the GPU allows.",
     "value": 1,
     "unit": "none",

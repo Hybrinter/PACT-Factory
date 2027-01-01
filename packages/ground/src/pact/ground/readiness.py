@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from pact.common.contracts.configuration import Configuration, read_configuration
+from pact.common.contracts.configuration import FlightSettings, read_flight_settings
 from pact.common.settings_file import read_card
 from pact.ground.checkout import read_checkout, release_branches
 from pact.ground.evidence import (
@@ -225,7 +225,7 @@ def required_tests(repository: Mapping[str, bytes]) -> frozenset[str]:
 
 
 def _doubts(
-    result: HardwareResult, digest: str, wanted: Configuration, repository: Mapping[str, bytes]
+    result: HardwareResult, digest: str, wanted: FlightSettings, repository: Mapping[str, bytes]
 ) -> Iterator[str]:
     """Say why a genuine result does not show that a card is ready today."""
     allowed = ENOUGH[read_rules(repository[RULES]).required_level]
@@ -367,7 +367,7 @@ def obstacles(card: bytes, repository: Mapping[str, bytes]) -> tuple[str, ...]:
     if in_orbit not in {"", expected_software(repository)}:
         return ("this is not the software in orbit",)
     try:
-        wanted = read_card(card, read_configuration, allow_test=False)
+        wanted = read_card(card, read_flight_settings, allow_test=False)
     except ValueError as error:
         return (str(error),)
     start = f"{CARDS}{digest[:8]}-"

@@ -5,7 +5,7 @@ import platform
 from dataclasses import dataclass
 from typing import Protocol, override
 
-from pact.common.contracts.configuration import read_configuration
+from pact.common.contracts.configuration import read_flight_settings
 from pact.common.settings_file import read_card
 from pact.common.software import installed_software
 from pact.ground.evidence import Level
@@ -96,7 +96,7 @@ class SoftwareOnlyPayload(PayloadUnderTest):
 
     @override
     def use_card(self, card: bytes) -> None:
-        read_card(card, read_configuration, allow_test=True)
+        read_card(card, read_flight_settings, allow_test=True)
         self._card = hashlib.sha256(card).hexdigest()
 
     @override

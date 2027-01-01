@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from pact.common.contracts.units import Unitless
-from pact.common.settings_file import SettingsFile
+from pact.common.settings_file import CardValues
 from pact.common.vision.model import Model
 from pact.training.datasets import Sample
 
@@ -15,20 +15,20 @@ class TrainingSettings:
     The values are in config/books/training_settings.json.
 
     Attributes:
-        architecture: Which of the known network designs to use.
-        tile_size: The height and width in pixels of the tiles that it learns from.
-        epochs: How often it sees every sample, at most.
+        model_architecture: Which of the known network designs to use.
+        tile_size_pixels: The height and width in pixels of the tiles that it learns from.
+        max_training_epochs: How often it sees every sample, at most.
         batch_size: How many tiles it sees before each correction.
         learning_rate: How strongly each correction changes it.
-        seed: The same one repeats a training as closely as the GPU allows.
+        random_seed: The same one repeats a training as closely as the GPU allows.
     """
 
-    architecture: str
-    tile_size: int
-    epochs: int
+    model_architecture: str
+    tile_size_pixels: int
+    max_training_epochs: int
     batch_size: int
     learning_rate: Unitless
-    seed: int
+    random_seed: int
 
     def __post_init__(self) -> None:
         """Refuse what makes no sense.
@@ -37,12 +37,12 @@ class TrainingSettings:
             ValueError: If there is no architecture, or a number other than the seed is below 1 or,
                 for the learning rate, not above 0.
         """
-        counts = (self.tile_size, self.epochs, self.batch_size)
-        if not self.architecture or min(counts) < 1 or not self.learning_rate > 0:
+        counts = (self.tile_size_pixels, self.max_training_epochs, self.batch_size)
+        if not self.model_architecture or min(counts) < 1 or not self.learning_rate > 0:
             raise ValueError(f"nobody can train with {self}")
 
 
-def read_training_settings(file: SettingsFile) -> TrainingSettings:
+def read_training_settings(file: CardValues) -> TrainingSettings:
     """Read how to train a model. `read_card` and `make_card` call this.
 
     Args:
@@ -55,12 +55,12 @@ def read_training_settings(file: SettingsFile) -> TrainingSettings:
         ValueError: If a setting is missing or out of range.
     """
     return TrainingSettings(
-        architecture=file.text("architecture"),
-        tile_size=file.whole("tile_size"),
-        epochs=file.whole("epochs"),
+        model_architecture=file.text("model_architecture"),
+        tile_size_pixels=file.whole("tile_size_pixels"),
+        max_training_epochs=file.whole("max_training_epochs"),
         batch_size=file.whole("batch_size"),
         learning_rate=file.number("learning_rate", float),
-        seed=file.whole("seed"),
+        random_seed=file.whole("random_seed"),
     )
 
 

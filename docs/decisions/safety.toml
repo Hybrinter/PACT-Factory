@@ -253,7 +253,7 @@ fault of the gimbal and enters safe mode. The ground can order the stow again.""
 why = """
 A stow takes about 45 seconds, and with a long search for the reference mark about 3 minutes.
 Without a limit, a gimbal that is stuck would be driven until its motor switches itself off."""
-code = ["pact.common.fixed_values.LONGEST_STOW"]
+code = ["pact.common.fixed_values.MAX_STOW_DURATION"]
 
 [SAF-026]
 title = "An old angle of the gimbal only chooses where to search first"

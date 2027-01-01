@@ -1,5 +1,5 @@
 {
-  "weekday_bytes": {
+  "max_weekday_uplink_bytes": {
     "meaning": "All that may go up on one weekday (DAT-001).",
     "value": 100000000,
     "unit": "byte",
@@ -8,7 +8,7 @@
     "reason": "The carrier takes up no more for us.",
     "decision": "DAT-001"
   },
-  "reserved_bytes": {
+  "reserved_uplink_bytes": {
     "meaning": "How much of that stays free for commands and orbit data; less than all.",
     "value": 500000,
     "unit": "byte",
@@ -17,7 +17,7 @@
     "reason": "not recorded",
     "revisit": "A test or a measurement supports a value."
   },
-  "patience": {
+  "command_reply_timeout": {
     "meaning": "How long the answer to a command may take before it counts as lost.",
     "value": 86400,
     "unit": "s",
@@ -26,7 +26,7 @@
     "reason": "It is one day.",
     "revisit": "A test or a measurement supports a value."
   },
-  "share_in_view": {
+  "min_plume_in_view_share": {
     "meaning": "For how much of the time a plume has to stay in view, above 0 and up to 1 (TRK-001).",
     "value": 0.95,
     "unit": "none",

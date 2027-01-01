@@ -20,7 +20,7 @@ from pact.common.contracts.commands import (
     Outcome,
     SendImages,
     UseAttitude,
-    UseConfiguration,
+    UseFlightSettings,
     UseOrbitData,
 )
 from pact.common.contracts.link import (
@@ -163,8 +163,8 @@ def test_the_form_is_the_one_described() -> None:
         b'[{"parcel_id":"' + ID.encode() + b'","size":20,"start":3,"data":""}]\n'
         b"one\ntwo\n\x00\xff"
     )
-    assert write_message(ground(UseConfiguration(card=b'{\n"a": 1\n}\n'))) == sealed(
-        b'["GroundMessage",7,1.5,"UseConfiguration"]\n[{"card":""}]\n{\n"a": 1\n}\n'
+    assert write_message(ground(UseFlightSettings(card=b'{\n"a": 1\n}\n'))) == sealed(
+        b'["GroundMessage",7,1.5,"UseFlightSettings"]\n[{"card":""}]\n{\n"a": 1\n}\n'
     )
     assert write_message(ground(EnterSafeMode())) == sealed(
         b'["GroundMessage",7,1.5,"EnterSafeMode"]\n[{}]\n'

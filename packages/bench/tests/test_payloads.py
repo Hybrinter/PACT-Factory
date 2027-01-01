@@ -10,8 +10,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from pact.bench.payloads import Loaded, SoftwareOnlyPayload
-from pact.common.contracts.configuration import read_configuration
-from pact.common.settings_file import Purpose, make_card
+from pact.common.contracts.configuration import read_flight_settings
+from pact.common.settings_file import CardPurpose, make_card
 from pact.common.software import installed_software
 from pact.ground.evidence import Level
 
@@ -22,8 +22,8 @@ NOTHING = Loaded(card="", model="", calibration="")
 @settings(deadline=None, max_examples=15)
 @given(gain=st.floats(0.1, 100))
 def test_the_stand_in_uses_the_card_that_it_gets(gain: float) -> None:
-    BOOK["imaging"]["visible"]["gain"]["value"] = gain
-    card = make_card(json.dumps(BOOK).encode(), read_configuration, Purpose.TEST)
+    BOOK["imaging"]["visible"]["gain_factor"]["value"] = gain
+    card = make_card(json.dumps(BOOK).encode(), read_flight_settings, CardPurpose.TEST)
     payload = SoftwareOnlyPayload()
     assert payload.loaded() == NOTHING
     with pytest.raises(ValueError, match="delimiter"):

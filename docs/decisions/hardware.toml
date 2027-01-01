@@ -58,7 +58,7 @@ why = """
 A search towards the stow then finds it from almost any angle without contact, and one that turns
 away from the stow too (SAF-009). Outside the stops, it could never be found."""
 revisit = "The mounting holes do not allow this angle, or 3 degrees is less than the tolerances."
-code = ["pact.common.fixed_values.REFERENCE"]
+code = ["pact.common.fixed_values.REFERENCE_MARK_ANGLE"]
 
 [HAR-006]
 title = "For now, the motor may run for a whole encounter"
@@ -106,10 +106,10 @@ why = """
 Tracking needs up to 2.65 degrees per second and a rewind 2. A full stow takes about 45 seconds. A
 search may touch a hard stop (SAF-009), and a diagnosis may follow a fault, so both are slow."""
 code = [
-    "pact.common.fixed_values.OBSERVING_RATE",
-    "pact.common.fixed_values.STOW_RATE",
-    "pact.common.fixed_values.SEARCH_RATE",
-    "pact.common.fixed_values.DIAGNOSIS_RATE",
+    "pact.common.fixed_values.MAX_GIMBAL_OBSERVING_RATE",
+    "pact.common.fixed_values.MAX_GIMBAL_STOW_RATE",
+    "pact.common.fixed_values.MAX_GIMBAL_SEARCH_RATE",
+    "pact.common.fixed_values.MAX_GIMBAL_DIAGNOSIS_RATE",
 ]
 
 [HAR-010]

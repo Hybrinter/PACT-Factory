@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from pact.common.contracts.configuration import DetectionSettings, Requirements
+from pact.common.contracts.configuration import DetectionSettings, ModelRequirements
 from pact.common.contracts.devices import Clock
 from pact.common.contracts.images import ImagePixels, PlumeMask
 from pact.common.contracts.units import Seconds, Unitless
@@ -59,7 +59,7 @@ def measure_performance(
     raise NotImplementedError
 
 
-def may_fly(performance: Performance, requirements: Requirements) -> bool:
+def may_fly(performance: Performance, requirements: ModelRequirements) -> bool:
     """Compare a model's results with what is required.
 
     Args:

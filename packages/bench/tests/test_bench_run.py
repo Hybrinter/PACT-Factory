@@ -16,15 +16,17 @@ from hypothesis import strategies as st
 from pact.bench import bench_run
 from pact.bench.bench_run import run_tests
 from pact.bench.payloads import Loaded, SoftwareOnlyPayload
-from pact.common.contracts.configuration import read_configuration
-from pact.common.settings_file import Purpose, make_card
+from pact.common.contracts.configuration import read_flight_settings
+from pact.common.settings_file import CardPurpose, make_card
 from pact.ground.checkout import Checkout
 from pact.ground.evidence import JUDGES, TESTS, Level, is_signed, parts_digest, read_result
 from pact.ground.evidence import PARTS as PARTS_FILE
 
 ROOT = Path(__file__).parents[3]
 CARD = make_card(
-    (ROOT / "config/books/flight_settings.json").read_bytes(), read_configuration, Purpose.TEST
+    (ROOT / "config/books/flight_settings.json").read_bytes(),
+    read_flight_settings,
+    CardPurpose.TEST,
 )
 HEAD = "import pytest\npytestmark = pytest.mark.hardware\n"
 PARTS = {
