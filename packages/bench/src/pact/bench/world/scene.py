@@ -98,10 +98,6 @@ class PlumeTruth:
     cloud_depth: OpticalDepth
 
 
-class UnpreparedGroundError(Exception):
-    """A camera looked at land that the library does not hold. The run ends with it (SIM-015)."""
-
-
 class Scene(ABC):
     """The simulated Earth below the station. It delivers light, not images (SIM-004)."""
 
@@ -157,16 +153,3 @@ class Scene(ABC):
         Raises:
             KeyError: If the scene has no such plume.
         """
-
-
-def appears_at(place: Position, view: TrueView) -> tuple[Pixels, Pixels] | None:
-    """Find where a place shows up in an image, by geometry that flight does not share (SIM-001).
-
-    Args:
-        place: On the ground or above it.
-        view: From where and in which direction.
-
-    Returns:
-        The row and column, or nothing if the place is outside the image or behind the horizon.
-    """
-    raise NotImplementedError
