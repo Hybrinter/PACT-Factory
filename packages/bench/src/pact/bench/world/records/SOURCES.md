@@ -63,7 +63,7 @@ What clear and hazy air does to sunlight (SIM-004). `pact-scenery` computed both
 | Record | What it holds | Made with |
 | --- | --- | --- |
 | `air.csv` | Light that air scatters and lets through, for 9 narrow bands, 5 amounts of haze, 7 heights and 9 heights of the Sun | sasktran2 2026.11.0 |
-| `gases.csv` | The share of light that water vapor, ozone and the other gases let through | HITRAN, every line by itself |
+| `gases.csv` | The share of light that water vapor, ozone and the other gases above each of the 7 heights let through | HITRAN, every line by itself |
 
 The head of `air.csv` names what follows the first eight columns: the light that reaches the
 station, for the angle between the station and straight up, a slash, and the azimuth. 0 is looking

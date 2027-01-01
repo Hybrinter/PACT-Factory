@@ -4,7 +4,6 @@ HITRAN's own client, `hapi`, is written in a way that Python warns about when it
 Only that warning is ignored, and only while it is loaded.
 """
 
-import math
 import warnings
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -31,8 +30,8 @@ AIR_KILOGRAMS, WATER_KILOGRAMS = 0.0289647, 0.01801528
 SHARES: Mapping[str, Unitless] = {"O2": 0.2095, "CO2": 425e-6, "CH4": 1.9e-6}
 WATER = "H2O"
 LINE_RANGE = (5600.0, 25_000.0)
-LINES_AT_ONCE = 20_000
-EDGES = np.array([0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50]) * 1000
+LINES_AT_ONCE, MARGIN = 20_000, 50
+EDGES = np.array([0, 0.5, 1, 1.5, 2, 3, 4, 5.5, 7, 9, 11, 13.5, 16, 20, 30, 50]) * 1000
 
 type Values = NDArray[np.float64]
 
@@ -42,12 +41,14 @@ class AirColumn:
     """Air above one square meter at the sea, cut into layers.
 
     Attributes:
+        bottoms: Where each layer begins, in meters above the sea.
         pressures: In the middle of each layer, in pascals.
         temperatures: There, in kelvins.
         air: Molecules in each layer.
         water: Molecules of vapor in each layer, if 1 mm of water is in all of them.
     """
 
+    bottoms: Values
     pressures: Values
     temperatures: Values
     air: Values
@@ -64,6 +65,7 @@ def standard_column() -> AirColumn:
     pressures = GROUND_PRESSURE * np.exp(-EDGES / AIR_DEPTH)
     vapor = -np.diff(np.exp(-EDGES / VAPOR_DEPTH))
     return AirColumn(
+        bottoms=EDGES[:-1],
         pressures=GROUND_PRESSURE * np.exp(-middles / AIR_DEPTH),
         temperatures=np.maximum(GROUND_TEMPERATURE - COOLING * middles, COLDEST),
         air=-np.diff(pressures) / GRAVITY / AIR_KILOGRAMS * AVOGADRO,
@@ -92,31 +94,41 @@ def fetch_lines(molecules: Iterable[str], folder: Path) -> None:
         hapi.fetch_by_ids(molecule, kinds, *LINE_RANGE, ParameterGroups=["par_line"])
 
 
-def line_thickness(molecule: str, wavenumbers: Values, column: AirColumn) -> Values:
+def line_thickness(
+    molecule: str, wavenumbers: Values, column: AirColumn, heights: Values
+) -> Values:
     """Add up what every line of a molecule swallows.
+
+    High up, the pressure is low and the lines are narrow, so the same gas swallows less. Lines are
+    computed in blocks, which overlap by `MARGIN`, as sasktran2 is wrong close to the ends of one.
 
     Args:
         molecule: As HITRAN writes it, such as `H2O`. `fetch_lines` has to have fetched it.
         wavenumbers: At least two, in waves per centimeter, rising. Near the
             ground, lines are 0.05 to 0.2 wide.
         column: The air. Of water it holds 1 mm.
+        heights: Where to begin, in meters above the sea. Each has to be the bottom of a layer.
 
     Returns:
-        The optical depth straight up, at each wavenumber.
+        The optical depth straight up for each height and wavenumber, if as much gas as above the
+        sea lay above that height.
     """
     lines = sasktran2.optical.HITRANAbsorber(molecule)
     amounts = column.water if molecule == WATER else SHARES[molecule] * column.air
-    blocks = np.array_split(wavenumbers, math.ceil(len(wavenumbers) / LINES_AT_ONCE))
-    swallowed = [
-        lines.cross_sections(
+    swallowed = []
+    for first in range(0, len(wavenumbers), LINES_AT_ONCE):
+        begin = max(0, first - MARGIN)
+        block = wavenumbers[begin : first + LINES_AT_ONCE + MARGIN]
+        sizes = lines.cross_sections(
             1e7 / block,
             np.zeros_like(column.pressures),
             temperature_k=column.temperatures,
             pressure_pa=column.pressures,
         )
-        for block in blocks
-    ]
-    thickness: Values = amounts @ np.concatenate(swallowed, axis=1)
+        swallowed.append(sizes[:, first - begin :][:, :LINES_AT_ONCE])
+    above = np.where(column.bottoms >= heights[:, None], amounts, 0)
+    above *= amounts.sum() / above.sum(axis=1, keepdims=True)
+    thickness: Values = above @ np.concatenate(swallowed, axis=1)
     return thickness
 
 

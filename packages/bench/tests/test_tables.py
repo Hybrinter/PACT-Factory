@@ -86,7 +86,11 @@ def test_a_row_holds_the_means_of_its_band(
 def test_the_table_holds_every_case(folder: Path) -> None:
     """The simulator finds each number at its place."""
     text = scattering_table(BANDS, NODES, sunlight, folder, one_by_one)
-    tables = read_air(text, "band,gas,amount,share\n0,vapor,0,1\n1,vapor,0,1\n")
+    tables = read_air(
+        text,
+        "band,gas,level,amount,share\n"
+        + "".join(f"{band},vapor,{level},0,1\n" for band in range(2) for level in range(2)),
+    )
     assert tables.hazes == pytest.approx(NODES.hazes)
     assert tables.heights == pytest.approx([0, 3000])
     assert tables.zeniths == pytest.approx([10, 50])
@@ -110,19 +114,22 @@ def test_gases_are_averaged_over_wavelengths(share: float, amount: float) -> Non
     def thickness(gas: str, waves: NDArray[np.float64]) -> NDArray[np.float64]:
         edges = BANDS[0] if gas == "left" else BANDS[1]
         first, last = (1e9 * float(edge) for edge in edges)
-        return np.where(1e7 / waves > first + share * (last - first), 1.0, 0.0)
+        high = np.where(1e7 / waves > first + share * (last - first), 1.0, 0.0)
+        return np.stack([np.zeros_like(waves), high])
 
     amounts = {"left": (0.0, amount), "right": (0.0, amount / 2, amount)}
     text = gas_table(BANDS, amounts, thickness, sunlight, 0.5)
     rows = text.splitlines()
-    assert rows[0] == "band,gas,amount,share"
-    found = {tuple(row.split(",")[:2]): float(row.split(",")[3]) for row in rows[1:]}
-    assert len(rows) == 11
-    for name, (first, last) in (("0,left", (500, 560)), ("1,right", (1500, 1700))):
+    assert rows[0] == "band,gas,level,amount,share"
+    parts = [row.split(",") for row in rows[1:]]
+    assert {share for _, _, level, _, share in parts if level == "0"} == {"1"}
+    found = {(band, gas): float(share) for band, gas, level, _, share in parts if level == "1"}
+    assert len(rows) == 21
+    for name, (first, last) in ((("0", "left"), (500, 560)), (("1", "right"), (1500, 1700))):
         edge = first + share * (last - first)
         dark = math.log(last / edge) / math.log(last / first)
         left = 1 - dark * (1 - math.exp(-amount))
-        assert found[tuple(name.split(","))] == pytest.approx(left, abs=0.003)
+        assert found[name] == pytest.approx(left, abs=0.003)
     assert found["1", "left"] == pytest.approx(math.exp(-amount), rel=1e-4)
     assert found["0", "right"] == pytest.approx(1)
 
@@ -158,9 +165,12 @@ def records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder.mkdir()
     fetched: list[str] = []
 
-    def line_thickness(molecule: str, waves: NDArray[np.float64], _: object) -> NDArray[np.float64]:
+    def line_thickness(
+        molecule: str, waves: NDArray[np.float64], _: object, heights: NDArray[np.float64]
+    ) -> NDArray[np.float64]:
         assert molecule in fetched
-        return np.full_like(waves, {"H2O": 1, "O2": 0.1, "CO2": 0.2, "CH4": 0.3}[molecule])
+        strength = {"H2O": 1, "O2": 0.1, "CO2": 0.2, "CH4": 0.3}[molecule]
+        return strength * np.ones((len(heights), len(waves)))
 
     def fetch_lines(molecules: Iterable[str], lines: Path) -> None:
         assert lines.name == "hitran_lines"
@@ -203,12 +213,12 @@ def test_the_command_makes_both_tables(records: Path) -> None:
         (records / "gases.csv").read_text(encoding="utf-8"),
     )
     assert tables.sunlight == pytest.approx(np.full(9, 1500.0))
-    assert tables.gases["vapor"][0, 3] == pytest.approx(np.exp(-1), rel=1e-4)
+    assert tables.gases["vapor"][0, 0, 3] == pytest.approx(np.exp(-1), rel=1e-4)
     assert tables.amounts["vapor"][3] == 1
-    assert tables.gases["mixed"][5, 2] == pytest.approx(np.exp(-0.6), rel=1e-4)
-    assert 0.9 < tables.gases["ozone"][0, 2] < 0.97
-    assert tables.gases["ozone"][0, 2] < tables.gases["ozone"][2, 2]
-    assert tables.gases["ozone"][8, 2] == 1
+    assert tables.gases["mixed"][5, 0, 2] == pytest.approx(np.exp(-0.6), rel=1e-4)
+    assert 0.9 < tables.gases["ozone"][0, 0, 2] < 0.97
+    assert tables.gases["ozone"][0, 0, 2] < tables.gases["ozone"][2, 0, 2]
+    assert tables.gases["ozone"][8, 0, 2] == 1
 
 
 def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -33,7 +33,7 @@ NODES = Nodes(
 )
 MASSES = (0, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24)
 AMOUNTS = {
-    "vapor": (0, 0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160, 320, 640),
+    "vapor": (0, 0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 120, 160, 230, 320, 450, 640),
     "mixed": MASSES,
     "ozone": MASSES,
 }
@@ -57,20 +57,22 @@ def _sunlight(nanometers: Values) -> Values:
 
 
 def _ozone_thickness(wavenumbers: Values) -> Values:
-    """Read what a usual amount of ozone swallows."""
+    """Read what a usual amount of ozone swallows. It lies so high that no ground changes it."""
     with xarray.open_dataset(StandardDatabase().path("cross_sections/o3/dbm.nc")) as data:
         known = data["xs"].sel(temperature=OZONE_KELVINS).fillna(0)
         area = np.interp(1e7 / wavenumbers, known["wavelength_nm"].to_numpy(), known.to_numpy())
-    return OZONE_MOLECULES * area
+    return np.tile(OZONE_MOLECULES * area, (len(NODES.heights), 1))
 
 
 def _thickness(gas: str, wavenumbers: Values) -> Values:
-    """Find the optical depth of one of the gases in `AMOUNTS`."""
+    """Find the optical depth of one of the gases in `AMOUNTS`, for each height in `NODES`."""
     if gas == "ozone":
         return _ozone_thickness(wavenumbers)
     column = standard_column()
     molecules = (WATER,) if gas == "vapor" else tuple(SHARES)
-    return np.sum([line_thickness(one, wavenumbers, column) for one in molecules], axis=0)
+    heights = np.array(NODES.heights, dtype=np.float64)
+    parts = [line_thickness(one, wavenumbers, column, heights) for one in molecules]
+    return np.sum(parts, axis=0)
 
 
 def main() -> None:
