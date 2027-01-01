@@ -57,6 +57,15 @@ wheels = [
 ]
 
 [[package]]
+name = "appdirs"
+version = "1.4.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d7/d8/05696357e0311f5b5c316d7b95f46c669dd9c15aaeecbb48c7d0aeb88c40/appdirs-1.4.4.tar.gz", hash = "sha256:7d5d0167b2b1ba821647616af46a749d1c653740dd0d2415100fe26e27afdf41", size = 13470, upload-time = "2020-05-11T07:59:51.037Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3b/00/2344469e2084fb287c2e0b57b72910309874c3245463acd6cf5e3db69324/appdirs-1.4.4-py2.py3-none-any.whl", hash = "sha256:a841dacd6b99318a741b166adb07e19ee71a274450e68237b4650ca1055ab128", size = 9566, upload-time = "2020-05-11T07:59:49.499Z" },
+]
+
+[[package]]
 name = "attrs"
 version = "26.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -112,6 +121,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/51/33/4cd27639502f010084bcef7a2036391dd637439901341ce1a530f36f6e51/certifi-2026.11.20.tar.gz", hash = "sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e", size = 128901, upload-time = "2026-11-20T23:37:49.522Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl", hash = "sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f", size = 127913, upload-time = "2026-11-20T23:37:48.117Z" },
+]
+
+[[package]]
+name = "cftime"
+version = "1.6.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/55/b9/4a5128f39d1ba302e845057f7ed6aa7e39b9bf4fe8616ef2a244e8acfd46/cftime-1.6.7.tar.gz", hash = "sha256:fa5f6a97dc0fd67b2e3bbd8c9cdef5f84fae2452bc677ef9e249815ca097b136", size = 408479, upload-time = "2026-12-18T00:47:16.005Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/1b/412f813cce3cae0cbebbac7bbe4c8d5d1563df5fc0927a5a7d114a4b0a0b/cftime-1.6.7-cp311-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:95f0aadc0528b937223b0ac11b2e0a56b5e9698250b19f7869b0faaec5bcd713", size = 1499060, upload-time = "2026-12-18T00:46:47.787Z" },
+    { url = "https://files.pythonhosted.org/packages/94/4c/8ecbcbf9693381bb652dde90c129664c85b132bae8894f74a13d7eb42f52/cftime-1.6.7-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:3023fce1b6c896889d63ac695ed3f0a59d511cbba48e2a502febf7cd11586cc6", size = 1442329, upload-time = "2026-12-18T00:46:50.462Z" },
 ]
 
 [[package]]
@@ -349,6 +371,14 @@ wheels = [
 ]
 
 [[package]]
+name = "hitran-api"
+version = "1.3.0.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/74/d8/4fa0fb59ce8d29cd153496b6e8f92c4fdee070dfc78724daab0008a0fe38/hitran_api-1.3.0.0-py2.py3-none-any.whl", hash = "sha256:ce4129913c64e1c40700d059c117c774704eafcc49faece61d875e08220950f5", size = 1285882, upload-time = "2026-01-13T05:56:50.156Z" },
+]
+
+[[package]]
 name = "hypothesis"
 version = "6.174.1"
 source = { registry = "https://pypi.org/simple" }
@@ -529,6 +559,22 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d0/6f/43edf3be2748d0e40974a5ee046a8bb4c9961a4bdd3e7d5c6dcbf32d1af6/mypy_extensions-1.2.0.tar.gz", hash = "sha256:c6e275a07f1c2fc096b62940452d0eaa3f3af7de45d704787866240a7c6d5a51", size = 6566, upload-time = "2026-11-03T16:26:33.692Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b5/99/7b1adac7e97ce7bbda34792dc6e9b2f5cc5cffd1875883f78a818b2a2687/mypy_extensions-1.2.0-py3-none-any.whl", hash = "sha256:993e7a20aa5671eb41a7132cf555af30062da99729601601b9a8382b11cae768", size = 5114, upload-time = "2026-11-03T16:26:32.731Z" },
+]
+
+[[package]]
+name = "netcdf4"
+version = "1.7.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "cftime" },
+    { name = "numpy" },
+    { name = "packaging" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c7/69/2cda5f01a9bb7a72acfab8e7c35359e1a88c12f096e9840cfb1d36aa8a72/netcdf4-1.7.6.tar.gz", hash = "sha256:9d405e2ef90d0dff992c8107d15666f361badc18f1177dc58bf8541aa4cf3f11", size = 865702, upload-time = "2026-12-18T15:47:31.554Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2a/e5/3d7657e1c3fd220d9a229ad50b03cc695ba2644dd9a72faea8974519aaaa/netcdf4-1.7.6-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:6762fca4b3e2377f7a7fc81dc28f79ccecf5d477d07008abbdf48f4a840d310d", size = 9968110, upload-time = "2026-12-18T15:46:41.569Z" },
+    { url = "https://files.pythonhosted.org/packages/62/ce/3dee4536276bedf119b7393d9e37d864e080718d2c5dffdfdff52a5030fe/netcdf4-1.7.6-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:c451cbce0930cfbc332fb50080eaf7315558d0eb86dec62d6b888d5163d0a60d", size = 9867052, upload-time = "2026-12-18T15:46:43.389Z" },
 ]
 
 [[package]]
@@ -772,7 +818,7 @@ dev = [
     { name = "deptry" },
     { name = "hypothesis" },
     { name = "import-linter" },
-    { name = "pact-bench" },
+    { name = "pact-bench", extra = ["scenery"] },
     { name = "pact-common" },
     { name = "pact-flight", extra = ["gimbal"] },
     { name = "pact-ground" },
@@ -793,6 +839,7 @@ dev = [
     { name = "zizmor" },
 ]
 extras = [
+    { name = "pact-bench", extra = ["scenery"] },
     { name = "pact-flight", extra = ["gimbal"] },
     { name = "pact-training", extra = ["data"] },
 ]
@@ -843,6 +890,7 @@ dev = [
     { name = "hypothesis", specifier = ">=6.170" },
     { name = "import-linter", specifier = ">=2.12" },
     { name = "pact-bench", editable = "packages/bench" },
+    { name = "pact-bench", extras = ["scenery"], editable = "packages/bench" },
     { name = "pact-common", editable = "packages/common" },
     { name = "pact-flight", editable = "packages/flight" },
     { name = "pact-flight", extras = ["gimbal"], editable = "packages/flight" },
@@ -865,6 +913,7 @@ dev = [
     { name = "zizmor", specifier = ">=1.33" },
 ]
 extras = [
+    { name = "pact-bench", extras = ["scenery"], editable = "packages/bench" },
     { name = "pact-flight", extras = ["gimbal"], editable = "packages/flight" },
     { name = "pact-training", extras = ["data"], editable = "packages/training" },
 ]
@@ -918,8 +967,16 @@ dependencies = [
     { name = "typer" },
 ]
 
+[package.optional-dependencies]
+scenery = [
+    { name = "hitran-api" },
+    { name = "sasktran2" },
+    { name = "xarray" },
+]
+
 [package.metadata]
 requires-dist = [
+    { name = "hitran-api", marker = "extra == 'scenery'", specifier = ">=1.3" },
     { name = "numpy", specifier = ">=2.4" },
     { name = "pact-common", editable = "packages/common" },
     { name = "pact-flight", editable = "packages/flight" },
@@ -928,10 +985,13 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=24.0" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pytest", specifier = ">=9.1" },
+    { name = "sasktran2", marker = "extra == 'scenery'", specifier = ">=2026.11" },
     { name = "satkit", specifier = ">=0.25,<0.26" },
     { name = "satkit-data", specifier = ">=0.9,<0.10" },
     { name = "typer", specifier = ">=0.27" },
+    { name = "xarray", marker = "extra == 'scenery'", specifier = ">=2026.12" },
 ]
+provides-extras = ["scenery"]
 
 [[package]]
 name = "pact-common"
@@ -1400,6 +1460,24 @@ wheels = [
 ]
 
 [[package]]
+name = "sasktran2"
+version = "2026.11.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "appdirs" },
+    { name = "netcdf4" },
+    { name = "numpy" },
+    { name = "pyyaml" },
+    { name = "scipy" },
+    { name = "xarray" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/da/38/0026061800cc90539eb4d5d2ee78abf27f068c99fed959eac8cfa89aa1de/sasktran2-2026.11.0.tar.gz", hash = "sha256:1dc2edafa0def72a751341a725ebfb5d40efb5f276b5d5d6f0bbf08ded692cc1", size = 1674842, upload-time = "2026-11-20T14:48:23.547Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/32/3b/cc20f64d75298bb9385db40b513efc0b7239f503c66c7dd997138b7ebf3e/sasktran2-2026.11.0-cp39-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:b87d5ddbfc24074e14f54651859b8a1a6c7ee0158b88f828e42bc23f051fa4e5", size = 14230268, upload-time = "2026-11-20T14:48:17.323Z" },
+    { url = "https://files.pythonhosted.org/packages/be/66/21c6c72838e3c183e8faa5014b160426399e8dad6237c63784b6db95d64c/sasktran2-2026.11.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:c6b50111656535d0b7a39f35a194474e48f185089cb71ef7a96906bf4b0377db", size = 13524189, upload-time = "2026-11-20T14:48:19.518Z" },
+]
+
+[[package]]
 name = "satkit"
 version = "0.25.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1663,6 +1741,20 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d4/a4/bbf89623456fed491a6620fb1983795ae40d3bdd29baa3816895f4047240/urllib3-2.8.1.tar.gz", hash = "sha256:e7d3300530d62cdca7358781619e2d9ec169098e948ec0a2c5bef45b652f6b95", size = 538743, upload-time = "2026-12-15T06:58:42.355Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl", hash = "sha256:12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435", size = 137362, upload-time = "2026-12-15T06:58:41.065Z" },
+]
+
+[[package]]
+name = "xarray"
+version = "2026.12.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "packaging" },
+    { name = "pandas" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a2/b7/ab70e74ea8f2f54e3234b0cd55da6d08c7a9fc631bca6af16dd4650819b1/xarray-2026.12.0.tar.gz", hash = "sha256:1daa1b3e66faf64499048192d11c5e636e76c20ffa396ff25d9cad93232a3e89", size = 3289150, upload-time = "2026-12-03T09:11:46.294Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c9/86/7b319474e87a4bfc5446363b6195b9177404d18c60e8cec036c99339f3d6/xarray-2026.12.0-py3-none-any.whl", hash = "sha256:3fd23e27b7eb5d61d49db8fd6aa533338b97432984969ca39df2c2af9f18e78d", size = 1537359, upload-time = "2026-12-03T09:11:44.439Z" },
 ]
 
 [[package]]

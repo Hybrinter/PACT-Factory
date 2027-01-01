@@ -25,6 +25,7 @@ workspace = [
 ]
 # Their optional parts, except `pact-training[torch]`, which takes several gigabytes.
 extras = [
+    "pact-bench[scenery]",
     "pact-flight[gimbal]",
     "pact-training[data]",
 ]
