@@ -189,10 +189,7 @@ date = 2026-12-31
 value = 7.99
 unit = "deg"
 status = "provisional"
-code = [
-    "pact.bench.world.orbit.MOUNT_PITCH_DEGREES",
-    "pact.flight.tracking.geometry.MOUNT_PITCH_DEGREES",
-]
+code = ["pact.bench.world.orbit.MOUNT_PITCH_DEGREES"]
 reason = """
 TAMU-SPIRIT is turned nose up by this much against the station's axes, and ELC-3 is parallel to
 them. The station flies about 8 degrees nose down, so the experiment is about level."""

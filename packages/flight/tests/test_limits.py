@@ -8,12 +8,9 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
+from pact.common.fixed_values import OBSERVING_RATE, SEARCH_RATE, SLOWEST_RATE, STOW_RATE
 from pact.flight.drivers.xdc import to_speed_steps
 from pact.flight.motion.limits import (
-    OBSERVING_RATE,
-    SEARCH_RATE,
-    SLOWEST_RATE,
-    STOW_RATE,
     Limits,
     Move,
     limit_move,

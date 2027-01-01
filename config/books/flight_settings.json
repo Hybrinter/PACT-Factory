@@ -420,15 +420,6 @@
     }
   },
   "storage": {
-    "drive_bytes": {
-      "meaning": "The size of the imagery drive (HAR-002).",
-      "value": 4000000000000,
-      "unit": "byte",
-      "status": "settled",
-      "source": "document: hardware/payload.toml#imagery_drive.capacity",
-      "reason": "All images go to this drive.",
-      "decision": "HAR-002"
-    },
     "reserved_bytes": {
       "meaning": "Space that stored images must leave free for work in progress (DAT-003). Less than the drive holds, because images are deleted to make this space.",
       "value": 400000000000,

@@ -3,8 +3,7 @@
 import math
 
 from pact.common.contracts.units import Seconds
-
-CONTACT_LIMIT = Seconds(21 * 24 * 60 * 60)
+from pact.common.fixed_values import CONTACT_LIMIT
 
 
 def contact_time_left(last_contact: Seconds, uptime: Seconds) -> Seconds:

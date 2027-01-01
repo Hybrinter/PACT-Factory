@@ -1,8 +1,8 @@
 """The settings that the ground may change during the mission.
 
-Limits that protect the hardware or people are not settings. They stay in the flight code, where
-only a reviewed change can alter them: the range and speed of the gimbal, and the time without
-contact after which the payload enters safe mode (SAF-007).
+Limits that protect the hardware or people are not settings, and neither are facts about how the
+payload is built. They are fixed values: config/books/fixed_values.json explains them, and
+`pact.common.fixed_values` is part of the software, so no upload can change them (DAT-011).
 
 The values are in config/books/flight_settings.json and nowhere else. Each record refuses values out
 of range, so a set that makes no sense cannot exist.
@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass
 
 from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond, Seconds, Unitless
+from pact.common.fixed_values import DRIVE_BYTES
 from pact.common.settings_file import SettingsFile
 
 
@@ -322,7 +323,6 @@ class StorageSettings:
     """What to keep on the imagery drive and what to send down.
 
     Attributes:
-        drive_bytes: The size of the imagery drive (HAR-002).
         reserved_bytes: Space that stored images must leave free for work in progress (DAT-003).
             Less than the drive holds, because images are deleted to make this space.
         stored_without_plumes: The share of stored images without plumes at which a full drive
@@ -333,7 +333,6 @@ class StorageSettings:
             likely; at 1 the chance grows in proportion to the score (DAT-004).
     """
 
-    drive_bytes: int
     reserved_bytes: int
     stored_without_plumes: Unitless
     downlinked_without_plumes: Unitless
@@ -347,7 +346,7 @@ class StorageSettings:
         """
         _require(
             "the reserve is smaller than the drive",
-            holds=0 <= self.reserved_bytes < self.drive_bytes,
+            holds=0 <= self.reserved_bytes < DRIVE_BYTES,
         )
         _require(
             "the share of stored images without plumes lies from 0 to 1",
@@ -495,7 +494,6 @@ def read_configuration(file: SettingsFile) -> Configuration:
         estimation=_estimation(file),
         pointing=_pointing(file),
         storage=StorageSettings(
-            drive_bytes=file.whole("storage.drive_bytes"),
             reserved_bytes=file.whole("storage.reserved_bytes"),
             stored_without_plumes=file.number("storage.stored_without_plumes", float),
             downlinked_without_plumes=file.number("storage.downlinked_without_plumes", float),

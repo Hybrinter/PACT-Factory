@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from pact.common.contracts.commands import FindReference, SlowMove, TakeRawImages
 from pact.common.contracts.health import FaultKind, GimbalFault, Mode, OtherFault, Process
 from pact.common.contracts.units import Radians, Seconds
-from pact.flight.motion.limits import (
+from pact.common.fixed_values import (
     LONGEST_DIAGNOSIS,
     LONGEST_INITIALIZATION,
     LONGEST_STOW,
@@ -14,6 +14,8 @@ from pact.flight.motion.limits import (
     NEAR_REFERENCE,
     REFERENCE,
     SEARCH_RATE,
+)
+from pact.flight.motion.limits import (
     Limits,
 )
 from pact.flight.motion.mode_state import ModeState
