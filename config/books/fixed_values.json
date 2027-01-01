@@ -142,7 +142,7 @@
       "value": 7.99,
       "unit": "deg",
       "status": "provisional",
-      "source": "document: hardware/carrier.toml#attitude.pitch",
+      "source": "document: hardware/facility.toml#attitude.pitch",
       "reason": "The station flies about 8 degrees nose down, so the experiment is about level.",
       "revisit": "Aegis explains the 16 degrees (HAR-030), and the built mount has been measured (HAR-029)."
     },

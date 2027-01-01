@@ -98,7 +98,7 @@ status = "settled"
 date = 2026-12-31
 decision = """
 The attitude that MAXI recorded on the station is replayed, tail-first flight included. The fixed
-turn of the mount is the nominal one in hardware/carrier.toml. It corrects neither yaw nor roll."""
+turn of the mount is the nominal one in hardware/facility.toml. It corrects neither yaw nor roll."""
 why = """
 The pitch changes in steps that no formula describes. Its median was 6.1 degrees nose down, so the
 simulated experiment points about 2 degrees nose up. JAXA allows the use if it is named."""

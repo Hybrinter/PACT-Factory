@@ -66,9 +66,10 @@ orbit.
 - **Each flight process** is a class with a method `step`, in its `loop.py`. It gets its devices and
   messages from outside, so the bench runs the same class as the payload. `flight.drivers.program`
   repeats the step.
-- **What the hardware is** stands in `hardware/`: our parts in `payload.toml`, and what the carrier
-  offers and allows in `carrier.toml` (HAR-001). Settings and code that repeat a value name it there,
-  and the check `hardware` or `settings` compares them.
+- **What the hardware is** stands in `hardware/`: our parts in `payload.toml`, what the carrier
+  offers and allows in `carrier.toml`, and what the facility offers and allows in `facility.toml`
+  (HAR-001). Settings and code that repeat a value name it there, and the check `hardware` or
+  `settings` compares them.
 - **Decisions** are functions without devices or memory, such as `motion.loop.decide`, so that they
   can be proven for every input.
 - **Device interfaces**, our hardware abstraction layer (HAL, HAR-027), go in `common.contracts`, real
@@ -103,7 +104,7 @@ orbit.
 - **A card is ready to fly** once its exact bytes have passed every test (DAT-013), at the level that
   is required today, with the software, parts and keys of today (DAT-017). `pact.ground.readiness`
   judges this for the guard of a release branch and before a card is sent. While the payload exceeds
-  a limit of the carrier, no new card is accepted or sent (HAR-016).
+  a limit of the carrier or facility, no new card is accepted or sent (HAR-016).
 - **`uv run pact-bench CARD --key KEY` runs the hardware tests,** which are all functions in
   `tests/acceptance/hardware/`, and signs a result if all pass. Until there is a Jetson it uses a
   stand-in, takes test cards and signs for the level `sil`, which never counts for flight. On real

@@ -1,2 +1,135 @@
 # What the facility (TAMU-SPIRIT on ELC-3) offers, allows and demands. Only the owner accepts a
-# change. Only public values belong here. payload.toml explains the fields.
+# change. The guide is the TAMU-SPIRIT Quick Reference Guide, Fall 2026. An answer from Aegis beats
+# it (HAR-014), and so will the interface document that they write for our experiment. Only public
+# values belong here. payload.toml explains the fields.
+
+[environment]
+what = "On-orbit environment around the facility; it flies separately and limits external exposure"
+status = "settled"
+source = "owner: answer of 2027-01-01"
+date = 2027-01-01
+
+[environment.surroundings_temperature]
+status = "open"
+source = "document: HAR-034"
+date = 2027-01-01
+question = """
+Which surrounding temperatures apply at N1 with and without power (HAR-034)?"""
+
+[environment.orbital_vibration]
+status = "open"
+source = "document: HAR-028"
+date = 2027-01-01
+question = """
+How strongly and at which frequencies does the platform shake in orbit (HAR-028)?"""
+
+[environment.space_environment]
+status = "open"
+source = "document: HAR-041"
+date = 2027-01-01
+question = """
+Which residual on-orbit external-element limits (outgassing, radiation, atomic oxygen, UV, EMI)
+apply inside the facility (HAR-041)?"""
+
+[place]
+what = "Where on the station the facility is"
+status = "settled"
+source = "owner: answer of 2026-12-30"
+date = 2026-12-30
+
+[place.of_the_facility]
+value = "Site 3 of ELC-3 (EXPRESS Logistics Carrier 3)"
+unit = "none"
+reason = "The facility is TAMU-SPIRIT. Here, the word carrier always means our pallet carrier."
+
+[attitude]
+what = "How our experiment is turned against ELC-3 and the station"
+status = "settled"
+source = "owner: drawing of the facility at site 3, answer of 2026-12-31"
+date = 2026-12-31
+
+[attitude.pitch]
+value = 7.99
+unit = "deg"
+status = "provisional"
+code = ["pact.bench.world.orbit.MOUNT_PITCH_DEGREES"]
+reason = """
+TAMU-SPIRIT is turned nose up by this much against the station's axes, and ELC-3 is parallel to
+them. The station flies about 8 degrees nose down, so the experiment is about level."""
+revisit = "Aegis explains the 16 degrees (HAR-030), or the mount has been measured (HAR-029)."
+other = [
+    { value = 16, source = "document: title of that drawing", why = "Nothing in it is turned so" },
+    { value = 6.13, source = "computed: median of 2026", why = "The owner prefers the nominal" },
+]
+
+[attitude.yaw_and_roll]
+value = "As ELC-3"
+unit = "none"
+reason = """
+Nothing corrects them. The station flies about 3.5 degrees to port, which moves the view 26 km
+sideways when looking 45 degrees off nadir."""
+
+[attitude.error]
+value = 0.5
+unit = "deg"
+status = "provisional"
+source = "assumed"
+code = ["pact.bench.world.orbit.MOUNT_ERROR_LIMIT_DEGREES"]
+reason = "About each axis, for the simulator (SIM-011). The real one is open (HAR-029)."
+revisit = "Aegis names the tolerances, and says whether the finished mounting is measured."
+
+[data]
+what = "The shared link of the facility to the ground"
+status = "settled"
+source = "document: guide, Table 6"
+date = 2026-12-28
+
+[data.highest_rate_down]
+value = 5000000
+unit = "bit/s"
+source = "document: guide, 2.2.2"
+reason = """
+From the station to the ground, for everything on the facility and not only for us. At this rate,
+the 1 GB of a weekday takes about 27 minutes."""
+
+[data.storage]
+status = "open"
+source = "document: DAT-029"
+date = 2027-01-01
+question = """
+How much of our data does TAMU-SPIRIT buffer before downlink, and for how long (DAT-029)?"""
+
+[data.share]
+status = "open"
+source = "document: DAT-032"
+date = 2027-01-01
+question = "What share of the facility's shared downlink rate is ours (DAT-032)?"
+
+[operations]
+what = "When people and the link are there for us (DAT-023)"
+status = "provisional"
+source = "document: guide, 2.2.2 and Table 6"
+date = 2026-12-28
+revisit = "Aegis says what holds for our experiment."
+
+[operations.contact]
+value = "On weekdays only"
+unit = "none"
+status = "settled"
+source = "owner: answer of 2026-12-31"
+date = 2026-12-31
+reason = "For both directions. On weekends, the payload works alone (DAT-027)."
+other = [
+    { value = "Nearly always", source = "document: guide, 2.2.2", why = "The owner's is newer" },
+]
+
+[operations.commands]
+value = "Sent by hand, normally in Aegis's working hours"
+unit = "none"
+revisit = "Aegis says how an urgent order goes up outside those hours."
+
+[operations.hours_per_week]
+value = 5
+unit = "h/week"
+reason = "Includes sending and receiving data. Up to 10 more hours a month if something fails."
+revisit = "Aegis confirms it."
