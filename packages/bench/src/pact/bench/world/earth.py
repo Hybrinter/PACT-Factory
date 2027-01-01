@@ -40,6 +40,7 @@ from pact.common.contracts.units import MetersPerSecond
 NODES = (5j, 9j)
 LEAST_LEVELS = 4
 FACTORS = 6
+FAINTEST = 1e-300
 PIXELS_AT_ONCE = 50_000
 
 type Values = NDArray[np.float64]
@@ -50,8 +51,9 @@ class _Lighting:
     """The light over one view.
 
     Within a view, the directions of Sun and station change so little that polynomials are exact to
-    0.1% in color and 2% in the infrared, and much faster than looking up every pixel. `factors`
-    gives `FACTORS` values for each narrow band, and then east, north and up of the Sun.
+    0.3%, and much faster than looking up every pixel. `factors` gives `FACTORS` values for each
+    narrow band, and then east, north and up of the Sun. Of the light of waves it gives the
+    logarithm, because that fades by many powers of ten within one view.
     """
 
     view: TrueView
@@ -62,7 +64,7 @@ class _Lighting:
 def _shares_at(ground: Ground, terrain: Terrain, places: GroundPlaces) -> NDArray[np.float32]:
     """Read what the ground reflects, as shares of 1. Places count from the corner of `terrain`."""
     north = places.north.ravel() + float(terrain.south - ground.south)
-    east = places.east.ravel() + float(terrain.west - ground.west)
+    east = places.east.ravel() + (float(terrain.west - ground.west) + 180) % 360 - 180
     found = between_points(
         ground.shares, north / float(ground.row_spacing), east / float(ground.column_spacing)
     )
@@ -127,7 +129,7 @@ class ClearEarth(Scene):
                 * narrow_shares(glare(angles, self._ground.zenith).astype(np.float32), band).T,
                 light * air.skies,
                 light * air.blurs * (rising + air.skies),
-                light * rising * glitter(angles, self._wind),
+                np.log(np.maximum(light * rising * glitter(angles, self._wind), FAINTEST)),
                 np.broadcast_to(air.returns, light.shape),
             ]
         ).swapaxes(2, 3)
@@ -181,7 +183,7 @@ class ClearEarth(Scene):
         nearby = _shares_at(self._surroundings, self._terrain, places)
         here, there = narrow_shares(shares, band), narrow_shares(nearby, band)
         surface = here * (sunlit * facing[:, None] + skylit) + there * around
-        light = path + surface / (1 - back * there) + shares[:, -1:] * waves
+        light = path + surface / (1 - back * there) + shares[:, -1:] * np.exp(waves)
         return np.maximum(light, 0).astype(np.float32).reshape(*rows.shape, -1)
 
     @override

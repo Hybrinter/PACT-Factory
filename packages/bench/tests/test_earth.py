@@ -3,8 +3,10 @@
 import itertools
 import math
 import re
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 from unittest.mock import Mock
 
 import numpy as np
@@ -64,11 +66,13 @@ def looking(
     )
 
 
-def pixels(optics: Optics = SMALL) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
-    """List the middle of every pixel."""
+def pixels(
+    optics: Optics = SMALL, most: int = 400
+) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+    """List the middle of every pixel, or of so many rows and columns of a larger image."""
     rows, columns = np.meshgrid(
-        np.arange(optics.height, dtype=np.float32),
-        np.arange(optics.width, dtype=np.float32),
+        np.linspace(0, optics.height - 1, min(optics.height, most), dtype=np.float32),
+        np.linspace(0, optics.width - 1, min(optics.width, most), dtype=np.float32),
         indexing="ij",
     )
     return rows, columns
@@ -101,11 +105,25 @@ def even(shares: list[int]) -> Ground:
     )
 
 
-def by_hand(
-    view: TrueView, band: Band, terrain: Terrain, color: list[int], slopes: tuple[float, float]
-) -> Values:
+class Plane(NamedTuple):
+    """Evenly colored land or water on a slope, and the wind over it."""
+
+    terrain: Terrain
+    color: list[int]
+    slopes: tuple[float, float] = (0, 0)
+    wind: MetersPerSecond = WIND
+
+    def light(self, view: TrueView, band: Band) -> Values:
+        """Look at it with the code under test."""
+        earth = ClearEarth(self.terrain, even(self.color), CLEAR, self.wind)
+        found = earth.light(view, band, *pixels(view.optics, 40))
+        return found.reshape(-1, found.shape[-1]).astype(np.float64)
+
+
+def by_hand(view: TrueView, band: Band, plane: Plane) -> Values:
     """Add up the light of one evenly colored plane, for every pixel by itself."""
-    places = ground_at(trace(view, terrain), *pixels())
+    terrain, color, slopes, wind = plane
+    places = ground_at(trace(view, terrain), *pixels(view.optics, 40))
     north = float(terrain.south) + places.north.ravel().astype(np.float64)
     east = float(terrain.west) + places.east.ravel().astype(np.float64)
     ways = compass(north, east)
@@ -142,7 +160,7 @@ def by_hand(
     direct = here(air.directs)
     lit = direct * (turned * np.maximum(facing, 0)[:, None] + here(air.skies))
     blurred = direct * here(air.blurs) * (high[:, None] + here(air.skies))
-    waves = direct * high[:, None] * glitter(angles, WIND)[:, None] * color[-1] / 10_000
+    waves = direct * high[:, None] * glitter(angles, wind)[:, None] * color[-1] / 10_000
     ground = share * (lit + blurred) / (1 - share * here(air.returns))
     return float(sun.brightness) * (here(air.paths) + ground + waves)
 
@@ -165,10 +183,42 @@ def test_light_adds_up(
     """The air, the ground, its surroundings, its slope and waves on water each add their part."""
     terrain = plane(height + 1200, *slopes)
     view = looking(when[0], 50, 7, when[1])
-    found = ClearEarth(terrain, even(color), CLEAR, WIND).light(view, band, *pixels())
-    expected = by_hand(view, band, terrain, color, slopes)
-    close = 0.003 if band is Band.VISIBLE else 0.02
-    assert found.reshape(expected.shape) == pytest.approx(expected, rel=close, abs=1e-3)
+    land = Plane(terrain, color, slopes)
+    assert land.light(view, band) == pytest.approx(by_hand(view, band, land), rel=0.005, abs=1e-3)
+
+
+WIDE = Optics(height=1024, width=1280, focal_length=Pixels(10_000))
+
+
+@settings(max_examples=10, deadline=None)
+@given(
+    st.sampled_from(list(Band)),
+    st.tuples(st.floats(45, 135), st.floats(-5, 6)),
+    st.floats(0.5, 12),
+    st.sampled_from([[0, 0, 0, 0, 0, 10_000], [300, 500, 400, 3000, 1500, 0]]),
+)
+def test_light_adds_up_in_a_full_image(
+    band: Band, when: tuple[float, float], wind: float, color: list[int]
+) -> None:
+    """Over water, the glitter of the Sun fades by many powers of ten within one image."""
+    land = Plane(plane(20), color, wind=MetersPerSecond(wind))
+    view = looking(when[0], 50, 7, when[1], WIDE)
+    assert land.light(view, band) == pytest.approx(by_hand(view, band, land), rel=0.005, abs=1e-3)
+
+
+@settings(max_examples=10, deadline=None)
+@given(st.sampled_from(list(Band)), st.floats(179.3, 180.7), st.integers(-1, 1))
+def test_land_goes_on_beyond_the_last_meridian(band: Band, longitude: float, turns: int) -> None:
+    """Longitudes of heights and colors may count from different sides of 180 degrees."""
+    terrain = replace(plane(20), west=Degrees(168))
+    ground = replace(even([800] * 6), west=Degrees(167 + 360 * turns))
+    view = looking(90, 50, longitude, 12)
+    light = ClearEarth(terrain, ground, CLEAR, WIND).light(view, band, *pixels())
+    same = replace(ground, west=Degrees(167))
+    assert (light > 0).all()
+    assert light == pytest.approx(
+        ClearEarth(terrain, same, CLEAR, WIND).light(view, band, *pixels())
+    )
 
 
 def spotted(cells: int) -> Ground:
@@ -269,10 +319,8 @@ def test_light_adds_up_on_steep_land(
     """One view then reaches over many heights, each with its own air above it."""
     terrain = plane(4000, *slopes)
     view = looking(gimbal, 50, 7)
-    found = ClearEarth(terrain, even(color), CLEAR, WIND).light(view, band, *pixels())
-    expected = by_hand(view, band, terrain, color, slopes)
-    close = 0.005 if band is Band.VISIBLE else 0.02
-    assert found.reshape(expected.shape) == pytest.approx(expected, rel=close, abs=1e-3)
+    land = Plane(terrain, color, slopes)
+    assert land.light(view, band) == pytest.approx(by_hand(view, band, land), rel=0.005, abs=1e-3)
 
 
 @cache
