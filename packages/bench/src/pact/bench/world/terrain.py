@@ -17,6 +17,7 @@ ROUNDS_PER_RISE = 16
 FEWEST_ROUNDS = 1
 NARROWINGS = 3
 LAYER_MARGIN = 1e-6
+LEAST_WAY = 1e-9
 
 type Heights = NDArray[np.float32]
 
@@ -198,10 +199,9 @@ def _crossings(bends: NDArray[np.float64], low: Unitless, high: Unitless) -> NDA
     """Find at which shares lines cross the rows or the columns of the grid, from the top down."""
     first, last = places_on(bends, np.array(high)), places_on(bends, np.array(low))
     way = first - last
-    sign = np.where(way < 0, -1.0, 1.0)
-    count = math.ceil(np.abs(way).max()) + 1
-    crossed = np.floor(sign * first) - np.arange(count).reshape(count, *(1,) * first.ndim)
-    part = (crossed - sign * last) / np.maximum(np.abs(way), 1e-9)
+    sign = np.copysign(1.0, way)
+    steps = np.arange(np.abs(way).max() + 1).reshape(-1, *(1,) * first.ndim)
+    part = (np.floor(sign * first) - steps - sign * last) / np.maximum(np.abs(way), LEAST_WAY)
     return low + (high - low) * np.clip(part, 0, 1)
 
 
