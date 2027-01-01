@@ -4,16 +4,10 @@
 # values belong here. payload.toml explains the fields.
 
 [environment]
-what = "What an experiment has to survive"
+what = "On-orbit environment around the facility; it flies separately and limits external exposure"
 status = "settled"
-source = "document: guide, 2.1.6 and 2.1.7"
-date = 2026-12-28
-
-[environment.unpowered_temperature]
-min = -46
-max = 55
-unit = "degC"
-reason = "Every experiment has to withstand this without power."
+source = "owner: answer of 2027-01-01"
+date = 2027-01-01
 
 [environment.surroundings_temperature]
 status = "open"
@@ -34,8 +28,8 @@ status = "open"
 source = "document: HAR-041"
 date = 2027-01-01
 question = """
-What non-thermal space-environment limits (outgassing, radiation, atomic oxygen, UV, venting, EMI)
-does the facility set (HAR-041)?"""
+Which residual on-orbit external-element limits (outgassing, radiation, atomic oxygen, UV, EMI)
+apply inside the facility (HAR-041)?"""
 
 [place]
 what = "Where on the station the facility is"
@@ -83,43 +77,6 @@ source = "assumed"
 code = ["pact.bench.world.orbit.MOUNT_ERROR_LIMIT_DEGREES"]
 reason = "About each axis, for the simulator (SIM-011). The real one is open (HAR-029)."
 revisit = "Aegis names the tolerances, and says whether the finished mounting is measured."
-
-[view]
-what = "What stands in the view of the cameras"
-status = "provisional"
-source = "owner: view plot of the nadir side of site 3, answer of 2026-12-31"
-date = 2026-12-31
-revisit = "Aegis or NASA makes such a plot from the place of our lenses."
-
-[view.solar_arrays]
-value = 3.2
-unit = "deg"
-reason = """
-So far to port of the ram plane, the view stays clear from nadir to ram. Beyond it, the turning port
-arrays may pass. The images reach 3.7 (infrared) and 4.0 degrees (color) to each side."""
-revisit = "A plot is made from the place of our lenses."
-
-[view.truss]
-value = 3.7
-unit = "deg"
-reason = """
-Closer to nadir, the truss hides the Earth, seen from the middle of the nadir side. At N1 it may be
-about 1 degree. At the exit angle, images reach down to 2.1 in level flight. What the plot counts
-from is open (HAR-037)."""
-revisit = "A plot is made from the place of our lenses."
-
-[view.ahead]
-value = "Free from the truss to ram"
-unit = "none"
-reason = "The closest part of the station stands about 10 degrees to starboard, outside the images."
-revisit = "A plot is made from the place of our lenses."
-
-[view.sunlight]
-value = "While observing, reflected sunlight can reach the lenses, depending on the beta angle"
-unit = "none"
-source = "owner: answer of 2026-12-31"
-reason = "When stowed, the lens cover keeps it out."
-revisit = "The bench or images from orbit show how much it harms."
 
 [data]
 what = "The shared link of the facility to the ground"

@@ -207,7 +207,7 @@ title = "How do the parts survive the cold without power?"
 status = "open"
 date = 2026-12-28
 question = """
-The facility demands that they survive colder than almost every maker allows, the lenses least of
+The carrier demands that they survive colder than almost every maker allows, the lenses least of
 all. Heaters need power, and a small battery is too weak. Do insulation and the carrier's heat
 suffice, or must we test each part?"""
 
@@ -395,12 +395,12 @@ why = """
 They decide how cold unpowered parts get (HAR-018) and how long the cameras may run (HAR-003)."""
 
 [HAR-035]
-title = "Which plug and which protocol connect us to the carrier?"
+title = "Which protocol and pinout connect us to the carrier?"
 status = "open"
-date = 2026-12-31
+date = 2027-01-01
 question = """
-We use Ethernet, probably with an RJ45 plug. Which plug and pins does Aegis provide, and which
-protocol do our messages follow?"""
+The link uses Ethernet over an RJ45 plug. Which pinout, protocol and other interface details does
+Aegis require for our messages?"""
 
 [HAR-036]
 title = "How often do solar arrays and sunlight spoil the images?"
@@ -443,24 +443,27 @@ A part's rating must cover a demanded range, the reverse of within. Linking stor
 enclosure protection is known would block flight cards prematurely."""
 
 [HAR-040]
-title = "Does launch vibration apply at the carrier or at our experiment?"
-status = "open"
+title = "Launch vibration applies to both carrier and experiment"
+status = "provisional"
 date = 2027-01-01
-question = """
-Does the recorded launch vibration requirement hold at the carrier interface or at our mounted
-experiment, and does the facility impose any additional launch or mechanical qualification
-limits?"""
+decision = """
+The recorded launch vibration applies at both the carrier and experiment level: the experiment rides
+attached to the carrier in soft stow inside Cargo Dragon's pressurized cargo area, and we assume
+experiment-level testing."""
 why = """
-Launch vibration stays in carrier.toml because Aegis shakes the carrier in foam, but facility-wide
-qualification requirements belong in facility.toml."""
+Because the experiment is mounted to the carrier during launch, testing at the experiment level
+conservatively covers what reaches our parts without waiting on a carrier transfer model."""
+revisit = """
+Aegis specifies separate experiment-level vibration limits or tests the integrated carrier."""
 
 [HAR-041]
-title = "What non-thermal space-environment limits does the facility set?"
+title = "Which on-orbit external-element limits remain inside the facility?"
 status = "open"
 date = 2027-01-01
 question = """
-What limits does the facility impose on experiments for outgassing, radiation dose, atomic oxygen,
-UV exposure, pressure changes, venting and electrical interference?"""
+TAMU-SPIRIT flies separately and shields experiments while supplying structure, power and data to
+the carrier. Which residual on-orbit limits (outgassing, radiation, atomic oxygen, UV, EMI) still
+apply to our experiment?"""
 why = """
-Thermal and vibration limits are tracked separately, while other ISS environment demands are
-unrecorded outside simulator assumptions (SIM-012)."""
+Launch loads belong to the carrier, not the facility, while residual ISS external-element exposure
+is unrecorded outside simulator assumptions (SIM-012)."""

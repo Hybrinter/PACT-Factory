@@ -72,7 +72,7 @@ unit = "Radians"
 retired = ["tracking_end"]
 
 [facility]
-means = "The multi-carrier host platform (currently TAMU-SPIRIT on ELC-3) that sets shared site, attitude, viewing, environmental and operational limits."
+means = "The multi-carrier host platform (currently TAMU-SPIRIT on ELC-3) providing structure, shielding, power and data to carriers, attitude and operations."
 not = "The carrier, which our experiment is bolted to, or ELC-3, which carries the facility."
 
 [fault]
