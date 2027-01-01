@@ -117,6 +117,7 @@ def test_the_later_one_of_two_for_the_same_moment_counts() -> None:
 
 
 @settings(deadline=None, max_examples=30)
+@example(moment=Seconds(1781403925.0), days=16.921875)
 @given(moment=PERIOD, days=st.floats(7, 20))
 def test_a_plan_is_the_truth_within_a_quarter_of_a_degree(moment: Seconds, days: float) -> None:
     until = moment + Seconds(days * DAY)
