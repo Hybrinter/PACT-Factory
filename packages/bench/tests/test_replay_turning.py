@@ -1,5 +1,7 @@
 """Tests of the station's recorded attitude, and of how it is made."""
 
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 from hypothesis import given
@@ -8,6 +10,7 @@ from numpy.typing import NDArray
 
 from pact.bench.replay.samples import Samples, between_samples, misses, one_by_one, orbit_axes
 from pact.bench.replay.turning import relative_turns, thin_out, turn_moments, yaw_of
+from pact.bench.world import attitude
 from pact.bench.world.attitude import needed_points, recorded_turns, turned_between
 from pact.bench.world.flight_records import RecordedAttitude
 from pact.common.contracts.units import Degrees
@@ -184,8 +187,11 @@ def test_a_wider_tolerance_needs_fewer_points(tolerance: float, forced: int) -> 
 
 
 def test_steady_flight_needs_two_points() -> None:
-    kept = thin_out(np.arange(100.0), np.tile(about(1, 0.3), (100, 1)))
+    """One round settles it. Going on would find the same, but only after a round for each point."""
+    with patch.object(attitude, "recorded_turns", wraps=recorded_turns) as rounds:
+        kept = thin_out(np.arange(100.0), np.tile(about(1, 0.3), (100, 1)))
     assert kept.moments.tolist() == [0, 99]
+    rounds.assert_called_once()
 
 
 def test_points_that_cannot_be_kept_are_refused() -> None:
