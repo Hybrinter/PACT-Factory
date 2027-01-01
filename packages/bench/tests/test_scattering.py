@@ -1,0 +1,113 @@
+"""Tests of light in air against formulas for thin air and a known thickness of the atmosphere."""
+
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from pact.bench.scenery.scattering import AirCase, haze_optics, scattered
+from pact.common.contracts.units import Degrees, Meters
+
+WAVES = np.array([465.0, 550.0, 635.0, 1600.0])
+SUNS = st.integers(0, 750).map(lambda tenths: tenths / 10)
+
+
+@pytest.fixture(scope="module")
+def folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Keep the optics of the haze for all tests."""
+    return tmp_path_factory.mktemp("haze")
+
+
+def case(haze: float = 0, height: float = 0, zenith: float = 40) -> AirCase:
+    """Describe the air over one surface."""
+    return AirCase(haze=haze, height=Meters(height), zenith=Degrees(zenith))
+
+
+@settings(max_examples=10, deadline=None)
+@given(SUNS, st.floats(0, 1), st.sampled_from([0.0, 1000.0, 5000.0]))
+def test_air_and_haze_have_the_right_thickness(
+    folder: Path, zenith: float, haze: float, height: float
+) -> None:
+    """Clear air has an optical depth of 0.097 at 550 nm, and haze thins out by e in 2 km."""
+    optics = haze_optics(WAVES, folder)
+    light = scattered(WAVES, optics, case(haze, height, zenith), np.zeros(1), np.zeros(1))
+    above = 0.097 * math.exp(-height / 8200) + haze * math.exp(-height / 2000)
+    expected = math.exp(-above / math.cos(math.radians(zenith)))
+    assert light.directs[1] == pytest.approx(expected, rel=0.02)
+
+
+@settings(max_examples=10, deadline=None)
+@given(SUNS, SUNS, st.integers(0, 180))
+def test_thin_air_scatters_as_rayleigh_said(
+    folder: Path, zenith: float, view: float, azimuth: int
+) -> None:
+    """In the infrared, light is scattered once at most, more of it forwards and backwards."""
+    light = scattered(
+        WAVES,
+        haze_optics(WAVES, folder),
+        case(zenith=zenith),
+        np.array([view]),
+        np.array([azimuth]),
+    )
+    sun, up = math.cos(math.radians(zenith)), math.cos(math.radians(view))
+    sines = math.sin(math.radians(zenith)) * math.sin(math.radians(view))
+    bend = sines * math.cos(math.radians(azimuth)) - sun * up
+    depth = 0.097 * (550 / 1600) ** 4.03
+    assert light.paths[3, 0, 0] == pytest.approx(depth * 0.75 * (1 + bend**2) / (4 * up), rel=0.06)
+
+
+@pytest.mark.parametrize(("zenith", "haze"), [(0, 0.3), (40, 1), (60, 0.1)])
+def test_scattered_light_goes_up_or_down(folder: Path, zenith: float, haze: float) -> None:
+    """Of what clear air takes from the direct light, half arrives anyway, and haze sends more."""
+    optics = haze_optics(WAVES, folder)
+    clear, hazy = (
+        scattered(WAVES, optics, case(depth, 0, zenith), np.zeros(1), np.zeros(1))
+        for depth in (0, haze)
+    )
+    lost = 1 - clear.directs
+    assert clear.totals - clear.directs == pytest.approx(lost / 2, rel=0.03)
+    assert (
+        (hazy.totals - hazy.directs) / (1 - hazy.directs) > (clear.totals - clear.directs) / lost
+    ).all()
+    assert (hazy.totals < clear.totals).all()
+    assert (hazy.returns > clear.returns).all()
+    assert clear.returns == pytest.approx([0.147, 0.082, 0.049, 0.0013], rel=0.03)
+
+
+@settings(max_examples=10, deadline=None)
+@given(SUNS, st.integers(0, 180))
+def test_straight_down_every_azimuth_is_the_same(folder: Path, zenith: float, azimuth: int) -> None:
+    """Without care, sasktran2 finds no light at some of them."""
+    turned = np.array([0.0, float(azimuth)])
+    light = scattered(WAVES, haze_optics(WAVES, folder), case(0.1, 0, zenith), np.zeros(1), turned)
+    assert light.paths[:, 0, 1] == pytest.approx(light.paths[:, 0, 0], rel=1e-3)
+
+
+def test_haze_shines_most_around_the_sun(folder: Path) -> None:
+    """Looking towards the Sun, and least at a right angle to its light."""
+    optics = haze_optics(WAVES, folder)
+    light = scattered(
+        WAVES, optics, case(0.5, 0, 60), np.array([0.0, 60.0]), np.array([0.0, 90.0, 180.0])
+    )
+    assert light.paths.shape == (4, 2, 3)
+    assert np.ptp(light.paths[:, 0], axis=1) == pytest.approx(0, abs=1e-6)
+    assert (light.paths[:, 1, 0] > 1.5 * light.paths[:, 1, 1]).all()
+    assert (light.paths[:, 1, 2] > light.paths[:, 1, 1]).any()
+
+
+@settings(max_examples=12, deadline=None)
+@given(st.integers(420, 1700))
+def test_haze_thins_out_towards_the_infrared(folder: Path, nanometers: int) -> None:
+    """By a power of the wavelength: 1.3 to 1.6 is usual in color, and more beyond."""
+    waves = np.array([550.0, nanometers])
+    optics = haze_optics(waves, folder)
+    clear, hazy = (
+        -np.log(scattered(waves, optics, case(depth, 0, 0), np.zeros(1), np.zeros(1)).directs)
+        for depth in (0, 1)
+    )
+    thickness = (hazy - clear)[1]
+    ends = [(nanometers / 550) ** -power for power in (1.2, 2.0)]
+    assert min(ends) * 0.99 < thickness < max(ends) * 1.01

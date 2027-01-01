@@ -1,7 +1,12 @@
 # Where these records come from
 
-They describe the real flight of the International Space Station from 1 February to 1 August 2026
-(SIM-007 to SIM-009). `pact-replay` made all of them from public files, fetched on 31 December 2026.
+- [The flight of the station](#the-flight-of-the-station)
+- [Light in air](#light-in-air)
+
+## The flight of the station
+
+Most records describe the real flight of the International Space Station from 1 February to 1 August 2026
+(SIM-007 to SIM-009). `pact-replay` made them from public files, fetched on 31 December 2026.
 
 | Record | What it holds | Made from |
 | --- | --- | --- |
@@ -14,7 +19,7 @@ They describe the real flight of the International Space Station from 1 February
 `packages/bench/tests/positions.csv` holds positions that the tests compare the orbit with: some of
 MAXI that were withheld from the fit, and some of NASA.
 
-## Sources
+### Sources
 
 | Source | Address | Files | SHA-256 |
 | --- | --- | --- | --- |
@@ -28,7 +33,7 @@ MAXI that were withheld from the fit, and some of NASA.
 Each digest is that of the list which `sha256sum` prints for the files in the order of their names,
 for example `sha256sum nasa/*.txt | sha256sum`.
 
-## Credits
+### Credits
 
 - NASA, for the public trajectory files of the station.
 - MAXI data provided by RIKEN, JAXA and the MAXI team, through the archive DARTS at ISAS/JAXA.
@@ -37,7 +42,7 @@ for example `sha256sum nasa/*.txt | sha256sum`.
   Astrophysical Observatory in Penticton and NOAA.
 - IERS, for the orientation of the Earth.
 
-## Making them again
+### Making them again
 
 Only if the records have to change. Fetching takes 1.9 GB, and the fit about a quarter of an hour on
 12 processors. Space-Track wants an account, so save its JSON by hand as
@@ -49,3 +54,36 @@ OPENBLAS_NUM_THREADS=1 uv run pact-replay FOLDER --fetch --seed NUMBER --jobs 12
 ```
 
 It prints a report, and fails if the orbit misses a limit of SIM-013.
+
+## Light in air
+
+What clear and hazy air does to sunlight (SIM-004). `pact-scenery` computed both tables on 1 January
+2027.
+
+| Record | What it holds | Made with |
+| --- | --- | --- |
+| `air.csv` | Light that air scatters and lets through, for 9 narrow bands, 5 amounts of haze, 7 heights and 9 heights of the Sun | sasktran2 2026.11.0 |
+| `gases.csv` | The share of light that water vapor, ozone and the other gases above each of the 7 heights let through | HITRAN, every line by itself |
+
+The head of `air.csv` names what follows the first eight columns: the light that reaches the
+station, for the angle between the station and straight up, a slash, and the azimuth. 0 is looking
+towards the Sun. The air is that of the US Standard Atmosphere of 1976, with 300 Dobson units of
+ozone and 425 ppm of carbon dioxide. The haze is an assumption of ours, of the kind that is common
+over land; `scattering.py` describes it.
+
+| Source | Downloaded from | SHA-256 |
+| --- | --- | --- |
+| Spectrum of the Sun, TSIS-1 HSRS version 2 | the sasktran2 database | `a6f914be04dcf68c2ef49bdfdf5347f11c3e15de5ba3d87828d7f9a458a11470` |
+| Ozone, after Daumont, Brion and Malicet | the sasktran2 database | `8be10201ebeb95cccc50b0bafe22fd057f7ed1f52b634102082067e39872fcd5` |
+| Lines of H2O, O2, CO2 and CH4 | `hitran.org`, 1 January 2027 | `b7538c8fd1da0edda512e6e970bbabfe1b55ea0d0f9ce8d02286e9413c9cdff8` |
+
+The last digest is that of the list which `sha256sum *.data` prints.
+
+Credits: the sasktran2 team of the University of Saskatchewan; the HITRAN database (Gordon et al.)
+and its interface HAPI (Kochanov et al. 2016); Coddington et al. 2023 for the Sun.
+
+To make them again, which takes about three minutes and 80 MB of downloads:
+
+```bash
+OMP_NUM_THREADS=1 uv run pact-scenery air FOLDER --jobs 6
+```

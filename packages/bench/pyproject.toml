@@ -23,9 +23,14 @@ dependencies = [
     "typer>=0.27",
 ]
 
+[project.optional-dependencies]
+# To prepare what the simulated scenes need: light, ground, sites and clouds. Flying needs none of it.
+scenery = ["hitran-api>=1.3", "sasktran2>=2026.11", "xarray>=2026.12"]
+
 [project.scripts]
 pact-bench = "pact.bench.bench_run:main"
 pact-replay = "pact.bench.replay.command:main"
+pact-scenery = "pact.bench.scenery.command:main"
 
 [tool.uv.build-backend]
 # `pact` is a namespace shared by every member, so no member may add src/pact/__init__.py.
