@@ -4,6 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pact.bench.world.flight_records import RecordedAttitude
+from pact.common.contracts.orbit import Attitude
 from pact.common.contracts.units import Degrees
 
 NEARLY_ALIGNED = 0.99999
@@ -88,3 +89,25 @@ def needed_points(
             return is_kept
         is_kept[wrong] = True
     raise RuntimeError("thinning out the attitude did not end")
+
+
+def turned_by(start: Attitude, yaw: Degrees, pitch: Degrees, roll: Degrees) -> Attitude:
+    """Turn a body further: by yaw, then pitch, then roll, each about its own axes.
+
+    Args:
+        start: How it is turned now.
+        yaw: Positive turns its front to starboard.
+        pitch: Positive lifts its front.
+        roll: Positive lowers its starboard side.
+
+    Returns:
+        The attitude after the three turns.
+    """
+    w, x, y, z = start.w, start.x, start.y, start.z
+    c, s = np.cos(np.radians(float(yaw)) / 2), np.sin(np.radians(float(yaw)) / 2)
+    w, x, y, z = w * c - z * s, x * c + y * s, y * c - x * s, z * c + w * s
+    c, s = np.cos(np.radians(float(pitch)) / 2), np.sin(np.radians(float(pitch)) / 2)
+    w, x, y, z = w * c - y * s, x * c - z * s, y * c + w * s, z * c + x * s
+    c, s = np.cos(np.radians(float(roll)) / 2), np.sin(np.radians(float(roll)) / 2)
+    w, x, y, z = w * c - x * s, x * c + w * s, y * c + z * s, z * c - y * s
+    return Attitude(w=float(w), x=float(x), y=float(y), z=float(z))

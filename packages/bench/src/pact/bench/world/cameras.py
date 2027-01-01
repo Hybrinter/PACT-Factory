@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from typing import override
 
 from pact.bench.world.clock import SimulatedClock
-from pact.bench.world.orbit import TrueOrbit
+from pact.bench.world.orbit import ExperimentState
 from pact.bench.world.scene import Optics, Scene
 from pact.common.contracts.configuration import Exposure
 from pact.common.contracts.devices import Cameras
 from pact.common.contracts.images import Band, MatchedPair
-from pact.common.contracts.units import Celsius, Radians
+from pact.common.contracts.units import Celsius, Radians, Seconds
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -39,7 +39,7 @@ class SimulatedCameras(Cameras):
         self,
         truth: CameraTruth,
         scene: Scene,
-        orbit: TrueOrbit,
+        experiment: Callable[[Seconds], ExperimentState],
         clock: SimulatedClock,
         true_angle: Callable[[], Radians],
     ) -> None:
@@ -48,7 +48,7 @@ class SimulatedCameras(Cameras):
         Args:
             truth: The simulated hardware.
             scene: What there is to see.
-            orbit: Where from.
+            experiment: Tells for any true UTC where from, mount included. Asked for every exposure.
             clock: When.
             true_angle: Reads the real off-nadir angle of the gimbal.
         """
