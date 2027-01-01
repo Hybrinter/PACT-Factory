@@ -159,13 +159,13 @@ def _lines(view: TrueView, terrain: Terrain, rows: Vectors, columns: Vectors) ->
     )
     latitudes, longitudes = _geodetic(places)
     down, across = _blend(rows, exact_rows), _blend(columns, exact_columns).T
+    middle = float(longitudes[1, EXACT_LINES[0] // 2, EXACT_LINES[1] // 2])
+    eastwards = (middle - float(terrain.west)) % 360 + (longitudes - middle + 180) % 360 - 180
     return FallingLines(
         top=Meters(top),
         bottom=Meters(bottom),
         rows=down @ ((latitudes - float(terrain.south)) / float(terrain.row_spacing)) @ across,
-        columns=down
-        @ ((longitudes - float(terrain.west)) % 360 / float(terrain.column_spacing))
-        @ across,
+        columns=down @ (eastwards / float(terrain.column_spacing)) @ across,
     )
 
 
@@ -193,6 +193,9 @@ def _followed(terrain: Terrain, lines: FallingLines) -> NDArray[np.float32]:
 
 def trace(view: TrueView, terrain: Terrain) -> TracedView:
     """Follow every fourth line of sight to the ground, and find where that is not enough.
+
+    A peak that is narrower than four pixels can be missed. So the points of the terrain should lie
+    at least that far apart, as those of a 90 m grid do from above.
 
     Args:
         view: From where, when and in which direction. All of it has to show the Earth.

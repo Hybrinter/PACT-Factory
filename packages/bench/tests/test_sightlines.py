@@ -249,6 +249,40 @@ def test_only_ground_behind_a_ridge_needs_lines_of_its_own() -> None:
     assert torn.mean() < 0.5
 
 
+@pytest.mark.parametrize("gimbal", [90, 45, 32])
+def test_hills_are_found_within_a_pixel_on_the_ground(gimbal: float) -> None:
+    """All but 1 in 100, even on slopes of 58 degrees. Some on a ridge are further off."""
+    eye = view(gimbal, optics=Optics(height=96, width=160, focal_length=Pixels(29_000)))
+    ground = level_ground(0, ahead(90 - gimbal), 400, 1 / 1200)
+    north, east = np.meshgrid(*[np.arange(400) / 1200] * 2, indexing="ij")
+    hills = 600 * np.sin(north * 300) * np.cos(east * 200) + 900
+    traced = trace(eye, dataclasses.replace(ground, heights=hills.astype(np.float32)))
+    everything = np.meshgrid(*[np.arange(n, dtype=np.float32) for n in (96, 160)], indexing="ij")
+    exact = dataclasses.replace(traced, is_broken=np.ones_like(traced.is_broken))
+    found, true = ground_at(traced, *everything), ground_at(exact, *everything)
+    away = np.hypot(found.north - true.north, found.east - true.east)
+    pixel = np.median(np.hypot(np.diff(true.north, axis=0), np.diff(true.east, axis=0)))
+    assert np.percentile(away, 99) < pixel
+
+
+def test_terrain_around_the_whole_earth_may_begin_within_the_view() -> None:
+    """Longitudes jump there, and places on both sides of the jump are still right."""
+    ground = Terrain(
+        south=Degrees(-5),
+        west=Degrees(-180),
+        row_spacing=Degrees(0.05),
+        column_spacing=Degrees(0.05),
+        heights=np.zeros((201, 7211), dtype=np.float32),
+    )
+    seen = ground_at(
+        trace(view(90, above=(0, 179.99)), ground),
+        np.full(160, 47.5, dtype=np.float32),
+        np.arange(160, dtype=np.float32),
+    )
+    assert np.ptp(seen.east) < 1
+    assert np.allclose(seen.east, 359.99, atol=1)
+
+
 def test_a_view_past_the_earth_is_refused() -> None:
     """At the stow, the cameras face the front and see no ground."""
     with pytest.raises(UnpreparedGroundError, match="passes the Earth by"):
