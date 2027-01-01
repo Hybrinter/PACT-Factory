@@ -71,10 +71,10 @@ why = "During the mission, only downlinked images can improve the model."
 [DAT-008]
 title = "One uploaded set holds everything that can change in orbit"
 status = "provisional"
-date = 2026-12-27
+date = 2027-01-01
 decision = """
-config/flight.json holds every setting, which model and calibration to use, and what a model has to
-reach. The ground always sends the whole set, as one settings card."""
+config/books/flight_settings.json holds every setting, which model and calibration to use, and what
+a model has to reach. The ground always sends the whole set, as one settings card."""
 why = """
 Nothing else can be changed in orbit. A detection threshold belongs to one model, so both have to
 change together."""
@@ -110,8 +110,8 @@ title = "Only numbers that protect hardware or people stay in code"
 status = "settled"
 date = 2026-12-27
 decision = """
-Every other number is in config/, also one that a decision settled. In code stay the limits of the
-gimbal, the numbers without which it cannot be driven or stowed, the time without contact before
+Every other number is in config/books/, also one that a decision settled. In code stay the limits of
+the gimbal, the numbers without which it cannot be driven or stowed, the time without contact before
 safe mode, and the longest initialization and diagnosis."""
 why = """
 A value is easy to find and changes everywhere at once. A stow has to work even if every file is
@@ -123,9 +123,9 @@ title = "Books explain values, and cards made from them are uploaded"
 status = "settled"
 date = 2026-12-27
 decision = """
-A settings book in config/ gives each value its unit, status, source and reason. Code makes a card
-from it that holds only names and numbers. A value that is not settled may be on a test card, but
-never on a flight card, and in orbit the payload refuses test cards."""
+A settings book in config/books/ gives each value its unit, status, source and reason. Code makes a
+card from it that holds only names and numbers. A value that is not settled may be on a test card,
+but never on a flight card, and in orbit the payload refuses test cards."""
 why = """
 Explaining and uploading need opposite things. Decisions then describe the design, and books the
 values."""
@@ -205,10 +205,10 @@ payload."""
 [DAT-019]
 title = "A pull request with a flight card changes nothing else"
 status = "settled"
-date = 2026-12-27
+date = 2027-01-01
 decision = """
-It may change only config/ and cards/. The checks, keys, tests and the level that judge it are those
-of the release branch, never its own."""
+It may change only the flight settings book and config/cards/. The checks, keys, tests and the level
+that judge it are those of the release branch, never its own."""
 why = "Otherwise a card could bring a new key or a shorter list of tests, and be judged by them."
 
 [DAT-020]

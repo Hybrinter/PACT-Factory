@@ -1,5 +1,6 @@
-# The names that config/fixed.json has to hold, each with its type in the code. The type decides the
-# unit. So nobody can make a flight card possible by leaving out a value that is still open.
+# The names that config/books/fixed_values.json has to hold, each with its type in the code. The
+# type decides the unit. So nobody can make a flight card possible by leaving out a value that is
+# still open.
 
 [gimbal]
 highest_rate = "RadiansPerSecond"

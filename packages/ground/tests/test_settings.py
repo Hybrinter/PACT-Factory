@@ -1,4 +1,4 @@
-"""Unit tests for pact.ground.settings, with the real config/ground.json."""
+"""Unit tests for pact.ground.settings, with the real config/books/ground_settings.json."""
 
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from pact.common.contracts.units import Seconds
 from pact.common.settings_file import Purpose, SettingsFile, make_card, read_card
 from pact.ground.settings import GroundSettings, read_ground_settings
 
-BOOK = (Path(__file__).parents[3] / "config/ground.json").read_bytes()
+BOOK = (Path(__file__).parents[3] / "config/books/ground_settings.json").read_bytes()
 
 
 def values(weekday: int, reserved: int, patience: float, share: float) -> dict[str, object]:

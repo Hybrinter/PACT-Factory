@@ -1,13 +1,13 @@
-"""Keep the settings books in config/ complete, short and true to the code.
+"""Keep the settings books in config/books/ complete, short and true to the code.
 
     python tools/codecheck/books.py [ROOT]            Check them.
     python tools/codecheck/books.py --write [ROOT]    Copy the meanings from the code, lay out, and
                                                       make the module of fixed values.
 
-A settings book explains every setting of one record in the code: `flight.json` those of
+A settings book explains every setting of one record in the code: `flight_settings.json` those of
 `Configuration`. It is nested like the record. JSON has no comments, so each remark needs a field.
-The fixed book, `fixed.json`, explains what no upload can change. Its meanings are its own, and
-tools/flight/fixed.toml lists what it has to hold.
+The fixed book, `fixed_values.json`, explains what no upload can change. Its meanings are its own,
+and tools/flight/fixed_values_schema.toml lists what it has to hold.
 
 READ     The file is JSON that names nothing twice, laid out as `--write` does it.
 RECORD   It holds exactly the settings of the record, and the meanings are those of the docstrings.
@@ -47,7 +47,9 @@ from codecheck.scope import is_any
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-FOLDER = "config"
+CONFIG = "config"
+FOLDER = f"{CONFIG}/books"
+BESIDE = ("books", "cards")  # all that config/ holds; flight_ready.py judges the cards
 # The record that each book explains: its file, and the class there.
 RECORDS = {
     "flight": ("packages/common/src/pact/common/contracts/configuration.py", "Configuration"),
@@ -100,6 +102,11 @@ class Described:
 
     meaning: str
     kind: str  # the type, as written there
+
+
+def path_of(book: str) -> str:
+    """Say where a book is: `config/books/flight_settings.json` for `flight`."""
+    return fixed_book.BOOK if book == fixed_book.NAME else f"{FOLDER}/{book}_settings.json"
 
 
 def unique(pairs: list[tuple[str, object]]) -> Fields:
@@ -323,7 +330,7 @@ def line_of(text: str, name: str) -> int:
 
 def check_book(root: Path, book: str, known: set[str]) -> list[Finding]:
     """Check one book."""
-    path = f"{FOLDER}/{book}.json"
+    path = path_of(book)
     text = (root / path).read_text(encoding="utf-8")
     try:
         content = read(text)
@@ -405,14 +412,21 @@ def check(root: Path) -> list[Finding]:
     """Check everything in config/."""
     known = decisions.numbers_in(root)
     found: list[Finding] = []
+    books = {path_of(book): book for book in RECORDS}
     for path in sorted((root / FOLDER).iterdir()):
-        if path.suffix == ".json" and path.stem in RECORDS:
-            found += check_book(root, path.stem, known)
-        elif path == root / fixed_book.BOOK:
+        name = path.relative_to(root).as_posix()
+        if name in books:
+            found += check_book(root, books[name], known)
+        elif name == fixed_book.BOOK:
             found += check_fixed(root, known)
         else:
-            books = ", ".join(f"{book}.json" for book in (*RECORDS, fixed_book.NAME))
-            found.append(Finding(f"{FOLDER}/{path.name}", 1, "READ", f"only {books} belong here"))
+            said = f"only {', '.join([*books, fixed_book.BOOK])} belong here"
+            found.append(Finding(name, 1, "READ", said))
+    found += [
+        Finding(f"{CONFIG}/{path.name}", 1, "READ", "config/ holds only books/ and cards/")
+        for path in (root / CONFIG).iterdir()
+        if path.name not in BESIDE
+    ]
     if (root / fixed_book.MODULE).is_file() and not (root / fixed_book.BOOK).is_file():
         said = f"the book of these values, {fixed_book.BOOK}, is missing"
         found.append(Finding(fixed_book.MODULE, 1, "FIXED", said))
@@ -425,7 +439,7 @@ def write(root: Path) -> None:
     What cannot be read stays as it is, and so does the module while the fixed book has findings.
     """
     for book in (*RECORDS, fixed_book.NAME):
-        path = root / FOLDER / f"{book}.json"
+        path = root / path_of(book)
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")
@@ -451,11 +465,11 @@ def main(arguments: list[str]) -> int:
     if "--write" in arguments:
         write(root)
         return 0
-    if not (root / FOLDER).exists():
+    if not (root / CONFIG).exists():
         print("there are no settings books yet")
         return 0
-    if missing := [book for book in RECORDS if not (root / FOLDER / f"{book}.json").is_file()]:
-        print(f"missing in {FOLDER}/: {', '.join(f'{book}.json' for book in missing)}")
+    if missing := [path_of(book) for book in RECORDS if not (root / path_of(book)).is_file()]:
+        print(f"missing: {', '.join(missing)}")
         return 2
     found = check(root)
     for finding in found:
