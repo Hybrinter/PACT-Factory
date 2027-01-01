@@ -191,5 +191,5 @@ def test_steady_flight_needs_two_points() -> None:
 def test_points_that_cannot_be_kept_are_refused() -> None:
     with pytest.raises(ValueError, match="no attitude"):
         thin_out(np.zeros(0), np.zeros((0, 4)))
-    with pytest.raises(RuntimeError, match="did not end"):
+    with pytest.raises(RuntimeError, match="no unit quaternion"):
         thin_out(np.arange(300.0), np.random.default_rng(1).normal(size=(300, 4)) * 9)

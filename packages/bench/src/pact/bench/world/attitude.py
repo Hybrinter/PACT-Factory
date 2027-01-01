@@ -8,7 +8,6 @@ from pact.common.contracts.orbit import Attitude
 from pact.common.contracts.units import Degrees
 
 NEARLY_ALIGNED = 0.99999
-MOST_ROUNDS = 100
 
 
 def turned_between(
@@ -65,14 +64,14 @@ def needed_points(
         tolerance: How far any point may be off.
 
     Returns:
-        For each point, whether it is needed.
+        For each point, whether it is needed. Each round keeps at least one more of them.
 
     Raises:
-        RuntimeError: If 100 rounds are not enough, which means that turns are not unit quaternions.
+        RuntimeError: If a point that stays is off by itself, as when it is no unit quaternion.
     """
     is_kept = is_kept.copy()
     is_kept[[0, -1]] = True
-    for _ in range(MOST_ROUNDS):
+    for _ in record.moments:
         few = RecordedAttitude(
             moments=record.moments[is_kept],
             turns=record.turns[is_kept],
@@ -86,9 +85,11 @@ def needed_points(
         worst = order[np.append(np.diff(parts[order]) > 0, True)]
         wrong = worst[errors[worst] > tolerance]
         if not len(wrong):
-            return is_kept
+            break
+        if is_kept[wrong].any():
+            raise RuntimeError("a turn of the attitude is no unit quaternion, or a moment repeats")
         is_kept[wrong] = True
-    raise RuntimeError("thinning out the attitude did not end")
+    return is_kept
 
 
 def turned_by(start: Attitude, yaw: Degrees, pitch: Degrees, roll: Degrees) -> Attitude:
