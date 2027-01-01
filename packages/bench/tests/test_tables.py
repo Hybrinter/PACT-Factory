@@ -17,7 +17,7 @@ from numpy.typing import NDArray
 
 from pact.bench.scenery import command, patches
 from pact.bench.scenery.patches import Area
-from pact.bench.scenery.scattering import AirCase, haze_optics, scattered
+from pact.bench.scenery.scattering import HAZE, AirCase, scattered, sphere_optics
 from pact.bench.scenery.tables import Edges, Nodes, band_wavelengths, gas_table, scattering_table
 from pact.bench.world.air import read_air
 from pact.bench.world.ground import read_ground
@@ -59,7 +59,7 @@ def expected_row(edges: Edges, nodes: Nodes, case: AirCase, folder: Path) -> lis
     """Compute what a row has to hold after the case: means in which bright waves count more."""
     waves = band_wavelengths(edges)
     views, azimuths = (np.array(some, np.float64) for some in (nodes.views, nodes.azimuths))
-    light = scattered(waves, haze_optics(waves, folder), case, views, azimuths)
+    light = scattered(waves, sphere_optics(HAZE, waves, folder), case, views, azimuths)
     share = sunlight(waves) / sunlight(waves).sum()
     found = [share @ one for one in (light.directs, light.totals, light.returns)]
     paths = np.einsum("w,wva->va", share, light.paths).ravel()

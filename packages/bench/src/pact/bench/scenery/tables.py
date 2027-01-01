@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 
 from pact.bench.replay.samples import RunAll
 from pact.bench.scenery.gases import let_through
-from pact.bench.scenery.scattering import AirCase, haze_optics, scattered
+from pact.bench.scenery.scattering import HAZE, AirCase, scattered, sphere_optics
 from pact.bench.world.air import ROW_HEAD
 from pact.common.contracts.units import Degrees, Meters, Unitless
 
@@ -69,7 +69,7 @@ def _rows(
     weights = sunlight(waves)
     light = scattered(
         waves.ravel(),
-        haze_optics(waves.ravel(), folder),
+        sphere_optics(HAZE, waves.ravel(), folder),
         case,
         np.array(nodes.views, np.float64),
         np.array(nodes.azimuths, np.float64),
@@ -103,7 +103,7 @@ def scattering_table(
         The contents of `air.csv`, which `read_air` reads.
     """
     waves = np.concatenate([band_wavelengths(edges) for edges in bands])
-    haze_optics(waves, folder)
+    sphere_optics(HAZE, waves, folder)
     cases = [
         AirCase(haze=haze, height=height, zenith=zenith)
         for haze, height, zenith in product(nodes.hazes, nodes.heights, nodes.zeniths)

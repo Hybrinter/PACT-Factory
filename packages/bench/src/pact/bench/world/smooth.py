@@ -1,5 +1,6 @@
-"""Polynomials that stand for values which change smoothly over an image."""
+"""Values between known ones: polynomials over an image, and lines and curves through tables."""
 
+import math
 from dataclasses import dataclass
 from itertools import product
 from typing import Any
@@ -8,7 +9,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 DEGREE = 3
+AROUND = 4
 POWERS = [powers for powers in product(range(DEGREE + 1), repeat=3) if sum(powers) <= DEGREE]
+
+
+type Values = NDArray[np.float64]
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -64,3 +69,53 @@ def smoothed(places: NDArray[np.float64], values: NDArray[np.float64]) -> Smooth
     middle, reach = (highest + lowest) / 2, (highest - lowest) / 2
     factors = np.linalg.lstsq(_products((places - middle) / reach), values)[0]
     return Smooth(*(one.astype(np.float32) for one in (factors, middle, reach)))
+
+
+def _between(nodes: Values, wanted: Values) -> tuple[NDArray[np.int64], Values]:
+    """Find the node below each wanted value, and how far it is to the next. The ends hold on."""
+    first = np.clip(np.searchsorted(nodes, wanted, side="right") - 1, 0, len(nodes) - 2)
+    share = (wanted - nodes[first]) / (nodes[first + 1] - nodes[first])
+    return first, np.clip(share, 0, 1)
+
+
+def blended(table: Values, axes: tuple[Values, ...], wanted: tuple[Values, ...]) -> Values:
+    """Read a table between its nodes, on straight lines.
+
+    Args:
+        table: Its last axes are `axes`.
+        axes: The nodes of each, rising.
+        wanted: Where to read, for each of `axes`. All fit one shape. Beyond the first and the last
+            node, the value there holds on.
+
+    Returns:
+        The axes of `table` before `axes`, and then the shape of `wanted`.
+    """
+    shape = np.broadcast_shapes(*map(np.shape, wanted))
+    blended = np.zeros((*table.shape[: table.ndim - len(axes)], *shape))
+    sides = [((1 - share, at), (share, at + 1)) for at, share in map(_between, axes, wanted)]
+    for corner in product(*sides):
+        weight = math.prod(share for share, _ in corner)
+        blended += table[(..., *(at for _, at in corner))] * weight
+    return blended
+
+
+def curved(table: Values, axis: Values, wanted: Values) -> Values:
+    """Read a table between its nodes, on curves of the third degree through the four nearest ones.
+
+    Args:
+        table: Its last two axes are `axis` and the points.
+        axis: At least four nodes, rising.
+        wanted: Where to read, one for each point. Beyond the ends, the value there holds on.
+
+    Returns:
+        The axes of `table` without `axis`.
+    """
+    at = np.clip(wanted, axis[0], axis[-1])
+    first = np.clip(np.searchsorted(axis, at) - AROUND // 2, 0, len(axis) - AROUND)
+    nodes = [axis[first + one] for one in range(AROUND)]
+    found = np.zeros((*table.shape[:-2], len(at)))
+    for one, node in enumerate(nodes):
+        others = [other for other in range(AROUND) if other != one]
+        weight = math.prod((at - nodes[other]) / (node - nodes[other]) for other in others)
+        found += weight * table[..., first + one, np.arange(len(at))]
+    return found
