@@ -509,7 +509,7 @@ reason = "The 49 in its name is a rounded step in microradians. Always convert w
 [stage.longest_run]
 value = 120
 unit = "s"
-reason = "Only for the vacuum versions. What counts as running is open (HAR-006)."
+reason = "Only for the vacuum versions. Xeryon has to say what counts as running (HAR-006)."
 
 [stage.largest_duty]
 value = 0.5
@@ -585,7 +585,7 @@ other = [
 value = 115200
 unit = "baud"
 code = ["pact.flight.drivers.xdc.BAUD_RATE"]
-reason = "The highest. The controller finds the rate by itself."
+reason = "The highest. The controller finds it by itself. Which line we use is open (HAR-038)."
 
 [controller.uart_baud_rate]
 min = 2400
@@ -655,7 +655,7 @@ date = 2026-12-29
 question = "Which foam cushions both stops, and how far does it give (HAR-025)?"
 
 [stops.reference_mark]
-value = 87
+value = 3
 unit = "deg"
 source = "document: HAR-005"
 revisit = "The mark is measured on the mounted stage."
