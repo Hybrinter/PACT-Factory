@@ -4,8 +4,8 @@ Limits that protect the hardware or people are not settings. They stay in the fl
 only a reviewed change can alter them: the range and speed of the gimbal, and the time without
 contact after which the payload enters safe mode (SAF-007).
 
-The values are in config/flight.json and nowhere else. Each record refuses values out of range, so a
-set that makes no sense cannot exist.
+The values are in config/books/flight_settings.json and nowhere else. Each record refuses values out
+of range, so a set that makes no sense cannot exist.
 """
 
 import math

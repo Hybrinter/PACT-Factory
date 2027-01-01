@@ -70,7 +70,7 @@ UNITS = {
 }
 NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 # Old documents keep the names of their time.
-KEPT = ("hardware/", "docs/decisions/", "specs/", "cards/", "uv.lock")
+KEPT = ("hardware/", "docs/decisions/", "specs/", "config/cards/", "uv.lock")
 
 type Fields = dict[str, object]
 type Record = dict[str, Fields]

@@ -156,11 +156,11 @@ retired = ["safe_state", "safing_mode"]
 means = "The gimbal waits at the entry angle and takes images until one shows a plume."
 
 [settings_book]
-means = "A file in config/ that explains every setting: its value, unit, status, source and reason."
+means = "A file in config/books/ that explains every setting, such as flight_settings.json: its value, unit, status, source and reason."
 not = "A settings card, which is made from it and holds no explanations."
 
 [settings_card]
-means = "The small file with names and numbers that programs read and the ground uploads. It is a test card or a flight card."
+means = "The small file with names and numbers that programs read and the ground uploads. A flight card stands in config/cards/, a test card in build/."
 not = "A settings book, which people edit."
 
 [software_digest]

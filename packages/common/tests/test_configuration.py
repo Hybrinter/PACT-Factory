@@ -1,7 +1,7 @@
 """Unit tests for pact.common.contracts.configuration.
 
-They use values of their own, so that tuning config/flight.json breaks none of them. Only the first
-two tests read the real book, and they hold whatever its values and statuses are.
+They use values of their own, so that tuning config/books/flight_settings.json breaks none of them.
+Only the first two tests read the real book, and they hold whatever its values and statuses are.
 """
 
 import json
@@ -15,7 +15,7 @@ from hypothesis import strategies as st
 from pact.common.contracts.configuration import Configuration, read_configuration
 from pact.common.settings_file import Purpose, SettingsFile, make_card, read_card
 
-BOOK = (Path(__file__).parents[3] / "config/flight.json").read_bytes()
+BOOK = (Path(__file__).parents[3] / "config/books/flight_settings.json").read_bytes()
 TINY = 1e-9
 RIGHT_ANGLE = math.pi / 2
 EXIT, ENTRY = math.radians(85), math.radians(45)

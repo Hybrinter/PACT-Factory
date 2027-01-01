@@ -9,7 +9,7 @@ skipped only when every changed path falls inside a proven conservative allowlis
 - `metadata`: docs (except `docs/checks/design.md`), `hardware/*.toml`, `README.md`, `LICENSE`.
   No test in `packages/`, `tests/` or `tools/tests/` reads these files directly; the static checks
   (`decisions`, `hardware`, `settings`, `vocabulary`, `cui`, `spelling`) validate them completely.
-- `config`: `config/*.json` (optionally alongside `metadata`). Live tests in `packages/` and
+- `config`: `config/books/*.json` (optionally alongside `metadata`). Live tests in `packages/` and
   `tools/tests/` read these books, so Ubuntu x86 tests and repo invariants run while ARM tests,
   proofs, strength, packaging and audit are skipped.
 - `code`: `packages/*/src/**`, `packages/*/tests/**` and `tests/**` (optionally alongside
@@ -46,10 +46,10 @@ METADATA_ONLY = (
 )
 # Settings books read by live package tests and repo-invariant tests, not by proofs or audit.
 CONFIG_ONLY = (
-    "config/fixed.json",
-    "config/flight.json",
-    "config/ground.json",
-    "config/training.json",
+    "config/books/fixed_values.json",
+    "config/books/flight_settings.json",
+    "config/books/ground_settings.json",
+    "config/books/training_settings.json",
 )
 # Production code and package/acceptance tests (excludes pyproject.toml and tools/).
 CODE_ONLY = (

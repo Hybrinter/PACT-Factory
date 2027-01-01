@@ -59,8 +59,8 @@ DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
 SPELLING = "docs/spelling.txt"
 UNITS = ("packages/*/src/**/units.py",)
-BOOKS = ("config/books/*.json", "config/*.json")
-FLOWN = ("config/cards/**", "cards/**")
+BOOKS = ("config/books/*.json",)
+FLOWN = ("config/cards/**",)
 RECORDED = ("hardware/**",)
 # Every change in tests/acceptance/ — new, edited or removed — requires the owner's acceptance.
 APPROVED = ("tests/acceptance/**",)

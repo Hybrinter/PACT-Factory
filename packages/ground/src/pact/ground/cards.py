@@ -1,4 +1,4 @@
-"""Making the settings card for the payload from config/flight.json."""
+"""Making the settings card for the payload from config/books/flight_settings.json."""
 
 import argparse
 import hashlib
@@ -8,7 +8,7 @@ from pathlib import Path
 from pact.common.contracts.configuration import read_configuration
 from pact.common.settings_file import Purpose, make_card
 
-BOOK = Path("config/flight.json")
+BOOK = Path("config/books/flight_settings.json")
 FOLDER = Path("build")
 
 

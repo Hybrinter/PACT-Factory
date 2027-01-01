@@ -23,7 +23,9 @@ from pact.ground.evidence import JUDGES, TESTS, Level, is_signed, parts_digest, 
 from pact.ground.evidence import PARTS as PARTS_FILE
 
 ROOT = Path(__file__).parents[3]
-CARD = make_card((ROOT / "config/flight.json").read_bytes(), read_configuration, Purpose.TEST)
+CARD = make_card(
+    (ROOT / "config/books/flight_settings.json").read_bytes(), read_configuration, Purpose.TEST
+)
 HEAD = "import pytest\npytestmark = pytest.mark.hardware\n"
 PARTS = {
     "good": ("def test_good(payload, card): assert payload.loaded() and card", True),

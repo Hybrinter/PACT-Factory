@@ -34,7 +34,7 @@ def test_metadata_only_changes_skip_heavy_jobs(paths: set[str]) -> None:
 
 
 def test_config_only_changes_run_live_tests_only() -> None:
-    chosen = plan.choose({"config/flight.json", "hardware/payload.toml"})
+    chosen = plan.choose({"config/books/flight_settings.json", "hardware/payload.toml"})
     assert chosen.mode == "config"
     assert chosen.tests is True
     assert not any(
@@ -73,7 +73,7 @@ def test_package_code_changes_run_all_shipped_checks_and_skip_isolated_tool_test
         {"packages/flight/pyproject.toml"},
         {"tools/codecheck/guard.py"},
         {".github/workflows/ci.yml"},
-        {"cards/flight-00000000.json"},
+        {"config/cards/flight-00000000.json"},
         {"unexpected/file.txt"},
     ],
 )

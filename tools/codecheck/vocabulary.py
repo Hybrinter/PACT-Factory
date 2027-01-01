@@ -30,7 +30,7 @@ from codecheck.rules import Finding
 VOCABULARY = "docs/vocabulary.toml"
 UNITS = "packages/common/src/pact/common/contracts/units.py"
 # Approved briefs, flight cards and their results stay as they are.
-SKIPPED = ("specs/", "cards/", "uv.lock", VOCABULARY)
+SKIPPED = ("specs/", "config/cards/", "uv.lock", VOCABULARY)
 TEXTS = ("means", "not", "unit")
 LONGEST = 160
 NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")

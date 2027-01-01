@@ -1,8 +1,8 @@
 """Judging whether a settings card is ready to fly, always anew and from the evidence (DAT-017).
 
 The guard of a release branch and the upload both ask here, so that they cannot disagree. The folder
-cards/ exists only on release branches. It holds each flight card, its signed results and a log. The
-rules and the public keys lie in tools/, where only the owner accepts a change.
+config/cards/ exists only on release branches. It holds each flight card, its signed results and a
+log. The rules and the public keys lie in tools/, where only the owner accepts a change.
 """
 
 import ast
@@ -34,12 +34,12 @@ from pact.ground.evidence import (
 )
 from pact.ground.software import expected_software
 
-CARDS = "cards/"
+CARDS = "config/cards/"
 LOG = f"{CARDS}log.toml"
 RULES = "tools/flight/rules.toml"
 SIGNERS = "tools/flight/signers"
-FIXED_BOOK = "config/fixed.json"
-FIXED_VALUES = "tools/flight/fixed.toml"
+FIXED_BOOK = "config/books/fixed_values.json"
+FIXED_VALUES = "tools/flight/fixed_values_schema.toml"
 ENOUGH = {Level.PIL: (Level.PIL, Level.HIL), Level.HIL: (Level.HIL,)}
 
 
@@ -133,7 +133,7 @@ def read_log(data: bytes) -> Log:
     """Read which cards were used and which were withdrawn.
 
     Args:
-        data: The content of cards/log.toml, or nothing if there is no log yet.
+        data: The content of config/cards/log.toml, or nothing if there is no log yet.
 
     Returns:
         Every entry, in the order of the file.
@@ -176,7 +176,7 @@ def card_path(digest: str) -> str:
         digest: Its SHA-256 as 64 hexadecimal digits.
 
     Returns:
-        A path such as `cards/flight-1a2b3c4d.json`, as `pact-card --flight` names the file.
+        A path such as `config/cards/flight-1a2b3c4d.json`, as `pact-card --flight` names the file.
     """
     return f"{CARDS}flight-{digest[:8]}.json"
 
@@ -188,7 +188,8 @@ def result_path(data: bytes) -> str:
         data: The whole result, as `pact-bench` wrote it.
 
     Returns:
-        A path such as `cards/1a2b3c4d-5e6f7a8b.json`, with the digests of the card and the result.
+        A path such as `config/cards/1a2b3c4d-5e6f7a8b.json`, with the digests of the card and the
+            result.
 
     Raises:
         ValueError: If this is no result.
@@ -304,12 +305,12 @@ def fixed_problems(repository: Mapping[str, bytes]) -> tuple[str, ...]:
     """List the fixed values that are not settled yet, which stops new flight cards.
 
     Args:
-        repository: The content of its files by path. Only config/fixed.json counts, and
-            tools/flight/fixed.toml, which lists the values that have to be there.
+        repository: The content of its files by path. Only config/books/fixed_values.json counts,
+            and tools/flight/fixed_values_schema.toml, which lists the values that have to be there.
 
     Returns:
         Each value that is missing or not settled, in the order of the alphabet. If there is no
-        config/fixed.json, only that.
+        config/books/fixed_values.json, only that.
 
     Defaults:
         A value that is missing in the book counts as not settled, and the answer says so.
@@ -344,9 +345,9 @@ def obstacles(card: bytes, repository: Mapping[str, bytes]) -> tuple[str, ...]:
         repository: The content of its files by path.
 
     Returns:
-        Each obstacle in a few words. Nothing if the card is ready: it is a flight card in cards/,
-        nobody withdrew it, and one signed result fits it and the software, tests, parts, level
-        and keys of this version. Older results that no longer fit do no harm.
+        Each obstacle in a few words. Nothing if the card is ready: it is a flight card in
+        config/cards/, nobody withdrew it, and one signed result fits it and the software, tests,
+        parts, level and keys of this version. Older results that no longer fit do no harm.
 
     Defaults:
         Without a log, no card was withdrawn.

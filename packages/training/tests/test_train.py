@@ -1,4 +1,4 @@
-"""Unit tests for pact.training.train, with the real config/training.json."""
+"""Unit tests for pact.training.train, with the real config/books/training_settings.json."""
 
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 from pact.common.settings_file import Purpose, SettingsFile, make_card, read_card
 from pact.training.train import TrainingSettings, read_training_settings
 
-BOOK = (Path(__file__).parents[3] / "config/training.json").read_bytes()
+BOOK = (Path(__file__).parents[3] / "config/books/training_settings.json").read_bytes()
 CARD = make_card(BOOK, read_training_settings, Purpose.TEST)
 COUNTS = st.integers(1, 10**6)
 
