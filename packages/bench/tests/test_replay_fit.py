@@ -608,8 +608,12 @@ def test_the_rows_nearest_to_each_16th_minute_are_picked(gaps: list[float]) -> N
 
 
 @settings(deadline=None, max_examples=15)
-@given(gains=st.tuples(*[st.floats(-0.3, 0.3)] * 3), begins=st.integers(8 * 3600, 20 * 3600))
+@given(
+    gains=st.tuples(*[st.floats(-0.3, 0.3)] * 3),
+    begins=st.integers(8 * 3600, 20 * 3600).filter(lambda at: 600 <= at % 21600 <= 21000),
+)
 def test_a_reboost_is_measured_alone(gains: tuple[float, float, float], begins: int) -> None:
+    """Here, drag is a kick every six hours. Nothing tells it from a reboost in the same minutes."""
     calm = dataclasses.replace(true_orbit(), pushes=())
     burn = push(START + DAY + begins // 60 * 60, 300, gains)
     truth = dataclasses.replace(calm, pushes=(burn,))
@@ -617,11 +621,9 @@ def test_a_reboost_is_measured_alone(gains: tuple[float, float, float], begins: 
     found = prepare.fit_reboost(calm, flown(truth, 60), believed)
     assert (found.starts_at, found.ends_at) == (burn.starts_at, burn.ends_at)
     expected = prepare.fit_reboost(calm, flown(calm, 60), believed)
-    for name, gain, limit in zip(
-        ("radial", "along", "across"), gains, (3e-2, 9e-2, 3e-2), strict=True
-    ):
+    for name, gain in zip(("radial", "along", "across"), gains, strict=True):
         assert float(getattr(expected, name)) == pytest.approx(0, abs=1e-3)
-        assert float(getattr(found, name)) == pytest.approx(gain, abs=limit)
+        assert float(getattr(found, name)) == pytest.approx(gain, abs=3e-2)
 
 
 @settings(deadline=None)
