@@ -22,6 +22,7 @@ callers, run `pact-graph callers NAME`. Both read your current checkout, edits i
 | `hardware` | Code, settings and the carrier and facility limits agree with the records in `hardware/` |
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
 | `guard` | Nothing protected changed since `main`, such as the checks or the decisions, and new flight cards are ready |
+| `workflows` | GitHub workflows have no known security mistakes |
 | `cui` | No controlled document, and no file that cannot be checked for markings |
 | `acceptance` | Tests that the owner approved, which nobody may change afterwards |
 | `proof` | Critical functions meet their approved proofs for every input |
