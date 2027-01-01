@@ -5,7 +5,8 @@
         --jobs N          How many processes to use.
         --patience SECONDS
                           How long a fault may hold up the tests before it counts as a hang.
-        --verbose         Also list every fault that went unnoticed.
+        --shard K/N       Judge only the K-th of N shares of the functions. Together, N runs judge
+                          all of them, and each still runs every test.
 
 It breaks each function on purpose, one small fault at a time, and runs the tests that reach it.
 
@@ -29,7 +30,6 @@ import argparse
 import sys
 import tempfile
 import time
-from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from multiprocessing.connection import wait
 from multiprocessing.context import SpawnContext
@@ -51,7 +51,6 @@ if TYPE_CHECKING:
 
 LEAST_INPUTS = 10
 MOST_UNNOTICED = 0.2
-SHOWN = 4
 LOG_TAIL = 1500
 SPAWN = SpawnContext()
 
@@ -221,20 +220,22 @@ def judge_faults(
     if not silent and len(missed) <= max(1, MOST_UNNOTICED * len(small)):
         return None
     missed.sort(key=lambda pair: (pair[0].kind is not faults.Kind.RAISE, pair[1].line))
-    examples = "; ".join(f"line {r.line}: {r.text}" for _, r in missed[:SHOWN])
+    listed = "".join(f"\n  line {r.line}: {r.text}" for _, r in missed)
     return (
-        f"the tests miss {len(missed)} of {len(small)} faults in `{target.name}` ({examples}). "
-        "Test that behavior, or delete code that changes nothing"
+        f"the tests miss {len(missed)} of {len(small)} faults in `{target.name}`. "
+        f"Test that behavior, or delete code that changes nothing:{listed}"
     )
 
 
-def judge(plan: Plan, outcome: Outcome, promises: errors.Promises) -> list[Finding]:
-    """Turn the results into findings."""
+def judge(plan: Plan, mine: set[int], outcome: Outcome, promises: errors.Promises) -> list[Finding]:
+    """Turn the results into findings about the functions of this shard."""
     found: list[Finding] = []
     number = 0
-    for (target, planned), fact in zip(plan, outcome.facts, strict=True):
-        tried = [(f, outcome.results[number + n]) for n, f in enumerate(planned)]
-        number += len(planned)
+    for place, ((target, planned), fact) in enumerate(zip(plan, outcome.facts, strict=True)):
+        first, number = number, number + len(planned)
+        if place not in mine:
+            continue
+        tried = [(f, outcome.results[first + n]) for n, f in enumerate(planned)]
 
         def report(rule: str, message: str, where: faults.Target = target) -> None:
             found.append(Finding(where.path, where.line, rule, message))
@@ -281,48 +282,61 @@ def written(root: Path, tests: Iterable[str]) -> set[str]:
 # --- Running ----------------------------------------------------------------------------------
 
 
+def read_shard(text: str) -> tuple[int, int]:
+    """Read `K/N`, where K lies in 1 to N."""
+    place, slash, count = text.partition("/")
+    if not (slash and place.isdecimal() and count.isdecimal() and 1 <= int(place) <= int(count)):
+        raise argparse.ArgumentTypeError(f"{text} is not K/N with K from 1 to N")
+    return int(place), int(count)
+
+
+def share_of(plan: Plan, place: int, count: int) -> set[int]:
+    """Choose the functions of one shard, so that all shards have about as many faults.
+
+    The functions with the most faults go first, each to the shard with the fewest so far. Every
+    shard works this out by itself, so the same plan has to give the same answer.
+    """
+    loads = [0] * count
+    mine: set[int] = set()
+    for number in sorted(range(len(plan)), key=lambda n: -len(plan[n][1])):
+        shard = loads.index(min(loads))
+        loads[shard] += len(plan[number][1])
+        if shard == place - 1:
+            mine.add(number)
+    return mine
+
+
 def check(root: Path, given: argparse.Namespace) -> list[Finding]:
     """Check the functions of a repository, print what was tried and return the findings."""
     changed = scope.changed_paths(root, given.since)
     chosen = scope.scope(root, changed)
     chosen.tests[:] = [t for t in chosen.tests if Path(t).name.startswith("test_")]
     plan = faults.plan(root, chosen.sources)
-    count = sum(len(planned) for _, planned in plan)
     if not plan:
         if changed is None:
             raise CannotJudgeError("there are no functions to check")
         print("no function is affected by the change")
         return []
     begun = time.monotonic()
+    mine = share_of(plan, *given.shard)
+    owners = [place for place, (_, planned) in enumerate(plan) for _ in planned]
+    numbers = [number for number, place in enumerate(owners) if place in mine]
     if chosen.tests:
-        numbers = list(range(count))
         job = worker.Job(root, chosen.sources, chosen.tests, numbers, Path(), given.patience)
-        outcome = run(job, max(1, min(given.jobs, count)))
+        outcome = run(job, max(1, min(given.jobs, len(numbers))))
     else:
         outcome = Outcome([worker.Fact() for _ in plan])
-        outcome.results = {n: worker.Result(n) for n in range(count)}
+        outcome.results = {n: worker.Result(n) for n in numbers}
     if missing := sorted(written(root, chosen.tests) - outcome.ran):
         raise CannotJudgeError(f"these tests are written but never run: {', '.join(missing)}")
-    if given.verbose:
-        list_unnoticed(plan, outcome)
+    unnoticed = sum(not result.caught for result in outcome.results.values())
+    place, shards = given.shard
     print(
-        f"{len(plan)} functions, {count} faults, {len(outcome.ran)} tests: "
+        f"shard {place}/{shards}: {len(mine)} of {len(plan)} functions, "
+        f"{len(numbers)} of {len(owners)} faults, {unnoticed} unnoticed, {len(outcome.ran)} tests: "
         f"{time.monotonic() - begun:.1f}s (the tests alone take {outcome.seconds:.1f}s)"
     )
-    return judge(plan, outcome, errors.Promises(root, chosen.sources))
-
-
-def list_unnoticed(plan: Plan, outcome: Outcome) -> None:
-    """Print every fault that no test noticed."""
-    every = [fault for _, planned in plan for fault in planned]
-    by_target: defaultdict[str, list[str]] = defaultdict(list)
-    for number, fault in enumerate(every):
-        result = outcome.results[number]
-        if not result.caught:
-            where = f"{fault.target.path}:{result.line}"
-            by_target[fault.target.name].append(f"  {where}: {result.text}")
-    for name, lines in by_target.items():
-        print("\n".join([f"unnoticed in `{name}`:", *lines]))
+    return judge(plan, mine, outcome, errors.Promises(root, chosen.sources))
 
 
 def main(arguments: list[str]) -> int:
@@ -332,7 +346,9 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--since", default="")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--patience", type=float, default=5.0)
-    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--shard", type=read_shard, default=(1, 1))
+    # It does nothing. `ci.yml` passes it until the owner splits that job into shards.
+    parser.add_argument("--verbose", action="store_true", help=argparse.SUPPRESS)
     given = parser.parse_args(arguments)
     try:
         found = check(Path(given.root).resolve(), given)

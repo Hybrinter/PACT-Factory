@@ -132,6 +132,12 @@ It also reports a function that is called again while still running (`RECUR`), a
 
 **What it checks:** the modules a change touches and the modules that import those directly, with the tests that import any of them. A change to shared settings, a `conftest.py` or the checkers themselves makes it check everything.
 
+**What it prints:** for a function that fails because of small faults, every fault that went unnoticed. A function that passes has none listed, only counted.
+
+**How it can be split:** `--shard K/N` judges one of N shares of the functions, so that N machines can work side by side. Together they find what one run finds, except that `STATE` depends on which faults share a process. Each still runs every selected test, because a test can reach a function that it does not import. More shards divide the faults, but not that preparation. If a shard takes over 15 minutes, add one; if over half of its time passes before the first fault, make the tests faster instead. A fault that hangs costs its time limit and a new preparation, so write a quick test that notices it.
+
+**What would make it faster but lose findings (tested):** judging fewer functions when only a test changed, stopping once the verdict on a function is certain, running only the tests that reach a changed line, sharing what the tests did between processes, and looking for `RECUR` only up to the test function.
+
 **What it does not see:** module-level constants, functions kept in a table as a `lambda`, and answers that a module remembers in a dictionary of its own. Answers remembered with `functools.cache` are cleared before each test.
 
 What it showed (tested):
