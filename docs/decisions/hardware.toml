@@ -61,13 +61,16 @@ revisit = "The mounting holes do not allow this angle, or 3 degrees is less than
 code = ["pact.flight.motion.limits.REFERENCE"]
 
 [HAR-006]
-title = "May the motor run for a whole encounter?"
-status = "open"
-date = 2026-12-28
-question = """
-Xeryon limits how long the vacuum version may run at once, and for which share of the time. Does
-slow tracking count in full? If so, what limits an encounter, and how long does the motor rest after
-it?"""
+title = "For now, the motor may run for a whole encounter"
+status = "provisional"
+date = 2027-01-01
+decision = """
+Until Xeryon answers, the design stays as it is: no limit of the motor ends an encounter or a stow.
+The time limit that the controller gets for the motor is not chosen yet."""
+why = """
+Xeryon allows the vacuum version 120 seconds at once and half of the time. It has not said whether
+slow tracking counts in full, or how long the motor has to rest."""
+revisit = "Xeryon says how its limits apply. The owner asks."
 
 [HAR-007]
 title = "The gimbal never turns faster than 5 degrees per second"
@@ -417,3 +420,12 @@ the station or from those of the facility, which are turned by 7.99 degrees agai
 why = """
 We assume true nadir in normal flight, so that the truss begins at a gimbal angle of about 86
 degrees. From the station's axes it would be 94, which the cameras never see."""
+
+[HAR-038]
+title = "Which line connects the gimbal's controller, and how fast is it?"
+status = "open"
+date = 2027-01-01
+question = """
+The code uses 115,200 baud, the highest rate over USB. HAR-021 plans the serial line of the
+controller, which takes at most 76,800. Which one will the real controller use?"""
+why = "With the wrong rate, the payload cannot talk to the controller, so it cannot stow."
