@@ -434,13 +434,14 @@ unit = "none"
 reason = "With the base plate at the bottom, as on a bench, that is the top of the stowed lenses."
 revisit = "The finished cover is measured."
 
-[lens_cover.blocks_from]
-value = 74
+[lens_cover.blocks_below]
+value = 16
 unit = "deg"
 source = "computed: gap and edge above, apertures, and the CAD in the thermal model"
 reason = """
-Off nadir, where half of the light is gone. The color image begins to dim at 62 and is nearly dark
-at 82, the infrared one at 70 and 76. With the lower edge of the CAD, all come about 8 later."""
+The gimbal angle where half of the light is gone. Towards the stow, the color image begins to dim at
+28 and is nearly dark at 8, the infrared one at 20 and 14. With the lower edge of the CAD, all are
+about 8 smaller."""
 revisit = "The finished cover is measured."
 
 [camera_harness]
@@ -635,7 +636,7 @@ max = 90
 unit = "deg"
 source = "owner: answer of 2026-12-29"
 date = 2026-12-29
-reason = "Off nadir. What the gimbal reaches without touching a stop (HAR-019)."
+reason = "Gimbal angles. What the gimbal reaches without touching a stop (HAR-019)."
 revisit = "The angles at which the gimbal touches the built stops are measured."
 
 [stops.distance]
@@ -644,7 +645,7 @@ max = 0.5
 unit = "deg"
 source = "owner: answer of 2026-12-29"
 date = 2026-12-29
-reason = "How far beyond nadir and ram the gimbal rests against the foam. The foam decides it."
+reason = "How far beyond its travel the gimbal rests against the foam. The foam decides it."
 revisit = "The foam is chosen (HAR-025), and both angles are measured on the built stops."
 
 [stops.foam]

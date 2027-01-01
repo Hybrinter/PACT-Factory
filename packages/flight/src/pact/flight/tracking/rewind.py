@@ -52,9 +52,9 @@ def expected_smear(
     """Compute how far the ground moves across the image during an exposure.
 
     Args:
-        rate: How fast the gimbal turns; positive turns towards ram.
+        rate: How fast the gimbal turns; positive turns away from the stow.
         ground_rate: How fast the ground in the middle of the image passes, from `rate_towards`.
-            It is negative, so a rewind adds to it, and following the ground cancels it.
+            It is positive. A rewind turns against it, and following the ground cancels it.
         frame: The one in question.
 
     Returns:
@@ -66,7 +66,7 @@ def expected_smear(
 def rewind_rate(
     ground_rate: RadiansPerSecond, frames: tuple[PlannedFrame, ...], settings: TrackingSettings
 ) -> RadiansPerSecond:
-    """Find the highest speed at which the next frames stay sharp enough.
+    """Find the fastest turn back at which the next frames stay sharp enough.
 
     Args:
         ground_rate: As for `expected_smear`, at the present angle. It gets slower on the way, so
@@ -75,9 +75,10 @@ def rewind_rate(
         settings: The two speeds of a rewind, the largest smear and the error of the motor.
 
     Returns:
-        A speed from `slowest_rewind` to `fastest_rewind`. In between, no frame smears by more than
-        `largest_smear`, even if the motor turns faster than told by `speed_error`. At
-        `slowest_rewind` frames may smear more (TRK-014).
+        A negative rate, as a rewind turns towards the stow. Its speed lies from `slowest_rewind` to
+        `fastest_rewind`. In between, no frame smears by more than `largest_smear`, even if the
+        motor turns faster than told by `speed_error`. At `slowest_rewind` frames may smear more
+        (TRK-014).
 
     Raises:
         ValueError: If there is no frame, or one has no positive exposure and focal length.
@@ -89,12 +90,12 @@ def rewind_rate(
     sharp = min(
         Radians(settings.largest_smear / frame.focal_length) / frame.exposure for frame in frames
     )
-    allowed = (sharp + ground_rate) / (1 + settings.speed_error)
-    return min(max(allowed, settings.slowest_rewind), settings.fastest_rewind)
+    allowed = (sharp - ground_rate) / (1 + settings.speed_error)
+    return -min(max(allowed, settings.slowest_rewind), settings.fastest_rewind)
 
 
 def rewind_request(
-    off_nadir_angle: Radians,
+    gimbal_angle: Radians,
     measured_at_uptime: Seconds,
     rate: RadiansPerSecond,
     lifetime: Seconds,
@@ -105,17 +106,17 @@ def rewind_request(
     hurry to catch up, and the images would smear.
 
     Args:
-        off_nadir_angle: As the encoder measured it.
+        gimbal_angle: As the encoder measured it.
         measured_at_uptime: When it did.
         rate: From `rewind_rate`.
         lifetime: How long after the measurement the request still counts.
 
     Returns:
-        A request that starts at the measured angle and moves towards ram. It does not know where
-        the rewind ends: at the entry angle, search mode takes over.
+        A request that starts at the measured angle and moves towards the stow. It does not know
+        where the rewind ends: at the entry angle, search mode takes over.
     """
     return PointingRequest(
-        off_nadir_angle=off_nadir_angle,
+        gimbal_angle=gimbal_angle,
         rate=rate,
         valid_at_uptime=measured_at_uptime,
         expires_at_uptime=measured_at_uptime + lifetime,

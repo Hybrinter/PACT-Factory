@@ -18,7 +18,7 @@ from pact.common.settings_file import Purpose, SettingsFile, make_card, read_car
 BOOK = (Path(__file__).parents[3] / "config/flight.json").read_bytes()
 TINY = 1e-9
 RIGHT_ANGLE = math.pi / 2
-EXIT, ENTRY = math.radians(5), math.radians(45)
+EXIT, ENTRY = math.radians(85), math.radians(45)
 SLOWEST, FASTEST = math.radians(1), math.radians(2)
 VALUES: dict[str, object] = {
     "calibration.name": "no-calibration",
@@ -192,14 +192,14 @@ def test_every_angle_arrives_where_it_belongs() -> None:
     settings = bench(
         changed(
             tracking__entry_angle=math.radians(40),
-            tracking__exit_angle=math.radians(4),
+            tracking__exit_angle=math.radians(84),
             tracking__fastest_rewind=math.radians(3),
             tracking__slowest_rewind=math.radians(0.5),
         )
     ).tracking
     angles = (settings.entry_angle, settings.exit_angle)
     rates = (settings.fastest_rewind, settings.slowest_rewind)
-    assert [math.degrees(a) for a in angles] == pytest.approx([40, 4])
+    assert [math.degrees(a) for a in angles] == pytest.approx([40, 84])
     assert [math.degrees(rate) for rate in rates] == pytest.approx([3, 0.5])
 
 
@@ -226,8 +226,16 @@ def test_a_digest_has_64_digits(digest: str) -> None:
         ("detection__score_threshold", (0, 1), (-TINY, 1 + TINY)),
         ("detection__smallest_plume", (1,), (0,)),
         ("detection__tile_overlap", (0,), (-1,)),
-        ("tracking__entry_angle", (EXIT + TINY, RIGHT_ANGLE), (EXIT, RIGHT_ANGLE + TINY)),
-        ("tracking__exit_angle", (0, ENTRY - TINY), (-TINY, ENTRY)),
+        (
+            "tracking__entry_angle",
+            (RIGHT_ANGLE - EXIT + TINY, RIGHT_ANGLE),
+            (0, RIGHT_ANGLE + TINY),
+        ),
+        (
+            "tracking__exit_angle",
+            (RIGHT_ANGLE - ENTRY + TINY, RIGHT_ANGLE),
+            (0, RIGHT_ANGLE + TINY),
+        ),
         ("tracking__earliest_confirmation", (0, 5 - TINY), (-TINY, 5)),
         ("tracking__confirmation_time", (0.8 + TINY,), (0.8,)),
         ("tracking__confirmation_distance", (TINY,), (0,)),

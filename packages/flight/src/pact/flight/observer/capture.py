@@ -51,7 +51,7 @@ def angle_during(reports: tuple[MotionReport, ...], taken_at_uptime: Seconds) ->
         taken_at_uptime: The middle of the exposure, since the computer started.
 
     Returns:
-        The off-nadir angle between the two nearest reports, or nothing if there is no report on
+        The gimbal angle between the two nearest reports, or nothing if there is no report on
         each side or one of them has no angle.
     """
     raise NotImplementedError
@@ -63,7 +63,7 @@ def examine(
     *,
     image_id: str,
     encounter_id: str | None,
-    off_nadir_angle: Radians | None,
+    gimbal_angle: Radians | None,
 ) -> ImageRecord:
     """Calibrate and align a pair, judge its quality and look for plumes.
 
@@ -72,7 +72,7 @@ def examine(
         examiner: What to judge it with.
         image_id: One that no other pair has had.
         encounter_id: The encounter under way, or nothing in search and rewind mode.
-        off_nadir_angle: From `angle_during`.
+        gimbal_angle: From `angle_during`.
 
     Returns:
         What was found. An image without plumes gets a record as well.

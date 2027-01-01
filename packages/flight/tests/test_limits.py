@@ -21,8 +21,8 @@ from pact.flight.motion.limits import (
 )
 
 INVENTED = Limits(
-    lowest=Radians(math.radians(2)),
-    highest=Radians(math.radians(90)),
+    lowest=Radians(0.0),
+    highest=Radians(math.radians(88)),
     tolerance=Radians(math.radians(0.1)),
     braking_time=Seconds(0.25),
     longest_search=Seconds(100.0),
@@ -50,7 +50,7 @@ def made(field: str, value: float) -> Limits:
 
 
 def limited(target: float, angle: float, highest_rate: RadiansPerSecond = OBSERVING_RATE) -> Move:
-    wanted = Move(off_nadir_angle=Radians(math.radians(target)), rate=FAST)
+    wanted = Move(gimbal_angle=Radians(math.radians(target)), rate=FAST)
     move = limit_move(wanted, Radians(math.radians(angle)), highest_rate, INVENTED)
     assert move is not None
     return move
@@ -113,10 +113,10 @@ def furthest_stop(
             read = Radians(angles[-1 - stage.reading_age])
             is_reversal = tick < ticks / 2 and stage.reversals > 0 and count % stage.reversals == 0
             target = limits.lowest if is_reversal else limits.highest
-            wanted = Move(off_nadir_angle=target, rate=highest_rate)
+            wanted = Move(gimbal_angle=target, rate=highest_rate)
             move = limit_move(wanted, read, highest_rate, limits)
             assert move is not None
-            way = math.copysign(stage.speed_error, float(move.off_nadir_angle - read))
+            way = math.copysign(stage.speed_error, float(move.gimbal_angle - read))
             ordered = driver_rate(move.rate) * way
             next_step += stage.steps[count % len(stage.steps)]
             count += 1
@@ -176,27 +176,27 @@ def test_the_highest_rates_are_those_that_the_owner_was_shown() -> None:
 
 
 @pytest.mark.parametrize(
-    ("angle", "expected"), [(90, 0.1), (89.9, 0.2), (88, 2.1), (87, 3), (45, 3), (2, 0.1), (3, 1.1)]
+    ("angle", "expected"), [(0, 0.1), (0.1, 0.2), (2, 2.1), (3, 3), (45, 3), (88, 0.1), (87, 1.1)]
 )
 def test_the_rate_falls_towards_both_ends(angle: float, expected: float) -> None:
     assert math.degrees(limited(60, angle).rate) == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("angle", [90.001, 95, 400, 1.999, 0, -5])
-@pytest.mark.parametrize("target", [0, 45, 100])
+@pytest.mark.parametrize("angle", [-0.001, -5, -310, 88.001, 90, 95])
+@pytest.mark.parametrize("target", [-10, 45, 90])
 def test_outside_the_range_the_gimbal_creeps_back(angle: float, target: float) -> None:
     move = limited(target, angle)
     assert math.degrees(move.rate) == pytest.approx(0.1)
-    assert INVENTED.lowest <= move.off_nadir_angle <= INVENTED.highest
+    assert INVENTED.lowest <= move.gimbal_angle <= INVENTED.highest
 
 
 @given(st.floats(allow_nan=False, allow_infinity=False), st.floats(-10, 100))
 def test_a_target_changes_only_if_it_is_outside_the_range(target: float, angle: float) -> None:
-    wanted = Move(off_nadir_angle=Radians(target), rate=FAST)
+    wanted = Move(gimbal_angle=Radians(target), rate=FAST)
     move = limit_move(wanted, Radians(math.radians(angle)), STOW_RATE, INVENTED)
     assert move is not None
     nearest = sorted((float(INVENTED.lowest), target, float(INVENTED.highest)))[1]
-    assert float(move.off_nadir_angle) == nearest
+    assert float(move.gimbal_angle) == nearest
     assert 0 < float(move.rate) <= float(STOW_RATE)
 
 
@@ -211,7 +211,7 @@ def test_a_target_changes_only_if_it_is_outside_the_range(target: float, angle: 
 def test_only_usable_numbers_lead_to_a_movement(
     target: float, angle: float, rate: float, highest_rate: float
 ) -> None:
-    wanted = Move(off_nadir_angle=Radians(target), rate=RadiansPerSecond(rate))
+    wanted = Move(gimbal_angle=Radians(target), rate=RadiansPerSecond(rate))
     move = limit_move(wanted, Radians(angle), RadiansPerSecond(highest_rate), INVENTED)
     is_usable = all(math.isfinite(number) for number in (target, angle, rate, highest_rate))
     if is_usable and rate > 0 and highest_rate > 0:

@@ -47,9 +47,9 @@ title = "An encounter ends at the exit angle or when its plumes are lost"
 status = "settled"
 date = 2026-12-27
 decision = """
-Tracking mode starts with the first detection. It ends about 5 degrees off nadir, or earlier if all
-plumes are lost, or if no other image confirms the first within 5 seconds. Rewind mode follows. If
-it finds a plume, the next encounter starts at once, without finishing the rewind."""
+Tracking mode starts with the first detection. It ends at a gimbal angle of 85 degrees, or earlier
+if all plumes are lost, or if no other image confirms the first within 5 seconds. Rewind mode
+follows. If it finds a plume, the next encounter starts at once, without finishing the rewind."""
 why = """
 Plumes can follow each other quickly, and waiting for the rewind would miss some. Without the 5
 seconds, a false first detection cost half of the simulated passes."""
@@ -225,9 +225,9 @@ title = "Should the cameras look further ahead than 45 degrees?"
 status = "open"
 date = 2026-12-31
 question = """
-Nothing on the station blocks the view up to ram, and the lens cover takes light only from about 62
-degrees on. But the further ahead, the less ground detail a pixel shows. Up to which angle does the
-model still find plumes?"""
+Nothing on the station blocks the view up to ram, and the lens cover takes light only below a gimbal
+angle of about 28 degrees. But the further ahead, the less ground detail a pixel shows. Up to which
+angle does the model still find plumes?"""
 why = "Looking further ahead gives more time for each plume."
 
 [TRK-021]
@@ -274,3 +274,32 @@ question = """
 The station normally flies 3.5 degrees to port, and flew 7.5 and 9.5 to port for days in 2026. Tail
 first is 180. Where between them does a stow begin (TRK-016), and when does observing start
 again?"""
+
+[TRK-026]
+title = "The gimbal has angles of its own, which count from the stow"
+status = "settled"
+date = 2026-12-31
+decision = """
+A gimbal angle belongs to the experiment: 0 in the stow, and 90 degrees fully back, straight down on
+the experiment's own axes. An off-nadir angle counts from true nadir. The attitude of the station
+and the turn of the mount connect the two."""
+why = """
+The pitch of the station changes, and the gimbal does not feel it. One name for both angles hid
+errors as large as the pitch."""
+code = ["pact.flight.tracking.geometry.gimbal_angle_at"]
+
+[TRK-027]
+title = "The entry angle counts from true nadir, the exit angle from the stow"
+status = "settled"
+date = 2026-12-31
+decision = """
+Search mode always looks ahead at the same angle off nadir, so the gimbal turns when the attitude
+changes. The exit angle is a fixed gimbal angle: the range of the gimbal and the parts of the
+station in its view do not move with the attitude."""
+why = """
+The payload gets the attitude (TRK-018), so it can correct the pitch. Uncorrected, 1 degree moves
+the view by 16 km at 45 degrees off nadir."""
+code = [
+    "pact.common.contracts.configuration.TrackingSettings",
+    "pact.flight.tracking.geometry.gimbal_angle_at",
+]

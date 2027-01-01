@@ -22,18 +22,18 @@ from pact.flight.motion.stow import plan_stow
 from pact.flight.motion.watch import FaultLimits, Order
 
 LIMITS = Limits(
-    lowest=Radians(math.radians(2)),
-    highest=Radians(math.radians(90)),
+    lowest=Radians(0.0),
+    highest=Radians(math.radians(88)),
     tolerance=Radians(math.radians(0.1)),
     braking_time=Seconds(0.25),
     longest_search=Seconds(100.0),
 )
 FAULT_LIMITS = FaultLimits(longest_silence=Seconds(1.0), largest_drift=Radians(0.01))
 SLOW = RadiansPerSecond(math.radians(1))
-MOVE = Move(off_nadir_angle=Radians(1.0), rate=SLOW)
+MOVE = Move(gimbal_angle=Radians(1.0), rate=SLOW)
 STOWING = Situation(
     mode=Mode.STOW,
-    target=LIMITS.highest,
+    target=LIMITS.lowest,
     may_search=True,
     search=Order.FIND_REFERENCE,
     has_answer=True,
@@ -73,8 +73,8 @@ class Listener(Gimbal):
         return self.motor
 
     @override
-    def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
-        self.moves.append(Move(off_nadir_angle=off_nadir_angle, rate=rate))
+    def move(self, gimbal_angle: Radians, rate: RadiansPerSecond) -> None:
+        self.moves.append(Move(gimbal_angle=gimbal_angle, rate=rate))
         self._hear("move")
 
     @override
@@ -121,7 +121,7 @@ def test_the_gimbal_is_told_to_stop_wherever_it_has_to_rest(
 def test_a_movement_is_limited(angle: Radians, target: Radians) -> None:
     assert decide(replace(STOWING, angle=angle), LIMITS) == plan_stow(angle, LIMITS)
     diagnosis = replace(STOWING, mode=Mode.DIAGNOSIS, angle=angle, target=target)
-    wanted = Move(off_nadir_angle=target, rate=SLOW)
+    wanted = Move(gimbal_angle=target, rate=SLOW)
     assert decide(diagnosis, LIMITS) == limit_move(wanted, angle, SLOW, LIMITS)
     assert decide(replace(diagnosis, target=None), LIMITS) is Order.STOP
 
@@ -156,14 +156,14 @@ def test_a_search_that_has_to_turn_the_other_way_is_ordered_anew() -> None:
 
 @given(angles, st.floats(0.001, 0.05))
 def test_the_gimbal_hears_exactly_the_order(angle: Radians, rate: float) -> None:
-    move = Move(off_nadir_angle=angle, rate=RadiansPerSecond(rate))
+    move = Move(gimbal_angle=angle, rate=RadiansPerSecond(rate))
     words = {
         move: ["move"],
         Order.STOP: ["stop"],
         Order.FIND_REFERENCE: ["search"],
         Order.LOOK_BACK: ["search"],
     }
-    rates = {Order.FIND_REFERENCE: [SLOW], Order.LOOK_BACK: [SLOW * -1]}
+    rates = {Order.FIND_REFERENCE: [SLOW * -1], Order.LOOK_BACK: [SLOW]}
     for order in (move, *Order):
         gimbal = Listener()
         carry_out(gimbal, order)

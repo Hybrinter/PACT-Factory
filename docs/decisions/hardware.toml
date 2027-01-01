@@ -48,15 +48,15 @@ revisit = "Xeryon grants a license and fixes these faults."
 code = ["pact.flight.drivers.xdc"]
 
 [HAR-005]
-title = "The reference mark lies at 87 degrees off nadir"
+title = "The reference mark lies at a gimbal angle of 3 degrees"
 status = "provisional"
 date = 2026-12-28
 decision = """
 The mark is fixed on the stage, once per turn. Measure where it is first, then mount the payload so
-that the mark passes 3 degrees before the cameras face ram, between the two hard stops."""
+that the mark passes 3 degrees before the stow, between the two hard stops."""
 why = """
-A search towards ram then finds it from almost any angle without contact, and one from the stow
-towards nadir too (SAF-009). Outside the stops, it could never be found."""
+A search towards the stow then finds it from almost any angle without contact, and one that turns
+away from the stow too (SAF-009). Outside the stops, it could never be found."""
 revisit = "The mounting holes do not allow this angle, or 3 degrees is less than the tolerances."
 code = ["pact.flight.motion.limits.REFERENCE"]
 
@@ -209,15 +209,15 @@ all. Heaters need power, and a small battery is too weak. Do insulation and the 
 suffice, or must we test each part?"""
 
 [HAR-019]
-title = "The hard stops lie slightly beyond nadir and ram"
+title = "The hard stops lie slightly beyond the range of the gimbal"
 status = "provisional"
 date = 2026-12-29
 decision = """
-Foam cushions both. The gimbal would come to rest against it at most about 0.5 degrees beyond nadir
-or ram, depending on the foam (HAR-025). Movements still end within 0 to 90 degrees, so a stow does
-not push against a stop."""
+The range is a gimbal angle of 0 to 90 degrees. Foam cushions both stops, and the gimbal would come
+to rest against it at most about 0.5 degrees beyond the range, depending on the foam (HAR-025).
+Movements still end within the range, so a stow does not push against a stop."""
 why = """
-Foam that began before 90 degrees could keep a stow from ending. The motor would then push on until
+Foam that began before the stow could keep a stow from ending. The motor would then push on until
 it switches itself off. Only the search for the reference mark may touch a stop (SAF-009)."""
 revisit = "The foam is chosen, or the built stops are measured."
 code = ["pact.flight.motion.limits.Limits"]
@@ -293,8 +293,8 @@ question = """
 Both stops get foam, so that the gimbal meets them gently. Which type, how thick and how fixed? It
 must not outgas onto the lenses, must stay soft in the cold, and must not wear or crumble."""
 why = """
-How far it gives decides how far beyond nadir and ram the stops are built (HAR-019). The gap has to
-stay larger than the gimbal's overshoot."""
+How far it gives decides how far beyond the gimbal's range the stops are built (HAR-019). The gap
+has to stay larger than the gimbal's overshoot."""
 
 [HAR-026]
 title = "How is camera power kept off the Jetson's USB ports?"
@@ -406,3 +406,14 @@ date = 2026-12-31
 question = """
 The port arrays may pass at the port edge of the images. Depending on the beta angle, reflected
 sunlight reaches the lenses. How often does each happen, and must the software notice it?"""
+
+[HAR-037]
+title = "From which direction does the view plot count its angles?"
+status = "open"
+date = 2026-12-31
+question = """
+It shows what stands in the view at site 3. Do its angles count from true nadir, from the axes of
+the station or from those of the facility, which are turned by 7.99 degrees against them?"""
+why = """
+We assume true nadir in normal flight, so that the truss begins at a gimbal angle of about 86
+degrees. From the station's axes it would be 94, which the cameras never see."""

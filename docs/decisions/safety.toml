@@ -11,10 +11,12 @@ why = """
 Power may have been cut for an EVA. The cost is that every outage needs the ground."""
 
 [SAF-003]
-title = "Stow is 90 degrees off nadir, facing ram"
+title = "Stow is the gimbal angle 0, facing forward"
 status = "settled"
 date = 2026-12-26
-decision = "Stow turns the cameras to 90 degrees off nadir, the direction of flight."
+decision = """
+Stow turns the cameras to the gimbal angle 0. There they face the front of the experiment, which is
+ram when it flies level."""
 why = """
 The lenses rest there in the launch lock. It is also the end of the allowed range, so the motion
 has to stop there without hitting the hard stop."""
@@ -80,9 +82,9 @@ title = "The search for the reference mark avoids the hard stops"
 status = "provisional"
 date = 2026-12-28
 decision = """
-It turns towards ram, but if the last known angle was near the mark, beyond it or is missing, first
-5 degrees towards nadir. It may touch a hard stop: then it pushes briefly and turns back. It ends at
-the mark, or when the motor's time limit runs out."""
+It turns towards the stow, but if the last known angle was near the mark, beyond it or is missing,
+first 5 degrees away from it. It may touch a hard stop: then it pushes briefly and turns back. It
+ends at the mark, or when the motor's time limit runs out."""
 why = """
 A stowed gimbal then finds the mark without contact. If the old angle was wrong, the search takes
 about 10 seconds longer or touches a stop once, at 1 degree per second and below a millionth of a
@@ -182,8 +184,8 @@ From safe mode, an order starts checks of devices, drives, files and processes. 
 not known, the gimbal searches for its reference mark. It ends in safe mode after 2 minutes at most.
 Observing and diagnosis need one after every start, a stow and standby do not."""
 why = """
-After a power cut only a movement can find the position, so the ground has to order it. From nadir
-the search takes 87 seconds. A stow for an EVA must not wait for the other checks."""
+After a power cut only a movement can find the position, so the ground has to order it. From 90
+degrees the search takes 87 seconds. A stow for an EVA must not wait for the other checks."""
 
 [SAF-019]
 title = "Diagnosis takes one small step per order"
@@ -246,7 +248,7 @@ title = "A stow that takes 5 minutes has failed"
 status = "settled"
 date = 2026-12-28
 decision = """
-If the cameras do not face ram 5 minutes after the order, the gimbal stops, the payload lists a
+If the cameras are not at the stow 5 minutes after the order, the gimbal stops, the payload lists a
 fault of the gimbal and enters safe mode. The ground can order the stow again."""
 why = """
 A stow takes about 45 seconds, and with a long search for the reference mark about 3 minutes.

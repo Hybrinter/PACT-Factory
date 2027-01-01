@@ -24,13 +24,13 @@ from pact.flight.motion.task import (
 from pact.flight.motion.watch import Order
 
 LIMITS = Limits(
-    lowest=Radians(math.radians(2)),
-    highest=Radians(math.radians(90)),
+    lowest=Radians(0.0),
+    highest=Radians(math.radians(88)),
     tolerance=Radians(0.005),
     braking_time=Seconds(0.25),
     longest_search=Seconds(100.0),
 )
-MOVE = SlowMove(off_nadir_angle=Radians(1.0))
+MOVE = SlowMove(gimbal_angle=Radians(1.0))
 STEPS: tuple[DiagnosisStep, ...] = (MOVE, FindReference(), TakeRawImages(count=2))
 CASES: tuple[tuple[Mode, DiagnosisStep | None], ...] = (
     *((mode, None) for mode in Mode if mode is not Mode.DIAGNOSIS),
@@ -67,8 +67,8 @@ def test_only_a_stow_and_a_slow_movement_have_a_target(
 ) -> None:
     mode, step = case
     if isinstance(step, SlowMove):
-        step = SlowMove(off_nadir_angle=Radians(angle))
-    wanted = {Mode.STOW: LIMITS.highest}.get(mode)
+        step = SlowMove(gimbal_angle=Radians(angle))
+    wanted = {Mode.STOW: LIMITS.lowest}.get(mode)
     if isinstance(step, SlowMove):
         wanted = Radians(angle)
     assert target_of(state_in(mode, step), LIMITS) == wanted
@@ -159,14 +159,14 @@ def test_a_new_task_has_done_nothing(*, must_clear: bool, digest: str | None) ->
     assert (task.must_clear, task.settings_digest) == (must_clear, digest)
 
 
-@given(st.floats(0, 100), st.floats(0, 100))
+@given(st.floats(-10, 90), st.floats(0, 100))
 def test_a_search_looks_back_for_5_seconds_unless_the_mark_lies_ahead(
     degrees: float, passed: float
 ) -> None:
     angle, now = Radians(math.radians(degrees)), Seconds(7.0)
     began = replace(FRESH, search_since=now)
-    first = Order.FIND_REFERENCE if degrees < 85.99 else Order.LOOK_BACK
-    if not 85.99 <= degrees <= 86.01:
+    first = Order.FIND_REFERENCE if degrees > 4.01 else Order.LOOK_BACK
+    if not 3.99 <= degrees <= 4.01:
         assert which_search(FRESH, angle, now) is first
         later = which_search(began, angle, now + Seconds(passed))
         if not 4.99 <= passed <= 5.01:

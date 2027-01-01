@@ -14,14 +14,14 @@ class PointingRequest:
     """The observer asks `motion` to turn the cameras. Only the newest request counts.
 
     Attributes:
-        off_nadir_angle: Where to point at `valid_at_uptime`.
-        rate: How fast the target moves from there; positive leads towards ram.
+        gimbal_angle: Where to point at `valid_at_uptime`.
+        rate: How fast the target moves from there; positive leads away from the stow.
         valid_at_uptime: The moment that the angle is meant for.
         expires_at_uptime: When `motion` stops the gimbal unless a newer request has arrived, so
             that a hung observer cannot keep it moving.
     """
 
-    off_nadir_angle: Radians
+    gimbal_angle: Radians
     rate: RadiansPerSecond
     valid_at_uptime: Seconds
     expires_at_uptime: Seconds
@@ -178,10 +178,10 @@ class LastAngle:
     this message, `motion` begins as if the gimbal were stowed.
 
     Attributes:
-        off_nadir_angle: The newest that the courier saved, perhaps from before a power cut.
+        gimbal_angle: The newest that the courier saved, perhaps from before a power cut.
     """
 
-    off_nadir_angle: Radians
+    gimbal_angle: Radians
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -198,10 +198,10 @@ class MotionReport:
         mode: What the payload may do now.
         mode_order: The number of the order that began the mode, or nothing if none did.
         step: What to do in a diagnosis; nothing in the other modes.
-        off_nadir_angle: Where the gimbal pointed then, or nothing if it had no reference yet.
-        rate: How fast that changed; positive turns towards ram.
-        is_stowed: Whether the cameras face ram and have stopped turning. False if the gimbal did
-            not answer just now, as nobody can know then.
+        gimbal_angle: Where the gimbal pointed then, or nothing if it had no reference yet.
+        rate: How fast that changed; positive turns away from the stow.
+        is_stowed: Whether the cameras are at the angle of the stow and have stopped turning. False
+            if the gimbal did not answer just now, as nobody can know then.
         is_initialized: Whether an initialization has been completed since the start.
         settings_digest: That of the settings card that `motion` uses, or nothing if it has none.
         contact_time_left: How long until the deadman timer runs out; 0 once it has.
@@ -218,7 +218,7 @@ class MotionReport:
     mode: Mode
     mode_order: int | None
     step: DiagnosisStep | None
-    off_nadir_angle: Radians | None
+    gimbal_angle: Radians | None
     rate: RadiansPerSecond
     is_stowed: bool
     is_initialized: bool

@@ -80,11 +80,11 @@ def target_of(state: ModeState, limits: Limits) -> Radians | None:
         limits: Those of the gimbal.
 
     Returns:
-        An off-nadir angle, or nothing if the mode has no such movement. A search has no target.
+        A gimbal angle, or nothing if the mode has no such movement. A search has no target.
     """
     if state.mode is Mode.STOW:
-        return limits.highest
-    return state.step.off_nadir_angle if isinstance(state.step, SlowMove) else None
+        return limits.lowest
+    return state.step.gimbal_angle if isinstance(state.step, SlowMove) else None
 
 
 def _searches(state: ModeState) -> bool:
@@ -119,16 +119,16 @@ def which_search(task: Task, last_angle: Radians | None, uptime: Seconds) -> Ord
 
     Args:
         task: Of the present mode.
-        last_angle: The last one that was known, off nadir, perhaps from before a power cut; or
-            nothing. It may be wrong, as a push can turn the cameras without power (SAF-026).
+        last_angle: The last one that was known, perhaps from before a power cut; or nothing. It
+            may be wrong, as a push can turn the cameras without power (SAF-026).
         uptime: The present, since the computer started.
 
     Returns:
         `LOOK_BACK` while the search is younger than 5 degrees take, if the mark is probably close
-        or lies towards nadir, as after a stow. Otherwise `FIND_REFERENCE`.
+        or lies further back, as after a stow. Otherwise `FIND_REFERENCE`.
     """
     began_at = uptime if task.search_since is None else task.search_since
-    is_beyond = last_angle is None or last_angle >= REFERENCE - NEAR_REFERENCE
+    is_beyond = last_angle is None or last_angle <= REFERENCE + NEAR_REFERENCE
     is_short = SEARCH_RATE * (uptime - began_at) < LOOK_BACK
     return Order.LOOK_BACK if is_beyond and is_short else Order.FIND_REFERENCE
 
@@ -144,7 +144,7 @@ def note_angles(
 
     Args:
         task: Of the present mode.
-        target: Where the movement ends, off nadir, or nothing if there is none.
+        target: Where the movement ends, or nothing if there is none.
         before: The angle of the answer before the newest, or nothing if it was not known.
         angle: The newest.
         limits: Those of the gimbal.

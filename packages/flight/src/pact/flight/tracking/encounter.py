@@ -66,7 +66,7 @@ def update_encounter(
 def is_over(
     encounter: Encounter,
     moment: Seconds,
-    off_nadir_angle: Radians,
+    gimbal_angle: Radians,
     settings: TrackingSettings,
 ) -> bool:
     """Decide when to change from tracking mode to rewind mode (TRK-005).
@@ -74,7 +74,7 @@ def is_over(
     Args:
         encounter: Up to date.
         moment: The present, in UTC.
-        off_nadir_angle: Where the gimbal points.
+        gimbal_angle: Where the gimbal points.
         settings: The exit angle, how long a first detection may stay unconfirmed, and how long
             plumes may stay undetected.
 

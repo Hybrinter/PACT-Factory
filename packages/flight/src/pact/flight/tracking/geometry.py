@@ -1,12 +1,18 @@
 """Lines of sight: from a pixel to a place on the ground, and from a place to a gimbal angle.
 
 The gimbal turns about one axis only, so it can follow a place along the track but not sideways.
+
+Gimbal angles count from the stow and belong to the experiment. Where they look depends on the
+attitude of the station, and on the mount, which lifts the front of the experiment (TRK-026).
 """
 
+import math
 from dataclasses import dataclass
 
-from pact.common.contracts.orbit import Position, StationState
+from pact.common.contracts.orbit import Attitude, Position, StationState
 from pact.common.contracts.units import Pixels, Radians, RadiansPerSecond
+
+MOUNT_PITCH_DEGREES = 7.99
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -24,8 +30,31 @@ class View:
     focal_length: Pixels
 
 
+def gimbal_angle_at(off_nadir_angle: Radians, attitude: Attitude) -> Radians:
+    """Work out how the gimbal has to turn to look ahead at an angle from true nadir (TRK-027).
+
+    Search mode waits at the entry angle, so the gimbal has to turn whenever the attitude changes.
+
+    Args:
+        off_nadir_angle: Between the line of sight and nadir, such as the entry angle.
+        attitude: The station's. The turn of the mount comes on top of it.
+
+    Returns:
+        The gimbal angle, 45 degrees for 45 if the experiment flies level. If the station is turned
+        far from that, it can lie anywhere in a full turn, so outside the gimbal's range. If the
+        station has rolled so far that no angle of the gimbal looks this close to nadir, it is the
+        one that looks closest.
+    """
+    w, x, y, z = attitude.w, attitude.x, attitude.y, attitude.z
+    forward, down = 2 * (x * z - w * y), 1 - 2 * (x * x + y * y)
+    closest = math.atan2(down, forward) + math.radians(MOUNT_PITCH_DEGREES)
+    level = math.cos(float(off_nadir_angle))
+    across = math.sqrt(max(0.0, forward * forward + down * down - level * level))
+    return Radians(math.remainder(closest - math.atan2(across, level), math.tau))
+
+
 def place_in_image(
-    row: Pixels, column: Pixels, station: StationState, off_nadir_angle: Radians, view: View
+    row: Pixels, column: Pixels, station: StationState, gimbal_angle: Radians, view: View
 ) -> Position | None:
     """Find what a pixel shows, assuming that it lies at sea level.
 
@@ -33,7 +62,7 @@ def place_in_image(
         row: Downwards from the upper edge.
         column: To the right from the left edge.
         station: At the moment of the exposure.
-        off_nadir_angle: Of the gimbal at the same moment.
+        gimbal_angle: Of the gimbal at the same moment.
         view: Of the image in question.
 
     Returns:
@@ -47,11 +76,11 @@ def angle_towards(place: Position, station: StationState) -> Radians:
 
     Args:
         place: On the ground.
-        station: At the moment in question.
+        station: At the moment in question. Its attitude counts.
 
     Returns:
-        The off-nadir angle. It can lie outside the gimbal's range, and is negative for a place
-        that is already behind the station.
+        The gimbal angle. It can lie outside the gimbal's range, as for a place that is already far
+        behind the station.
     """
     raise NotImplementedError
 
@@ -64,7 +93,7 @@ def rate_towards(place: Position, station: StationState) -> RadiansPerSecond:
         station: At the moment in question.
 
     Returns:
-        The change of `angle_towards`; negative while the station approaches and passes the place.
+        The change of `angle_towards`; positive while the station approaches and passes the place.
         It includes the turning of the Earth, which carries the place along.
     """
     raise NotImplementedError
@@ -78,8 +107,8 @@ def in_reach(
     Args:
         place: On the ground.
         station: At the moment in question.
-        lowest: The smallest off-nadir angle to follow to, which is the exit angle.
-        highest: The largest one that the gimbal may take.
+        lowest: The smallest gimbal angle that the gimbal may take.
+        highest: The largest one to follow to, which is the exit angle.
         view: Decides how far to the side a place may lie.
 
     Returns:

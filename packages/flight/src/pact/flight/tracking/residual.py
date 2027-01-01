@@ -14,7 +14,8 @@ class Residual:
     """What is left between the predicted and the true angle, along the track.
 
     Attributes:
-        offset: The true angle minus the predicted one; positive towards ram.
+        offset: The true angle minus the predicted one; positive if they are further
+            from the stow.
         drift: How fast the offset changes. An error in the station's pitch causes most of it.
         offset_uncertainty: One standard deviation.
         drift_uncertainty: One standard deviation.

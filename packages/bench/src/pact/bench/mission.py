@@ -44,7 +44,7 @@ class Scenario:
         scene: What there is to see.
         cameras: The simulated hardware.
         mechanics: Of the gimbal.
-        resting_angle: Where the gimbal truly is at the start, off nadir.
+        resting_angle: The gimbal angle at the start, as it truly is.
         link: Its quality.
         configuration: The settings on board.
         commands: What the ground will order.
@@ -75,7 +75,7 @@ class Observation:
     Attributes:
         elapsed: Since the start of the mission.
         mode: As `motion` reported it, or nothing while it is not running.
-        true_angle: The real off-nadir angle, whatever the encoder said.
+        true_angle: The real gimbal angle, whatever the encoder said.
         images_taken: How many matched pairs so far.
         stop_contacts: How often the gimbal hit a hard stop so far, except while searching for its
             reference.

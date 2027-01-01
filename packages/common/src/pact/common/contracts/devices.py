@@ -81,7 +81,7 @@ class Gimbal(Protocol):
         """Read the encoder.
 
         Returns:
-            The off-nadir angle, or nothing if no reference has been found since power came on.
+            The gimbal angle, or nothing if no reference has been found since power came on.
 
         Raises:
             DeviceError: If the controller does not answer.
@@ -95,19 +95,19 @@ class Gimbal(Protocol):
         stop, and then turns the other way. The caller must limit the time.
 
         Args:
-            rate: How fast to turn, and which way first; positive turns towards ram.
+            rate: How fast to turn, and which way first; positive turns away from the stow.
 
         Raises:
             DeviceError: If there is a fault, or the controller does not answer.
         """
 
-    def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
+    def move(self, gimbal_angle: Radians, rate: RadiansPerSecond) -> None:
         """Start turning, without waiting for the end. It replaces any earlier target.
 
         The caller is responsible for the limits.
 
         Args:
-            off_nadir_angle: Where to stop.
+            gimbal_angle: Where to stop.
             rate: The highest speed on the way; always positive.
 
         Raises:

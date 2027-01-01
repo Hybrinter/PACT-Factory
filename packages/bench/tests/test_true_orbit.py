@@ -22,7 +22,8 @@ from pact.bench.world.orbit import (
 )
 from pact.bench.world.propagation import day_states
 from pact.common.contracts.orbit import Attitude, StationState
-from pact.common.contracts.units import Degrees, Seconds
+from pact.common.contracts.units import Degrees, Radians, Seconds
+from pact.flight.tracking.geometry import gimbal_angle_at
 
 DAY = 86400.0
 FIRST = dt.datetime(2026, 2, 1, tzinfo=dt.UTC).timestamp()
@@ -31,6 +32,7 @@ LEVEL = Attitude(w=1, x=0, y=0, z=0)
 FLIGHT = read_orbit(
     (resources.files("pact.bench.world") / "records" / "orbit.csv").read_text(encoding="utf-8")
 )
+REPLAYED = replayed_orbit()
 RIGHT = MountError(yaw=Degrees(0), pitch=Degrees(0), roll=Degrees(0))
 ERRORS = st.floats(-0.5, 0.5).map(Degrees)
 ANGLES = st.floats(-89, 89).map(Degrees)
@@ -111,6 +113,18 @@ def test_the_mount_makes_the_experiment_about_level(
     found = experiment_state(orbit, RIGHT, Seconds(FIRST))
     assert angles_of(found.station.attitude) == pytest.approx(station, abs=1e-6)
     assert angles_of(found.attitude) == pytest.approx(experiment, abs=0.011)
+
+
+@settings(deadline=None)
+@given(minutes=st.integers(0, 179 * 24 * 60), off_nadir=st.floats(10, 80))
+def test_flight_finds_true_nadir_however_the_station_really_flew(
+    minutes: int, off_nadir: float
+) -> None:
+    found = experiment_state(REPLAYED, RIGHT, Seconds(FIRST + DAY + minutes * 60.0))
+    wanted = Radians(float(np.radians(off_nadir)))
+    angle = float(gimbal_angle_at(wanted, found.station.attitude))
+    sight = turned(found.attitude, np.array([np.cos(angle), 0, np.sin(angle)]))
+    assert float(np.degrees(np.arccos(sight[2]))) == pytest.approx(off_nadir, abs=1e-6)
 
 
 @settings(deadline=None)

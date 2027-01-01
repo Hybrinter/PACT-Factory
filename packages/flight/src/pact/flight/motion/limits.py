@@ -24,7 +24,7 @@ SEARCH_RATE = RadiansPerSecond(math.radians(1))
 DIAGNOSIS_RATE = RadiansPerSecond(math.radians(1))
 SLOWEST_RATE = RadiansPerSecond(math.radians(0.01))
 BRAKING_FACTOR = 4
-REFERENCE = Radians(math.radians(87))
+REFERENCE = Radians(math.radians(3))
 NEAR_REFERENCE = Radians(math.radians(1))
 LOOK_BACK = Radians(math.radians(5))
 LONGEST_INITIALIZATION = Seconds(120.0)
@@ -37,8 +37,8 @@ class Limits:
     """The range that the hardware can take without harm, as measured on the real stage.
 
     Attributes:
-        lowest: The smallest off-nadir angle.
-        highest: The largest one, which is that of a stow (SAF-003).
+        lowest: The smallest gimbal angle, which is that of a stow (SAF-003).
+        highest: The largest one.
         tolerance: How far from an angle still counts as being there; at least a few counts of the
             encoder. A stop may end this far outside the range, so the hard stops are further away.
         braking_time: The sum of all delays, times how much faster than ordered the gimbal may turn.
@@ -82,11 +82,11 @@ class Move:
     """A movement for the gimbal. Only one that `limit_move` returned is safe to order.
 
     Attributes:
-        off_nadir_angle: Where it ends.
+        gimbal_angle: Where it ends.
         rate: The highest speed on the way; always positive.
     """
 
-    off_nadir_angle: Radians
+    gimbal_angle: Radians
     rate: RadiansPerSecond
 
 
@@ -114,7 +114,7 @@ def limit_move(
 
     Args:
         wanted: Any target and any rate.
-        angle: Where the gimbal is now, off nadir.
+        angle: Where the gimbal is now.
         highest_rate: That of the present mode, such as `STOW_RATE`.
         limits: Those of the gimbal.
 
@@ -123,7 +123,7 @@ def limit_move(
         that of `rate_near_end`; or nothing if an angle is not finite or a rate is not positive and
         finite. The gimbal then has to stop.
     """
-    angles = (wanted.off_nadir_angle, angle)
+    angles = (wanted.gimbal_angle, angle)
     rates = (wanted.rate, highest_rate)
     if not all(math.isfinite(value) for value in angles):
         return None
@@ -131,7 +131,7 @@ def limit_move(
         return None
     room = max(Radians(0.0), min(angle - limits.lowest, limits.highest - angle))
     return Move(
-        off_nadir_angle=min(max(wanted.off_nadir_angle, limits.lowest), limits.highest),
+        gimbal_angle=min(max(wanted.gimbal_angle, limits.lowest), limits.highest),
         rate=min(*rates, rate_near_end(room, limits)),
     )
 
