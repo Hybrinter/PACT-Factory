@@ -335,14 +335,14 @@ def test_a_release_branch_has_statuses_of_its_own(accepted: PullRequest) -> None
 def test_no_label_helps_a_card_that_is_not_ready(
     accepted: PullRequest, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (accepted.root / "cards").mkdir()
-    (accepted.root / "cards/flight-00000000.json").write_text("{}", encoding="utf-8")
+    (accepted.root / "config/cards").mkdir(parents=True)
+    (accepted.root / "config/cards/flight-00000000.json").write_text("{}", encoding="utf-8")
     accepted.push(check=FILES[CHECK])
-    accepted.label("flight-change")
+    accepted.label("flight-card-change")
     says = accepted.says()
-    assert says["flight-guard"] == "success: Accepted: flight-00000000.json"
-    assert says["guard"].startswith("failure: No label accepts this: cards/ exists only")
-    assert "## No label accepts this\n```\ncards/ exists only" in capsys.readouterr().out
+    assert says["flight-card-guard"] == "success: Accepted: flight-00000000.json"
+    assert says["guard"].startswith("failure: No label accepts this: config/cards/ exists only")
+    assert "## No label accepts this\n```\nconfig/cards/ exists only" in capsys.readouterr().out
 
 
 def test_a_long_list_is_cut_to_what_fits() -> None:

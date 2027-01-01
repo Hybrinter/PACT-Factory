@@ -59,8 +59,8 @@ DECISIONS = ("docs/decisions/*.toml",)
 WORDS = "docs/vocabulary.toml"
 SPELLING = "docs/spelling.txt"
 UNITS = ("packages/*/src/**/units.py",)
-BOOKS = ("config/*.json",)
-FLOWN = ("cards/**",)
+BOOKS = ("config/books/*.json",)
+FLOWN = ("config/cards/**",)
 RECORDED = ("hardware/**",)
 # Every change in tests/acceptance/ — new, edited or removed — requires the owner's acceptance.
 APPROVED = ("tests/acceptance/**",)
@@ -74,9 +74,11 @@ JUDGING = (
 )
 # The values, and the code that says what each means, in which range it may lie and how it is read.
 CONFIGURED = (
-    "config/**",
+    "config/books/**",
+    "config/*",
     "packages/common/src/pact/common/contracts/configuration.py",
     "packages/common/src/pact/common/settings_file.py",
+    "packages/common/src/pact/common/fixed_values.py",
 )
 WATCHED = (  # any change is reported, new files included
     "tools/**",
@@ -158,14 +160,14 @@ UNIT = Guard(
 )
 ACCEPTANCE = Guard("acceptance-guard", "acceptance-change", "Approved tests")
 CONFIG = Guard(
-    "config-guard",
-    "config-change",
+    "settings-guard",
+    "settings-change",
     "Settings",
     "Merging this sends nothing to the payload.",
 )
 FLIGHT = Guard(
-    "flight-guard",
-    "flight-change",
+    "flight-card-guard",
+    "flight-card-change",
     "Flight cards",
     "Merging this sends nothing to the payload. Compare the digest with that of `pact-card`.",
 )
@@ -560,8 +562,9 @@ def book_settings(path: str, text: str) -> dict[str, dict[str, object]]:
     if path in RECORDS:
         return hardware.entries(hardware.read(text))
     found = books.settings(books.read(text)) if text else {}
+    book = PurePosixPath(path).stem.removesuffix("_settings")
     return {
-        f"{PurePosixPath(path).stem}.{name}": cast("dict[str, object]", fields)
+        f"{book}.{name}": cast("dict[str, object]", fields)
         if isinstance(fields, dict)
         else {"value": fields}
         for name, fields in found.items()
