@@ -338,9 +338,9 @@ def test_no_label_helps_a_card_that_is_not_ready(
     (accepted.root / "cards").mkdir()
     (accepted.root / "cards/flight-00000000.json").write_text("{}", encoding="utf-8")
     accepted.push(check=FILES[CHECK])
-    accepted.label("flight-change")
+    accepted.label("flight-card-change")
     says = accepted.says()
-    assert says["flight-guard"] == "success: Accepted: flight-00000000.json"
+    assert says["flight-card-guard"] == "success: Accepted: flight-00000000.json"
     assert says["guard"].startswith("failure: No label accepts this: cards/ exists only")
     assert "## No label accepts this\n```\ncards/ exists only" in capsys.readouterr().out
 
