@@ -10,7 +10,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from pact.bench.world.attitude import turned_by
+from pact.bench.world.attitude import recorded_turns, turned_by
 from pact.bench.world.flight_records import RecordedAttitude, read_orbit
 from pact.bench.world.orbit import (
     MountError,
@@ -120,7 +120,10 @@ def test_the_mount_makes_the_experiment_about_level(
 def test_flight_finds_true_nadir_however_the_station_really_flew(
     minutes: int, off_nadir: float
 ) -> None:
-    found = experiment_state(REPLAYED, RIGHT, Seconds(FIRST + DAY + minutes * 60.0))
+    """Take every recorded attitude to the same day, as flying a new day each time is slow."""
+    (turn,) = recorded_turns(REPLAYED.attitude, np.array([FIRST + DAY + minutes * 60.0])).tolist()
+    w, x, y, z = turn
+    found = experiment_state(steady(Attitude(w=w, x=x, y=y, z=z)), RIGHT, Seconds(FIRST + DAY))
     wanted = Radians(float(np.radians(off_nadir)))
     angle = float(gimbal_angle_at(wanted, found.station.attitude))
     sight = turned(found.attitude, np.array([np.cos(angle), 0, np.sin(angle)]))
