@@ -127,6 +127,7 @@ def test_satkit_uses_what_was_observed_and_no_network() -> None:
     assert (settings.gravity_degree, settings.abs_error, settings.rel_error) == (36, 1e-5, 1e-11)
     storm = satkit.spaceweather.get(satkit.time(2025, 12, 3))
     assert storm["ap_avg"] == 31
+    assert satkit.utils.is_offline()
     with pytest.raises(RuntimeError, match=r"(?i)offline"):
         satkit.utils.update_datafiles()
 
