@@ -138,12 +138,6 @@ status = "settled"
 source = "document: guide, 2.1.6 and 2.1.7"
 date = 2026-12-28
 
-[environment.unpowered_temperature]
-min = -46
-max = 55
-unit = "degC"
-reason = "Every experiment has to withstand this without power."
-
 [environment.deck_temperature]
 min = -17
 max = 41
@@ -174,84 +168,6 @@ source = "owner: map of the locations, answer of 2026-12-31"
 date = 2026-12-31
 reason = "Our experiment is bolted to the pallet carrier, and the pallet carrier is attached there."
 
-[place.of_the_facility]
-value = "Site 3 of ELC-3 (EXPRESS Logistics Carrier 3)"
-unit = "none"
-reason = "The facility is TAMU-SPIRIT. Here, the word carrier always means our pallet carrier."
-
-[attitude]
-what = "How our experiment is turned against ELC-3 and the station"
-status = "settled"
-source = "owner: drawing of the facility at site 3, answer of 2026-12-31"
-date = 2026-12-31
-
-[attitude.pitch]
-value = 7.99
-unit = "deg"
-status = "provisional"
-code = ["pact.bench.world.orbit.MOUNT_PITCH_DEGREES"]
-reason = """
-TAMU-SPIRIT is turned nose up by this much against the station's axes, and ELC-3 is parallel to
-them. The station flies about 8 degrees nose down, so the experiment is about level."""
-revisit = "Aegis explains the 16 degrees (HAR-030), or the mount has been measured (HAR-029)."
-other = [
-    { value = 16, source = "document: title of that drawing", why = "Nothing in it is turned so" },
-    { value = 6.13, source = "computed: median of 2026", why = "The owner prefers the nominal" },
-]
-
-[attitude.yaw_and_roll]
-value = "As ELC-3"
-unit = "none"
-reason = """
-Nothing corrects them. The station flies about 3.5 degrees to port, which moves the view 26 km
-sideways when looking 45 degrees off nadir."""
-
-[attitude.error]
-value = 0.5
-unit = "deg"
-status = "provisional"
-source = "assumed"
-code = ["pact.bench.world.orbit.MOUNT_ERROR_LIMIT_DEGREES"]
-reason = "About each axis, for the simulator (SIM-011). The real one is open (HAR-029)."
-revisit = "Aegis names the tolerances, and says whether the finished mounting is measured."
-
-[view]
-what = "What stands in the view of the cameras"
-status = "provisional"
-source = "owner: view plot of the nadir side of site 3, answer of 2026-12-31"
-date = 2026-12-31
-revisit = "Aegis or NASA makes such a plot from the place of our lenses."
-
-[view.solar_arrays]
-value = 3.2
-unit = "deg"
-reason = """
-So far to port of the ram plane, the view stays clear from nadir to ram. Beyond it, the turning port
-arrays may pass. The images reach 3.7 (infrared) and 4.0 degrees (color) to each side."""
-revisit = "A plot is made from the place of our lenses."
-
-[view.truss]
-value = 3.7
-unit = "deg"
-reason = """
-Closer to nadir, the truss hides the Earth, seen from the middle of the nadir side. At N1 it may be
-about 1 degree. At the exit angle, images reach down to 2.1 in level flight. What the plot counts
-from is open (HAR-037)."""
-revisit = "A plot is made from the place of our lenses."
-
-[view.ahead]
-value = "Free from the truss to ram"
-unit = "none"
-reason = "The closest part of the station stands about 10 degrees to starboard, outside the images."
-revisit = "A plot is made from the place of our lenses."
-
-[view.sunlight]
-value = "While observing, reflected sunlight can reach the lenses, depending on the beta angle"
-unit = "none"
-source = "owner: answer of 2026-12-31"
-reason = "When stowed, the lens cover keeps it out."
-revisit = "The bench or images from orbit show how much it harms."
-
 [data]
 what = "The link to the ground"
 status = "settled"
@@ -273,14 +189,6 @@ other = [
 value = 1000000000
 unit = "byte"
 reason = "The most that comes down on one weekday. The owner confirmed it on 2026-12-31."
-
-[data.highest_rate_down]
-value = 5000000
-unit = "bit/s"
-source = "document: guide, 2.2.2"
-reason = """
-From the station to the ground, for everything on the facility and not only for us. At this rate,
-the 1 GB of a weekday takes about 27 minutes."""
 
 [data.rate_to_the_facility]
 value = 100000000
@@ -316,32 +224,3 @@ reason = "The software of the link has a private repository. Ask the owner."
 [data.remaining]
 status = "open"
 question = "Which plug and protocol do we use (HAR-035)? How much data is kept for us (DAT-029)?"
-
-[operations]
-what = "When people and the link are there for us (DAT-023)"
-status = "provisional"
-source = "document: guide, 2.2.2 and Table 6"
-date = 2026-12-28
-revisit = "Aegis says what holds for our experiment."
-
-[operations.contact]
-value = "On weekdays only"
-unit = "none"
-status = "settled"
-source = "owner: answer of 2026-12-31"
-date = 2026-12-31
-reason = "For both directions. On weekends, the payload works alone (DAT-027)."
-other = [
-    { value = "Nearly always", source = "document: guide, 2.2.2", why = "The owner's is newer" },
-]
-
-[operations.commands]
-value = "Sent by hand, normally in Aegis's working hours"
-unit = "none"
-revisit = "Aegis says how an urgent order goes up outside those hours."
-
-[operations.hours_per_week]
-value = 5
-unit = "h/week"
-reason = "Includes sending and receiving data. Up to 10 more hours a month if something fails."
-revisit = "Aegis confirms it."
