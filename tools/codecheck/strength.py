@@ -347,8 +347,6 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--patience", type=float, default=5.0)
     parser.add_argument("--shard", type=read_shard, default=(1, 1))
-    # It does nothing. `ci.yml` passes it until the owner splits that job into shards.
-    parser.add_argument("--verbose", action="store_true", help=argparse.SUPPRESS)
     given = parser.parse_args(arguments)
     try:
         found = check(Path(given.root).resolve(), given)
