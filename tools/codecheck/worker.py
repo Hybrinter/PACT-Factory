@@ -13,6 +13,7 @@ import gc
 import inspect
 import os
 import sys
+import tempfile
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -440,6 +441,11 @@ def work(job: Job, parent: Connection) -> None:
     with job.log.open("w") as log:
         os.dup2(log.fileno(), 1)
         os.dup2(log.fileno(), 2)
+    # The tests' files go where the parent cleans up, also if this process is killed.
+    tempfile.tempdir = os.environ["TMPDIR"] = tempfile.mkdtemp(dir=job.log.parent)
+    # Set before NumPy is imported. Otherwise, each process starts a thread for every processor,
+    # and they keep each other waiting.
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"
     os.chdir(job.root)
     sys.dont_write_bytecode = True
     sys.path[:0] = [str(path) for path in sorted(job.root.glob("packages/*/src"))]

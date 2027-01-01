@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from codecheck import worker
+from codecheck import faults, strength, worker
 
 TOOL = Path(__file__).resolve().parents[1] / "codecheck/strength.py"
 EXAMPLES = Path(__file__).parent / "examples"
@@ -67,8 +67,8 @@ def rules_by_function(printed: str) -> dict[str, set[str]]:
 
 
 def test_correct_functions_with_good_tests_pass(tmp_path: Path) -> None:
-    code, printed = judge(tmp_path, *example("strong"), "--verbose")
-    assert "unnoticed" not in printed
+    code, printed = judge(tmp_path, *example("strong"))
+    assert ", 0 unnoticed, " in printed
     assert (code, rules_by_function(printed)) == (0, {})
 
 
@@ -101,6 +101,123 @@ def test_tests_that_check_nothing_notice_nothing(tmp_path: Path) -> None:
     assert {"triangle", "horizon", "scaled", "Counter.count", "Stepper.advance"} <= set(found)
 
 
+CLIMB = """
+def climb(n: int) -> int:
+    at = 0
+    while at < n:
+        at += 1
+    return at
+"""
+CLIMB_TEST = """
+@given(st.integers(0, 50))
+def test_climb(n: int) -> None:
+    assert module.climb(n) == n
+"""
+KEEPS_STATE = """
+RUNNING: list[int] = []
+
+
+def double(x: int) -> int:
+    RUNNING.append(x)
+    answer = x * 2
+    RUNNING.remove(x)
+    return answer
+"""
+MANY = """
+def limit(x: int) -> int:
+    if x > 1000:
+        return 1000 + 1 * 2 - 3
+    if x < -1000:
+        return -1000 - 1 * 2 + 3
+    return x
+"""
+MANY_TEST = """
+@given(st.integers(-9, 9))
+def test_limit(x: int) -> None:
+    assert module.limit(x) == x
+"""
+
+
+def test_every_missed_fault_of_a_failing_function_is_listed(tmp_path: Path) -> None:
+    code, printed = judge(tmp_path, MANY, IMPORTS + MANY_TEST)
+    missed = re.search(r"miss (\d+) of \d+ faults in `limit`", printed)
+    assert code == 1
+    assert missed
+    assert len(re.findall(r"^  line \d+: ", printed, re.MULTILINE)) == int(missed[1]) > 4
+
+
+def findings(printed: str) -> set[str]:
+    """Take the findings out of what was printed, each with the faults listed under it."""
+    return set(re.findall(r"^\S+:\d+: [A-Z]+ .*(?:\n  .*)*", printed, re.MULTILINE))
+
+
+def test_all_shards_together_find_what_one_run_finds(tmp_path: Path) -> None:
+    module, tests = example("weak")
+    module += CLIMB + KEEPS_STATE
+    tests += CLIMB_TEST + TESTED + "    assert module.RUNNING == []\n"
+    whole = findings(judge(tmp_path, module, tests, "--jobs", "4")[1])
+    parts = [
+        judge(tmp_path, module, tests, "--jobs", "2", "--shard", f"{place}/3")
+        for place in (1, 2, 3)
+    ]
+    found = [findings(printed) for _, printed in parts]
+    assert set().union(*found) == whole
+    assert any(": STATE " in finding for finding in whole)
+    assert sum(map(len, found)) == len(whole)
+    assert [code for code, _ in parts] == [int(bool(part)) for part in found]
+    summary = r"shard ./3: (\d+) of (\d+) functions, (\d+) of (\d+) faults"
+    counts = [re.findall(summary, printed)[0] for _, printed in parts]
+    functions, all_functions, tried, all_faults = zip(*counts, strict=True)
+    assert set(all_functions) == {str(sum(map(int, functions)))}
+    assert set(all_faults) == {str(sum(map(int, tried)))}
+
+
+@pytest.mark.parametrize("count", [1, 2, 4, 7])
+def test_every_function_belongs_to_one_shard(count: int) -> None:
+    sizes = [5, 1, 9, 2, 2, 7]
+    target = faults.Target("module.py", "f", 1, 2, 0)
+    fault = faults.Fault(target, faults.Kind.STUB, 0)
+    plan: strength.Plan = [(target, [fault] * size) for size in sizes]
+    shares = [strength.share_of(plan, place, count) for place in range(1, count + 1)]
+    assert sorted(n for share in shares for n in share) == list(range(len(sizes)))
+    loads = [sum(sizes[n] for n in share) for share in shares]
+    assert max(loads) - min(loads) <= max(sizes)
+
+
+def test_a_shard_without_functions_still_runs_the_tests(tmp_path: Path) -> None:
+    empty = ("--shard", "2/2")
+    code, printed = judge(tmp_path, DOUBLE, IMPORTS + TESTED, *empty)
+    assert (code, findings(printed)) == (0, set())
+    assert "0 of 1 functions" in printed
+    wrong = "def test_a() -> None:\n    assert module.double(1) == 3\n"
+    assert judge(tmp_path, DOUBLE, IMPORTS + wrong, *empty)[0] == 2
+
+
+@pytest.mark.parametrize("shard", ["0/4", "5/4", "1", "1/", "a/b", "-1/4"])
+def test_a_shard_that_does_not_exist_is_refused(tmp_path: Path, shard: str) -> None:
+    code, printed = judge(tmp_path, DOUBLE, IMPORTS + TESTED, f"--shard={shard}")
+    assert code == 2
+    assert "is not K/N" in printed
+
+
+def test_nothing_stays_behind_in_the_temporary_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "temporary"
+    folder.mkdir()
+    monkeypatch.setenv("TMPDIR", str(folder))
+    writes = """
+import tempfile
+
+
+def test_writes(tmp_path) -> None:
+    (tmp_path / "file").touch()
+    tempfile.mkdtemp()
+"""
+    code, _ = judge(tmp_path / "root", CLIMB, IMPORTS + CLIMB_TEST + writes, "--jobs", "2")
+    assert (code, list(folder.iterdir())) == (0, [])
+
+
 def test_a_module_without_tests_fails(tmp_path: Path) -> None:
     code, printed = judge(tmp_path, DOUBLE, "")
     assert (code, rules_by_function(printed)) == (1, {"double": {"FAULTS"}})
@@ -121,35 +238,9 @@ def test_tests_that_fail_stop_or_hide_are_refused(tmp_path: Path, tests: str, re
     assert reason in printed
 
 
-CLIMB = """
-def climb(n: int) -> int:
-    at = 0
-    while at < n:
-        at += 1
-    return at
-"""
-CLIMB_TEST = """
-@given(st.integers(0, 50))
-def test_climb(n: int) -> None:
-    assert module.climb(n) == n
-"""
-
-
 def test_a_fault_that_hangs_counts_as_noticed(tmp_path: Path) -> None:
     code, printed = judge(tmp_path, CLIMB, IMPORTS + CLIMB_TEST, "--jobs", "4")
     assert (code, rules_by_function(printed)) == (0, {})
-
-
-KEEPS_STATE = """
-RUNNING: list[int] = []
-
-
-def double(x: int) -> int:
-    RUNNING.append(x)
-    answer = x * 2
-    RUNNING.remove(x)
-    return answer
-"""
 
 
 def test_leftover_state_is_reported(tmp_path: Path) -> None:
