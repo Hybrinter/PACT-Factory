@@ -145,9 +145,8 @@ class ClearEarth(Scene):
         north = float(self._terrain.south) + places.north.astype(np.float64)
         east = float(self._terrain.west) + places.east.astype(np.float64)
         angles, towards = _sky(view, north, east, sun.direction)
-        seen = traced.hits[2] // LEVEL_STEP
-        low = max(0, int(seen.min()))
-        levels = np.arange(low, max(int(seen.max()) + 2, low + LEAST_LEVELS))
+        seen = np.maximum(traced.hits[2], 0) // LEVEL_STEP
+        levels = np.arange(int(seen.min()), int(seen.max()) + LEAST_LEVELS)
         factors = self._factors(band, angles, sun, towards[:, 2])[:, levels]
         known_at = [np.append(node, level) for level in levels * LEVEL_STEP for node in nodes.T]
         values = [
