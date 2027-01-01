@@ -107,6 +107,53 @@ def _geodetic(places: Vectors) -> tuple[Vectors, Vectors]:
     return np.degrees(latitude), np.degrees(np.arctan2(y, x))
 
 
+def earth_places(latitudes: Vectors, longitudes: Vectors, heights: Vectors) -> Vectors:
+    """Turn latitudes and longitudes into places on the turning Earth.
+
+    Args:
+        latitudes: In degrees.
+        longitudes: In degrees.
+        heights: In meters above the ellipsoid.
+
+    Returns:
+        Meters along the axes of the Earth (ITRF), in the last axis.
+    """
+    north, east = np.radians(latitudes), np.radians(longitudes)
+    bend = EQUATOR_RADIUS / np.sqrt(1 - FLATNESS * np.sin(north) ** 2)
+    across = (bend + heights) * np.cos(north)
+    up = (bend * (1 - FLATNESS) + heights) * np.sin(north)
+    return np.stack([across * np.cos(east), across * np.sin(east), up], axis=-1)
+
+
+def compass(latitudes: Vectors, longitudes: Vectors) -> Vectors:
+    """Find which ways east, north and up point at some places.
+
+    Args:
+        latitudes: In degrees.
+        longitudes: In degrees.
+
+    Returns:
+        Three unit vectors on the axes of the Earth (ITRF). The last two axes are east, north and
+        up, and the axis of the Earth.
+    """
+    north, east = np.radians(latitudes), np.radians(longitudes)
+    none = np.zeros_like(north)
+    return np.stack(
+        [
+            np.stack([-np.sin(east), np.cos(east), none], axis=-1),
+            np.stack(
+                [-np.sin(north) * np.cos(east), -np.sin(north) * np.sin(east), np.cos(north)],
+                axis=-1,
+            ),
+            np.stack(
+                [np.cos(north) * np.cos(east), np.cos(north) * np.sin(east), np.sin(north)],
+                axis=-1,
+            ),
+        ],
+        axis=-2,
+    )
+
+
 def _at_height(eye: Vectors, directions: Vectors, height: Meters) -> Vectors:
     """Follow lines of sight down to a height above the ellipsoid."""
     radii = np.array([EQUATOR_RADIUS, EQUATOR_RADIUS, POLE_RADIUS]) + float(height)
