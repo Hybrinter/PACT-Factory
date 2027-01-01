@@ -176,14 +176,16 @@ def test_a_ridge_hides_what_lies_behind_it(reach: float) -> None:
 
 
 @settings(max_examples=25, deadline=None)
-@given(st.integers(0, 10_000), st.floats(-6, 6), st.booleans(), st.floats(20, 400))
+@given(
+    st.integers(0, 10_000), st.floats(-6, 6), st.sampled_from([(1, 0), (0, 1)]), st.floats(20, 400)
+)
 def test_steep_ground_is_met_where_tiny_steps_meet_it(
-    seed: int, reach: float, is_north: bool, relief: float
+    seed: int, reach: float, direction: tuple[int, int], relief: float
 ) -> None:
     """Lines along rows or columns end on the ground, and never later than tiny steps would."""
     rng = np.random.default_rng(seed)
     ground = terrain(50 + rng.uniform(1, relief, (30, 30)))
-    north, east = (reach, 0.0) if is_north else (0.0, reach)
+    north, east = reach * direction[0], reach * direction[1]
     start = rng.uniform(10, 20, (2, 50))
     lines = straight(
         450,
