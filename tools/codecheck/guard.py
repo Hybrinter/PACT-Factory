@@ -607,13 +607,15 @@ def setting_change(old: Mapping[str, object], new: Mapping[str, object], source:
         said.append(f"was {old.get('status')} and is now {new.get('status')}")
         if new.get("status") == "settled":
             said.append(f"with the source `{source}`")
-    if "bench" in changed:
-        said.append(f"is tested with {amount(new, 'bench')} instead of {amount(old, 'bench')}")
+    if "bench_value" in changed:
+        said.append(
+            f"is tested with {amount(new, 'bench_value')} instead of {amount(old, 'bench_value')}"
+        )
     if "conflict" in changed:
         said.append(
             f"names the conflict `{new.get('conflict')}` instead of `{old.get('conflict')}`"
         )
-    if rest := changed - {"value", "min", "max", "unit", "status", "bench", "conflict"}:
+    if rest := changed - {"value", "min", "max", "unit", "status", "bench_value", "conflict"}:
         said.append(f"has another {show(rest)}")
     return ", ".join(said)
 
