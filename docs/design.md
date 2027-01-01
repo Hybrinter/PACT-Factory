@@ -113,8 +113,11 @@ orbit.
 - **The code that uses a setting takes it as an argument,** in the records of
   `common.contracts.configuration`. Tests build records of their own, so that
   tuning a value does not break a calculation by hand; a few tests read the real books.
-- **Only numbers that protect hardware or people stay in code** (DAT-011): the limits of the gimbal,
-  what is needed to drive and stow it, and the time without contact before safe mode.
+- **The fixed book explains what no card may change** (DAT-011): `config/books/fixed_values.json`
+  holds the limits that protect hardware or people, and facts about how the payload is built.
+  `tools/fix.py` makes `pact.common.fixed_values` from it, which is part of the software. The payload
+  never reads the book. An open value gives no constant, and no flight card is accepted before every
+  one is settled. Numbers of a protocol stay beside the code that speaks it.
 - **A setting names its decision,** never the other way round.
 
 ## Python version

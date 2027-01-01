@@ -17,19 +17,12 @@ import math
 from dataclasses import dataclass
 
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
-
-OBSERVING_RATE = RadiansPerSecond(math.radians(3))
-STOW_RATE = RadiansPerSecond(math.radians(2))
-SEARCH_RATE = RadiansPerSecond(math.radians(1))
-DIAGNOSIS_RATE = RadiansPerSecond(math.radians(1))
-SLOWEST_RATE = RadiansPerSecond(math.radians(0.01))
-BRAKING_FACTOR = 4
-REFERENCE = Radians(math.radians(3))
-NEAR_REFERENCE = Radians(math.radians(1))
-LOOK_BACK = Radians(math.radians(5))
-LONGEST_INITIALIZATION = Seconds(120.0)
-LONGEST_DIAGNOSIS = Seconds(300.0)
-LONGEST_STOW = Seconds(300.0)
+from pact.common.fixed_values import (
+    BRAKING_FACTOR,
+    LONGEST_INITIALIZATION,
+    SEARCH_RATE,
+    SLOWEST_RATE,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

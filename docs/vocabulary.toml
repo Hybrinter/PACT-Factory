@@ -71,6 +71,14 @@ retired = ["tracking_end"]
 means = "A failure after which the payload must not go on by itself. It ends every mode that it matters to, and leads to safe mode."
 not = "A disturbance, which the payload handles alone."
 
+[fixed_book]
+means = "The file config/books/fixed_values.json, which explains every fixed value: its value, unit, status, source and reason."
+not = "A settings book, from which cards are made. Nothing is ever uploaded from the fixed book."
+
+[fixed_value]
+means = "A limit that protects hardware or people, or a fact of how the payload is built. It is part of the software, so no upload can change it."
+not = "A setting, which a card can change, or a number that a protocol dictates."
+
 [gimbal_angle]
 means = "How far the gimbal has turned the cameras back from the stow: 0 in the stow, where they face forward, and 90 degrees straight down on the experiment's own axes."
 not = "The off-nadir angle, which counts from true nadir and depends on the attitude. If the experiment flies level, the two add up to 90 degrees."

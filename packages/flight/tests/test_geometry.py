@@ -9,7 +9,9 @@ from hypothesis import strategies as st
 
 from pact.common.contracts.orbit import Attitude
 from pact.common.contracts.units import Radians
-from pact.flight.tracking.geometry import MOUNT_PITCH_DEGREES, gimbal_angle_at
+from pact.flight.tracking.geometry import gimbal_angle_at
+
+MOUNT_PITCH_DEGREES = 7.99
 
 type Matrix = np.ndarray[tuple[int, ...], np.dtype[np.float64]]
 

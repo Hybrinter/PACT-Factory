@@ -106,17 +106,18 @@ has moved."""
 why = "Images can only be judged if the settings that they were taken with are known."
 
 [DAT-011]
-title = "Only numbers that protect hardware or people stay in code"
+title = "What no card may change is fixed in the software"
 status = "settled"
-date = 2026-12-27
+date = 2027-01-01
 decision = """
-Every other number is in config/books/, also one that a decision settled. In code stay the limits of
-the gimbal, the numbers without which it cannot be driven or stowed, the time without contact before
-safe mode, and the longest initialization and diagnosis."""
+Limits that protect hardware or people, and build facts that no card may change, stand in
+config/books/fixed_values.json with unit, status, source and reason. Code made from it is part of
+the software. The payload never reads the book, and refuses a card with such a name. Protocol
+numbers stay beside their code."""
 why = """
-A value is easy to find and changes everywhere at once. A stow has to work even if every file is
-damaged."""
-code = ["pact.flight.drivers.xdc", "pact.flight.motion.deadman_timer.CONTACT_LIMIT"]
+A value is easy to find, is explained, and changes everywhere at once. A stow needs no file besides
+the software, so neither a bad upload nor a damaged card can harm it."""
+code = ["pact.common.fixed_values", "pact.flight.drivers.xdc"]
 
 [DAT-012]
 title = "Books explain values, and cards made from them are uploaded"
@@ -317,13 +318,25 @@ send it, for how long, and does it tell us what was sent?"""
 why = "It decides how fast the courier may send, and when an image counts as delivered (DAT-002)."
 
 [DAT-030]
-title = "Which values and limits should no upload be able to change?"
+title = "Which uploaded values need a limit on board?"
 status = "open"
-date = 2026-12-31
+date = 2027-01-01
 question = """
-For now, the settings stay as they are. Later: do fixed values, such as the turn of the mount, get a
-file of their own that is built into the software? Which uploaded values get absolute limits on
-board?"""
+Which settings get a limit on board in config/books/fixed_values.json, and how large? Only limits
+against damage or runaway; narrower ranges are checked on the ground (DAT-020)."""
 why = """
-Today, a card with an exposure of 1000 s would be accepted. The highest speed of the gimbal is
-already fixed in the code (HAR-007)."""
+Candidates: exposure, camera duty, reserved space, short intervals, the slowest rewind (at 0.1
+deg/s, 20 degrees take longer than the motor may run), and controller weights so small that
+computing with them fails."""
+
+[DAT-031]
+title = "A damaged card is replaced by an older whole one"
+status = "settled"
+date = 2027-01-01
+decision = """
+The payload keeps the two newest usable cards, and the first flight card beside the software, each
+with its model and calibration. It uses the newest usable one, never single default values. It
+reports which one it uses and any damage that it found. Observing needs an order that names it."""
+why = """
+Every one of these cards was tested as a whole. A card lost on a Friday could otherwise not be
+replaced before Monday (DAT-027)."""

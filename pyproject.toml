@@ -269,6 +269,16 @@ forbidden_modules = [
     "pact.training",
 ]
 
+# A wrong turn of the mount is noticed only if the simulator keeps a number of its own. The records of
+# the settings may use fixed values, so this counts only direct imports.
+[[tool.importlinter.contracts]]
+id = "simulator-without-fixed-values"
+name = "The simulated world does not take the fixed values of the software it tests"
+type = "forbidden"
+source_modules = ["pact.bench.world"]
+forbidden_modules = ["pact.common.fixed_values"]
+allow_indirect_imports = true
+
 # A crash in the GPU runtime must not take the link down or keep the gimbal from a stow (SAF-005).
 [[tool.importlinter.contracts]]
 id = "link-without-model"

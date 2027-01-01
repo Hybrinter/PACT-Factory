@@ -1,7 +1,8 @@
 """Turning the cameras to face forward, from wherever they are (SAF-003)."""
 
 from pact.common.contracts.units import Radians
-from pact.flight.motion.limits import STOW_RATE, Limits, Move, limit_move
+from pact.common.fixed_values import STOW_RATE
+from pact.flight.motion.limits import Limits, Move, limit_move
 
 
 def plan_stow(angle: Radians, limits: Limits) -> Move | None:
