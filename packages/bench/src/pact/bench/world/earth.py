@@ -37,7 +37,7 @@ from pact.bench.world.terrain import METERS_PER_DEGREE, Terrain, between_points
 from pact.common.contracts.images import Band
 from pact.common.contracts.units import MetersPerSecond
 
-NODES = (5, 9)
+NODES = (5j, 9j)
 LEAST_LEVELS = 4
 FACTORS = 6
 PIXELS_AT_ONCE = 50_000
@@ -137,11 +137,8 @@ class ClearEarth(Scene):
         known = self._lightings.get(band)
         if known is not None and known.view == view:
             return known
-        size = view.optics.height, view.optics.width
-        sides = [
-            np.linspace(0, n - 1, k, dtype=np.float32) for n, k in zip(size, NODES, strict=True)
-        ]
-        nodes = np.stack([one.ravel() for one in np.meshgrid(*sides, indexing="ij")])
+        nodes = np.mgrid[: view.optics.height : NODES[0], : view.optics.width : NODES[1]]
+        nodes = nodes.reshape(2, -1).astype(np.float32)
         traced = trace(view, self._terrain)
         places = ground_at(traced, *nodes)
         sun = sun_at(view.experiment.station.valid_at)

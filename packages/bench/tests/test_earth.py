@@ -79,6 +79,7 @@ def plane(height: float, north: float = 0, east: float = 0) -> Terrain:
     rows, columns = np.meshgrid(np.arange(-40, 41), np.arange(-120, 121), indexing="ij")
     width = math.cos(math.radians(46))
     heights = height + 111_320 / 10 * (north * rows + east * columns * width)
+    heights = np.clip(heights, height - 9000, height + 9000)
     return Terrain(
         south=Degrees(46),
         west=Degrees(-5),
@@ -241,7 +242,8 @@ def test_every_direction_has_its_own_light(band: Band, step: int) -> None:
 def test_a_clear_earth_has_no_plumes(name: str) -> None:
     """So none can be taken out of view."""
     earth = ClearEarth(plane(100), even([500] * 6), CLEAR, WIND)
-    assert earth.truth(looking(90, 50, 7), Band.VISIBLE, *pixels()) == ()
+    view = looking(70 + len(name), 50, 7, len(name) / 9)
+    assert earth.truth(view, Band.VISIBLE, *pixels()) == ()
     with pytest.raises(KeyError, match=re.escape(repr(name))):
         earth.without(name)
 
@@ -252,6 +254,25 @@ def test_land_without_colors_is_refused(latitude: float, band: Band) -> None:
     earth = ClearEarth(plane(100), spotted(5), CLEAR, WIND)
     with pytest.raises(UnpreparedGroundError, match="leave the known ground"):
         earth.light(looking(90, latitude, 7), band, *pixels())
+
+
+@settings(max_examples=15, deadline=None)
+@given(
+    st.sampled_from(list(Band)),
+    st.floats(88, 92),
+    st.tuples(st.floats(-0.3, 0.3), st.floats(-0.3, 0.3)),
+    st.lists(SHARES, min_size=6, max_size=6),
+)
+def test_light_adds_up_on_steep_land(
+    band: Band, gimbal: float, slopes: tuple[float, float], color: list[int]
+) -> None:
+    """One view then reaches over many heights, each with its own air above it."""
+    terrain = plane(4000, *slopes)
+    view = looking(gimbal, 50, 7)
+    found = ClearEarth(terrain, even(color), CLEAR, WIND).light(view, band, *pixels())
+    expected = by_hand(view, band, terrain, color, slopes)
+    close = 0.002 if band is Band.VISIBLE else 0.02
+    assert found.reshape(expected.shape) == pytest.approx(expected, rel=close, abs=1e-3)
 
 
 @cache
