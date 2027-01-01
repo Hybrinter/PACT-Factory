@@ -11,8 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 import rasterio
 from numpy.typing import NDArray
-from rasterio.transform import Affine, from_origin
-from rasterio.warp import Resampling, reproject
+from rasterio.transform import Affine, array_bounds, from_origin
+from rasterio.warp import Resampling, reproject, transform_bounds
 from rasterio.windows import from_bounds
 
 from pact.bench.world.air import sun_at
@@ -78,9 +78,7 @@ def sampled(
     """
     found = np.full((area.rows, area.columns), np.nan)
     with rasterio.open(address) as source:
-        corners = rasterio.warp.transform_bounds(
-            WGS84, source.crs, *rasterio.transform.array_bounds(*found.shape, _placed(area))
-        )
+        corners = transform_bounds(WGS84, source.crs, *array_bounds(*found.shape, _placed(area)))
         edge = 2 * max(source.res)
         west, south, east, north = corners
         window = from_bounds(west - edge, south - edge, east + edge, north + edge, source.transform)

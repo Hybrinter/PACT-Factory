@@ -74,20 +74,22 @@ def grid(area: Area) -> tuple[Values, Values]:
     """List the places of the points of an area."""
     north = float(area.south) + float(area.row_spacing) * np.arange(area.rows)
     east = float(area.west) + float(area.column_spacing) * np.arange(area.columns)
-    places = np.meshgrid(north, east, indexing="ij")
-    return places[0], places[1]
+    return (
+        np.repeat(north[:, None], area.columns, axis=1).astype(np.float64),
+        np.repeat(east[None], area.rows, axis=0).astype(np.float64),
+    )
 
 
 @settings(max_examples=15, deadline=None)
 @given(
-    st.sampled_from([10, 20]),
-    st.floats(0, 0.004),
-    st.floats(0, 0.004),
-    st.booleans(),
-    st.floats(1, 5),
+    cell=st.sampled_from([10, 20]),
+    north=st.floats(0, 0.004),
+    east=st.floats(0, 0.004),
+    factor=st.floats(1, 5),
+    spread=st.booleans(),
 )
 def test_every_point_gets_the_number_of_its_place(
-    cell: int, north: float, east: float, spread: bool, factor: float
+    cell: int, north: float, east: float, factor: float, *, spread: bool
 ) -> None:
     """The map lies askew to the grid, and its first row is in the north."""
     area = dataclasses.replace(AREA, south=Degrees(50.645 + north), west=Degrees(7.177 + east))
@@ -105,8 +107,8 @@ def test_every_point_gets_the_number_of_its_place(
 
 
 @settings(max_examples=12, deadline=None)
-@given(st.integers(100, 900), st.integers(0, 90), st.booleans())
-def test_glitter_is_taken_off_the_water_alone(shine: int, color: int, wet: bool) -> None:
+@given(shine=st.integers(100, 900), color=st.integers(0, 90), wet=st.booleans())
+def test_glitter_is_taken_off_the_water_alone(shine: int, color: int, *, wet: bool) -> None:
     """Water that reflects something at 1610 nm shows the Sun there, and in each color as well."""
     north, _ = satellite_map(20, 150)
     water = (north < 50.652) & wet
@@ -130,11 +132,12 @@ def test_glitter_is_taken_off_the_water_alone(shine: int, color: int, wet: bool)
 def test_the_height_of_the_geoid_is_added(geoid: float) -> None:
     """Both maps are coarser than the grid, and lie along latitudes and longitudes."""
     cell = 0.001
-    north, east = (50.67 - cell * (np.arange(40) + 0.5)), (7.17 + cell * (np.arange(40) + 0.5))
-    places = np.meshgrid(north, east, indexing="ij")
+    steps = cell * np.arange(0.5, 40, dtype=np.float64)
+    north, east = 50.67 - steps, 7.17 + steps
+    numbers = slanted(np.repeat(north[:, None], 40, axis=1), np.repeat(east[None], 40, axis=0))
     with TemporaryDirectory() as folder:
         model, level = Path(folder) / "model.tif", Path(folder) / "geoid.tif"
-        draw(model, slanted(*places), (7.17, 50.67), cell, "EPSG:4326")
+        draw(model, numbers, (7.17, 50.67), cell, "EPSG:4326")
         draw(level, np.full((40, 40), geoid), (7.17, 50.67), cell, "EPSG:4326")
         terrain = measured_heights(str(model), str(level), AREA)
     assert terrain.heights == pytest.approx(slanted(*grid(AREA)) + geoid, abs=0.5)

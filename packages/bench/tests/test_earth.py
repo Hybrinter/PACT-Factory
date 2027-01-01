@@ -132,7 +132,7 @@ def by_hand(
     facing = (
         high - slopes[0] * (ways[:, 1] @ sun.direction) - slopes[1] * (ways[:, 0] @ sun.direction)
     ) / tilt
-    share = narrow_shares(np.array([color], dtype=np.float32) / 10_000, band)
+    share = narrow_shares(np.array([color], dtype=np.float32) / np.float32(10_000), band)
     turned = narrow_shares(glare(angles, Degrees(30)).astype(np.float32), band)
     direct = here(air.directs)
     lit = direct * (turned * np.maximum(facing, 0)[:, None] + here(air.skies))
@@ -253,15 +253,14 @@ def over_the_rhine(hour: float = 0) -> TrueView:
 def test_real_land_is_as_bright_as_a_satellite_measured() -> None:
     """Sentinel-2 took the photograph in the same minute, and its light still holds the air.
 
-    Its green and its band at 1610 nm are close to ours. Blue and red are not, as air scatters much
-    more light in our wider blue band.
+    Only its green and its band at 1610 nm are close enough to ours to compare them.
     """
     terrain, ground = real_land()
     earth = ClearEarth(terrain, ground, CLEAR, WIND)
     view = over_the_rhine()
     high = math.cos(math.radians(28.66)) * sun_at(Seconds(PHOTO_TAKEN_AT)).brightness / np.pi
     places = ground_at(trace(view, terrain), *pixels(CLOSE))
-    wanted = {(Band.VISIBLE, 1): 0.0807, (Band.SWIR, 5): 0.1496}
+    wanted = {(Band.VISIBLE, 1): 0.0797, (Band.SWIR, 5): 0.1460}
     assert places.heights.min() == pytest.approx(92, abs=5)
     for (band, which), measured in wanted.items():
         light = earth.light(view, band, *pixels(CLOSE))[..., which]

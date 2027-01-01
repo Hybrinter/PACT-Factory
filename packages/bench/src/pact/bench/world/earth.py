@@ -44,9 +44,9 @@ class _Lighting:
     """The light over one view, as polynomials of row, column and height.
 
     Within a view, the directions of Sun and station change so little that this is exact to 0.1% in
-    color and 2% in the infrared, and much faster than looking up every pixel. `factors` has one row for each
-    product of powers, and one column for each factor and narrow band, then for east, north and up
-    of the Sun. `middle` and `reach` bring row, column and height to between -1 and 1.
+    color and 2% in the infrared, and much faster than looking up every pixel. `factors` has one row
+    for each product of powers, and one column for each factor and narrow band, then for east, north
+    and up of the Sun. `middle` and `reach` bring row, column and height to between -1 and 1.
     """
 
     view: TrueView

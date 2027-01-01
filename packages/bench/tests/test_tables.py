@@ -15,10 +15,13 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from pact.bench.scenery import command
+from pact.bench.scenery import command, patches
+from pact.bench.scenery.patches import Area
 from pact.bench.scenery.scattering import AirCase, haze_optics, scattered
 from pact.bench.scenery.tables import Edges, Nodes, band_wavelengths, gas_table, scattering_table
 from pact.bench.world.air import read_air
+from pact.bench.world.ground import read_ground
+from pact.bench.world.terrain import read_terrain
 from pact.common.contracts.units import Degrees, Meters
 
 NODES = Nodes(
@@ -224,9 +227,31 @@ def test_the_command_makes_both_tables(records: Path) -> None:
 def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Nothing is written then."""
     monkeypatch.setattr(command, "fetch_lines", Mock(side_effect=OSError("no network")))
-    with pytest.raises(SystemExit, match="no tables: no network"):
+    with pytest.raises(SystemExit, match="nothing prepared: no network"):
         command.main()
     assert not list(records.iterdir())
+
+
+def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both files cover the same place, and the heights reach further."""
+    asked: list[str] = []
+
+    def sampled(address: str, area: Area, *_: object, **__: object) -> NDArray[np.float64]:
+        asked.append(address)
+        return np.full((area.rows, area.columns), 46.6)
+
+    monkeypatch.setattr(patches, "sampled", sampled)
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "land", str(tmp_path / "new")])
+    command.main()
+    terrain = read_terrain((tmp_path / "new" / "terrain.csv").read_text(encoding="utf-8"))
+    ground = read_ground((tmp_path / "new" / "ground.csv").read_text(encoding="utf-8"))
+    assert terrain.heights.max() == pytest.approx(93.2)
+    assert ground.shares.shape == (160, 160, 6)
+    assert float(ground.zenith) == pytest.approx(28.66, abs=0.05)
+    assert float(terrain.south) < float(ground.south)
+    assert float(terrain.west) < float(ground.west)
+    assert len(asked) == 8
+    assert all(address.startswith("/vsicurl/https://") for address in asked)
 
 
 def test_the_command_explains_itself(
@@ -239,4 +264,4 @@ def test_the_command_explains_itself(
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "--help"])
     with pytest.raises(SystemExit):
         command.main()
-    assert "usage: pact-scenery [-h] [--jobs JOBS] {air} folder" in capsys.readouterr().out
+    assert "usage: pact-scenery [-h] [--jobs JOBS] {air,land} folder" in capsys.readouterr().out
