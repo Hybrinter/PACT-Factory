@@ -41,7 +41,7 @@ checks below, except the lock file and vulnerabilities, and shows only what fail
 Linux x86 and Linux ARM. It also installs each built package by itself. The comparison with
 `main` has [its own workflow](.github/workflows/guard.yml). It blocks merge if a pull request
 changes something protected, until you add the label for it: `checker-change`, `decision-change`,
-`vocabulary-change`, `unit-change`, `acceptance-change`, `config-change`, `flight-change`,
+`vocabulary-change`, `unit-change`, `acceptance-change`, `settings-change`, `flight-card-change`,
 `hardware-change` or `carrier-change`. The status `guard` says which ones are missing. A label
 holds until that part changes again. You still have to approve the pull request.
 
