@@ -216,8 +216,8 @@ date = 2027-01-01
 decision = """
 While an industrial plume is in the image and the model marked a visible one within the time after
 which the payload gives up (15 s). A mark has to cover part of a plume that changes the image there
-by 5 sigma; its shadow is no plume. The share of time with such marks is given too. This measures
-TRK-001."""
+by 5 sigma of the noise; its shadow is no plume. The share of time with such marks is given too.
+This measures TRK-001."""
 why = """
 A short cloud should not count as a loss. Holding on to a roof in front of a hidden plume should not
 count as following."""
