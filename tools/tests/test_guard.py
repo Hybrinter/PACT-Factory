@@ -111,7 +111,7 @@ def edit(path: str, old: str, new: str) -> list[str]:
             "New` was added",
         ),
         (CI, "check.py --static", "check.py --static || true", "Every static check run` changed"),
-        (CI, "package, audit, strength, deep]", "package, strength, deep]", "lost `audit`"),
+        (CI, "package, audit, strength]", "package, strength]", "lost `audit`"),
         (
             CI,
             "@3d3c42e5aac5ba805825da76410c181273ba90b1",
