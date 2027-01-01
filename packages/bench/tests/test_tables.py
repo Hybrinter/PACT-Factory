@@ -1,7 +1,9 @@
 """Tests of the tables that `pact-scenery` writes, by reading them back."""
 
+import math
 import sys
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Self
 from unittest.mock import Mock
@@ -9,13 +11,13 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 import xarray
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
 from pact.bench.scenery import command
 from pact.bench.scenery.scattering import AirCase, haze_optics, scattered
-from pact.bench.scenery.tables import Nodes, band_wavelengths, gas_table, scattering_table
+from pact.bench.scenery.tables import Edges, Nodes, band_wavelengths, gas_table, scattering_table
 from pact.bench.world.air import read_air
 from pact.common.contracts.units import Degrees, Meters
 
@@ -44,11 +46,47 @@ def test_wavelengths_stand_for_equal_parts(begin: float, width: float) -> None:
     assert waves[0] - 1e9 * begin == pytest.approx(steps[0] / 2)
 
 
-def test_the_table_holds_every_case(tmp_path: Path) -> None:
-    """Each number is the mean over its band, in which brighter wavelengths count more."""
-    text = scattering_table(BANDS, NODES, sunlight, tmp_path, one_by_one)
-    gases = "band,gas,amount,share\n0,vapor,0,1\n1,vapor,0,1\n"
-    tables = read_air(text, gases)
+@pytest.fixture(scope="module")
+def folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Keep the optics of the haze for all tests."""
+    return tmp_path_factory.mktemp("haze")
+
+
+def expected_row(edges: Edges, nodes: Nodes, case: AirCase, folder: Path) -> list[float]:
+    """Compute what a row has to hold after the case: means in which bright waves count more."""
+    waves = band_wavelengths(edges)
+    views, azimuths = (np.array(some, np.float64) for some in (nodes.views, nodes.azimuths))
+    light = scattered(waves, haze_optics(waves, folder), case, views, azimuths)
+    share = sunlight(waves) / sunlight(waves).sum()
+    found = [share @ one for one in (light.directs, light.totals, light.returns)]
+    paths = np.einsum("w,wva->va", share, light.paths).ravel()
+    return [float(one) for one in (sunlight(waves).mean(), *found, *paths)]
+
+
+@settings(max_examples=10, deadline=None)
+@given(st.integers(0, 10), st.integers(0, 8000), st.integers(0, 80))
+def test_a_row_holds_the_means_of_its_band(
+    folder: Path, haze: int, height: int, zenith: int
+) -> None:
+    """With one case, each band has one row."""
+    nodes = replace(
+        NODES, hazes=(haze / 10,), heights=(Meters(height),), zeniths=(Degrees(zenith),)
+    )
+    lines = scattering_table(BANDS, nodes, sunlight, folder, one_by_one).splitlines()
+    head = "band,haze,height,zenith,sunlight,direct,total,return,0/0,0/120,40/0,40/120"
+    assert lines[0] == head
+    assert len(lines) == 3
+    case = AirCase(haze=haze / 10, height=Meters(height), zenith=Degrees(zenith))
+    for band, (edges, line) in enumerate(zip(BANDS, lines[1:], strict=True)):
+        row = [float(part) for part in line.split(",")]
+        assert row[:4] == pytest.approx([band, haze / 10, height, zenith])
+        assert row[4:] == pytest.approx(expected_row(edges, nodes, case, folder), rel=1e-3)
+
+
+def test_the_table_holds_every_case(folder: Path) -> None:
+    """The simulator finds each number at its place."""
+    text = scattering_table(BANDS, NODES, sunlight, folder, one_by_one)
+    tables = read_air(text, "band,gas,amount,share\n0,vapor,0,1\n1,vapor,0,1\n")
     assert tables.hazes == pytest.approx(NODES.hazes)
     assert tables.heights == pytest.approx([0, 3000])
     assert tables.zeniths == pytest.approx([10, 50])
@@ -56,36 +94,37 @@ def test_the_table_holds_every_case(tmp_path: Path) -> None:
     assert tables.azimuths == pytest.approx([0, 120])
     case = AirCase(haze=0.4, height=Meters(3000), zenith=Degrees(50))
     for band, edges in enumerate(BANDS):
-        waves = band_wavelengths(edges)
-        light = scattered(waves, haze_optics(waves, tmp_path), case, tables.views, tables.azimuths)
-        weights = sunlight(waves) / sunlight(waves).sum()
-        assert tables.sunlight[band] == pytest.approx(sunlight(waves).mean(), rel=1e-5)
-        assert tables.directs[band, 1, 1, 1] == pytest.approx(weights @ light.directs, rel=1e-5)
-        assert tables.totals[band, 1, 1, 1] == pytest.approx(weights @ light.totals, rel=1e-5)
-        assert tables.returns[band, 1, 1] == pytest.approx(weights @ light.returns, rel=1e-3)
-        paths = np.einsum("w,wva->va", weights, light.paths)
-        assert tables.paths[band, 1, 1, 1] == pytest.approx(paths, rel=1e-3)
+        light, direct, total, back, *paths = expected_row(edges, NODES, case, folder)
+        assert tables.sunlight[band] == pytest.approx(light, rel=1e-5)
+        assert tables.directs[band, 1, 1, 1] == pytest.approx(direct, rel=1e-5)
+        assert tables.totals[band, 1, 1, 1] == pytest.approx(total, rel=1e-5)
+        assert tables.returns[band, 1, 1] == pytest.approx(back, rel=1e-3)
+        assert tables.paths[band, 1, 1, 1].ravel() == pytest.approx(paths, rel=1e-3)
 
 
-def test_gases_are_averaged_over_wavelengths(tmp_path: Path) -> None:
+@settings(max_examples=20, deadline=None)
+@given(st.floats(0.05, 0.95), st.floats(0.1, 5))
+def test_gases_are_averaged_over_wavelengths(share: float, amount: float) -> None:
     """Steps are even in waves per centimeter, so a step in the red covers more wavelengths."""
-    assert tmp_path.exists()
 
     def thickness(gas: str, waves: NDArray[np.float64]) -> NDArray[np.float64]:
-        edge = 1e7 / (530 if gas == "left" else 1550)
-        return np.where(waves < edge, 50.0, 0.0)
+        edges = BANDS[0] if gas == "left" else BANDS[1]
+        first, last = (1e9 * float(edge) for edge in edges)
+        return np.where(1e7 / waves > first + share * (last - first), 1.0, 0.0)
 
-    amounts = {"left": (0.0, 1.0), "right": (0.0, 0.5, 1.0)}
-    rows = gas_table(BANDS, amounts, thickness, sunlight, 1).splitlines()
+    amounts = {"left": (0.0, amount), "right": (0.0, amount / 2, amount)}
+    text = gas_table(BANDS, amounts, thickness, sunlight, 0.5)
+    rows = text.splitlines()
     assert rows[0] == "band,gas,amount,share"
-    found = {tuple(row.split(",")[:3]): float(row.split(",")[3]) for row in rows[1:]}
-    assert len(found) == 10
-    assert found["0", "left", "0"] == pytest.approx(1)
-    assert found["0", "left", "1"] == pytest.approx(np.log(530 / 500) / np.log(560 / 500), rel=0.01)
-    assert found["1", "right", "1"] == pytest.approx(
-        np.log(1550 / 1500) / np.log(1700 / 1500), rel=0.01
-    )
-    assert found["1", "left", "1"] == pytest.approx(0, abs=1e-6)
+    found = {tuple(row.split(",")[:2]): float(row.split(",")[3]) for row in rows[1:]}
+    assert len(rows) == 11
+    for name, (first, last) in (("0,left", (500, 560)), ("1,right", (1500, 1700))):
+        edge = first + share * (last - first)
+        dark = math.log(last / edge) / math.log(last / first)
+        left = 1 - dark * (1 - math.exp(-amount))
+        assert found[tuple(name.split(","))] == pytest.approx(left, abs=0.003)
+    assert found["1", "left"] == pytest.approx(math.exp(-amount), rel=1e-4)
+    assert found["0", "right"] == pytest.approx(1)
 
 
 def one_by_one[Task, Result](
@@ -123,7 +162,8 @@ def records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         assert molecule in fetched
         return np.full_like(waves, {"H2O": 1, "O2": 0.1, "CO2": 0.2, "CH4": 0.3}[molecule])
 
-    def fetch_lines(molecules: Iterable[str], _: Path) -> None:
+    def fetch_lines(molecules: Iterable[str], lines: Path) -> None:
+        assert lines.name == "hitran_lines"
         fetched.extend(molecules)
 
     def irradiance(nanometers: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -134,7 +174,14 @@ def records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(command, "line_thickness", line_thickness)
     monkeypatch.setattr(command, "ProcessPoolExecutor", SameProcess)
     monkeypatch.setattr(command, "RECORDS", folder)
-    monkeypatch.setattr(command, "NODES", NODES)
+    nodes = Nodes(
+        hazes=(0.2,),
+        heights=(Meters(0),),
+        zeniths=(Degrees(30),),
+        views=(Degrees(0),),
+        azimuths=(Degrees(0),),
+    )
+    monkeypatch.setattr(command, "NODES", nodes)
     monkeypatch.setattr(command, "WAVENUMBER_STEP", 50)
     ozone = tmp_path / "ozone.nc"
     xarray.Dataset(
@@ -170,3 +217,16 @@ def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.Monkey
     with pytest.raises(SystemExit, match="no tables: no network"):
         command.main()
     assert not list(records.iterdir())
+
+
+def test_the_command_explains_itself(
+    records: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """By default it computes two cases side by side, and it makes nothing that it does not know."""
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "air", str(records)])
+    command.main()
+    assert SameProcess.jobs == 2
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "--help"])
+    with pytest.raises(SystemExit):
+        command.main()
+    assert "usage: pact-scenery [-h] [--jobs JOBS] {air} folder" in capsys.readouterr().out

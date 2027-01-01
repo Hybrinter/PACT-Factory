@@ -12,10 +12,12 @@ from numpy.typing import NDArray
 from pact.bench.replay.samples import RunAll
 from pact.bench.scenery.gases import let_through
 from pact.bench.scenery.scattering import AirCase, haze_optics, scattered
+from pact.bench.world.air import ROW_HEAD
 from pact.common.contracts.units import Degrees, Meters, Unitless
 
 WAVELENGTHS_PER_BAND = 3
 NANOMETERS = 1e9
+HEAD = "band,haze,height,zenith,sunlight,direct,total,return"
 
 type Values = NDArray[np.float64]
 type Sunlight = Callable[[Values], Values]
@@ -109,12 +111,15 @@ def scattering_table(
     compute = partial(_rows, bands, nodes, sunlight, folder)
     rows = np.stack(list(run_all(compute, cases)), axis=1).reshape(len(bands) * len(cases), -1)
     angles = [f"{view:g}/{azimuth:g}" for view in nodes.views for azimuth in nodes.azimuths]
-    names = ["band", "haze", "height", "zenith", "sunlight", "direct", "total", "return", *angles]
+    head = ",".join([HEAD, *angles])
     lines = [
-        ",".join([f"{value:.6g}" for value in row[:8]] + [f"{value:.4g}" for value in row[8:]])
+        ",".join(
+            [f"{value:.6g}" for value in row[:ROW_HEAD]]
+            + [f"{value:.4g}" for value in row[ROW_HEAD:]]
+        )
         for row in rows.tolist()
     ]
-    return "\n".join([",".join(names), *lines, ""])
+    return "\n".join([head, *lines, ""])
 
 
 def gas_table(

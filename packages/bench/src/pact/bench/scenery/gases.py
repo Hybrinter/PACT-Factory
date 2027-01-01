@@ -1,5 +1,6 @@
 """Computes how much light gases swallow, line by line, from the HITRAN database (SIM-004)."""
 
+import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,7 +89,8 @@ def line_thickness(molecule: str, wavenumbers: Values, column: AirColumn) -> Val
 
     Args:
         molecule: As HITRAN writes it, such as `H2O`. `fetch_lines` has to have fetched it.
-        wavenumbers: In waves per centimeter, rising. Lines are 0.05 to 0.2 wide near the ground.
+        wavenumbers: At least two, in waves per centimeter, rising. Near the
+            ground, lines are 0.05 to 0.2 wide.
         column: The air. Of water it holds 1 mm.
 
     Returns:
@@ -96,18 +98,18 @@ def line_thickness(molecule: str, wavenumbers: Values, column: AirColumn) -> Val
     """
     lines = sasktran2.optical.HITRANAbsorber(molecule)
     amounts = column.water if molecule == WATER else SHARES[molecule] * column.air
-    middles = (EDGES[1:] + EDGES[:-1]) / 2
-    parts = [
-        amounts
-        @ lines.cross_sections(
-            1e7 / wavenumbers[start : start + LINES_AT_ONCE],
-            middles,
+    blocks = np.array_split(wavenumbers, math.ceil(len(wavenumbers) / LINES_AT_ONCE))
+    swallowed = [
+        lines.cross_sections(
+            1e7 / block,
+            np.zeros_like(column.pressures),
             temperature_k=column.temperatures,
             pressure_pa=column.pressures,
         )
-        for start in range(0, len(wavenumbers), LINES_AT_ONCE)
+        for block in blocks
     ]
-    return np.concatenate(parts)
+    thickness: Values = amounts @ np.concatenate(swallowed, axis=1)
+    return thickness
 
 
 def let_through(thickness: Values, sunlight: Values, amounts: Values) -> Values:

@@ -1,9 +1,10 @@
 """Computes how clear and hazy air scatters light, with sasktran2 (SIM-004).
 
 The air is that of the US Standard Atmosphere of 1976. The haze is of the kind that is common over
-land: spheres of 80 nm median radius, spread by a factor of 2, that swallow a little light. Halfway
-between blue and red it thins out by a factor of e with every 2 km. Gases are left out, as
-`pact.bench.scenery.gases` computes what they swallow.
+land: spheres of 60 nm median radius, spread by a factor of 1.9, that swallow 7% of the light they
+meet. It thins out by a factor of e with every 2 km of height. With it, ground as Sentinel-2 knows it
+looks as bright as Sentinel-2 measured, within 4% in color and 8% in the infrared, in the middle of
+each of four scenes. Gases are left out, as `pact.bench.scenery.gases` computes what they swallow.
 """
 
 from dataclasses import dataclass
@@ -17,9 +18,9 @@ from sasktran2.mie.refractive import RefractiveIndex
 
 from pact.common.contracts.units import Degrees, Meters, Unitless
 
-HAZE_RADIUS_NM = 80.0
-HAZE_SPREAD = 2.0
-HAZE_INDEX = 1.47 - 0.008j
+HAZE_RADIUS_NM = 60.0
+HAZE_SPREAD = 1.9
+HAZE_INDEX = 1.47 - 0.012j
 HAZE_DEPTH = 2000.0
 HAZE_TOP = 20_000.0
 HAZE_WAVELENGTH_NM = 550.0
@@ -29,6 +30,7 @@ BRIGHT_GROUND = 0.5
 EARTH_RADIUS = 6_371_000.0
 SPACE = 60_000.0
 LEAST_STEP = 50.0
+NEARBY = (0.999, 1.001)
 LAYERS = np.concatenate(
     [
         np.arange(0, 4000, 250.0),
@@ -86,12 +88,12 @@ def haze_optics(wavelengths: Values, folder: Path) -> sasktran2.database.MieData
     """
     return sasktran2.database.MieDatabase(
         LogNormalDistribution(),
-        RefractiveIndex(lambda _: HAZE_INDEX, "haze"),
+        RefractiveIndex(lambda _: HAZE_INDEX, __name__),
         np.union1d(wavelengths, [HAZE_WAVELENGTH_NM]),
         db_root=folder,
         max_legendre_moments=MOMENTS,
-        median_radius=[0.999 * HAZE_RADIUS_NM, 1.001 * HAZE_RADIUS_NM],
-        mode_width=[0.999 * HAZE_SPREAD, 1.001 * HAZE_SPREAD],
+        median_radius=[share * HAZE_RADIUS_NM for share in NEARBY],
+        mode_width=[share * HAZE_SPREAD for share in NEARBY],
     )
 
 

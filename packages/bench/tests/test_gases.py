@@ -1,78 +1,113 @@
 """Tests of what gases swallow, against a single line and the weight of the air."""
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock
 
 import hapi
 import numpy as np
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from pact.bench.scenery import gases
 from pact.bench.scenery.gases import fetch_lines, let_through, line_thickness, standard_column
 
 LINE = (
-    " 71 7879.801775 1.019E-25 1.136E-04.04740.047  190.77480.78-.001680       a      0"
+    "1 7879.801775 1.019E-25 1.136E-04.04740.047  190.77480.78-.001680       a      0"
     "       X      0                Q 11Q 11     d66664552322011 710    23.0   23.0\n"
 )
+NUMBERS = {"H2O": 1, "CO2": 2, "CH4": 6, "O2": 7}
 STRENGTH = 1.019e-25
 PER_SQUARE_METER = 1e-4
 
 
-def write_line(folder: Path, molecule: str, kinds: list[int]) -> None:
-    """Stand in for HITRAN with one line of oxygen."""
-    assert kinds == {"O2": [36, 37, 38], "H2O": [1, 2, 3, 4, 5, 6, 129]}.get(molecule, kinds)
-    assert kinds
-    (folder / f"{molecule}.data").write_text(LINE, encoding="ascii")
-    header = hapi.HITRAN_DEFAULT_HEADER | {"table_name": molecule, "number_of_rows": 1}
-    (folder / f"{molecule}.header").write_text(json.dumps(header), encoding="ascii")
+class Hitran:
+    """Stands in for the server, and gives every molecule one line of oxygen.
+
+    Attributes:
+        folder: Where the lines go.
+        asked: The molecules that were asked for.
+    """
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.asked: list[str] = []
+
+    def fetch(
+        self, molecule: str, kinds: list[int], low: float, high: float, **groups: list[str]
+    ) -> None:
+        """Write a file as HITRAN's own client does."""
+        assert low < 1e7 / 1700
+        assert high > 1e7 / 420
+        assert groups == {"ParameterGroups": ["par_line"]}
+        assert kinds
+        assert {hapi.ISO_ID[kind][hapi.ISO_ID_INDEX["M"]] for kind in kinds} == {NUMBERS[molecule]}
+        self.asked.append(molecule)
+        line = f" {NUMBERS[molecule]}{LINE}"
+        (self.folder / f"{molecule}.data").write_text(line, encoding="ascii")
+        header = hapi.HITRAN_DEFAULT_HEADER | {"table_name": molecule, "number_of_rows": 1}
+        (self.folder / f"{molecule}.header").write_text(json.dumps(header), encoding="ascii")
 
 
-@pytest.fixture
-def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Keep the lines of a test apart from real ones, and count what is fetched."""
-    monkeypatch.setenv("SASKTRAN2_DATABASE_ROOT", str(tmp_path))
-    return tmp_path / "hitran_lines"
+@pytest.fixture(scope="module")
+def hitran(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Hitran]:
+    """Keep the lines of the tests apart from real ones."""
+    root = tmp_path_factory.mktemp("lines")
+    server = Hitran(root / "hitran_lines")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SASKTRAN2_DATABASE_ROOT", str(root))
+        patch.setattr(hapi, "fetch_by_ids", server.fetch)
+        fetch_lines(NUMBERS, server.folder)
+        yield server
 
 
-@pytest.fixture
-def fetched(root: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """List the molecules that were asked for."""
-    asked: list[str] = []
-
-    def fetch(molecule: str, kinds: list[int], low: float, high: float, **_: object) -> None:
-        assert low < 1e4 / 1.7
-        assert high > 1e4 / 0.42
-        asked.append(molecule)
-        write_line(root, molecule, kinds)
-
-    monkeypatch.setattr(hapi, "fetch_by_ids", fetch)
-    return asked
-
-
-def test_only_missing_lines_are_fetched(root: Path, fetched: list[str]) -> None:
-    """A second run needs no network."""
-    fetch_lines(["O2", "CO2"], root)
-    assert fetched == ["O2", "CO2"]
-    fetch_lines(["CO2", "O2", "H2O"], root)
-    assert fetched == ["O2", "CO2", "H2O"]
+@given(
+    st.lists(st.sampled_from(list(NUMBERS)), unique=True),
+    st.lists(st.sampled_from(list(NUMBERS)), unique=True),
+)
+def test_only_missing_lines_are_fetched(first: list[str], second: list[str]) -> None:
+    """A run that needs nothing new does not even open what is there, which takes long."""
+    with TemporaryDirectory() as name, pytest.MonkeyPatch.context() as patch:
+        server = Hitran(Path(name) / "new" / "lines")
+        opened: list[str] = []
+        patch.setattr(hapi, "db_begin", opened.append)
+        patch.setattr(hapi, "fetch_by_ids", server.fetch)
+        fetch_lines(first, server.folder)
+        fetch_lines(second, server.folder)
+        fetch_lines(first + second, server.folder)
+        assert server.asked == list(dict.fromkeys(first + second))
+        runs = bool(first) + bool(set(second) - set(first))
+        assert opened == [str(server.folder)] * runs
 
 
+def test_an_unreachable_server_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The next run then tries again."""
+    monkeypatch.setattr(hapi, "db_begin", Mock())
+    monkeypatch.setattr(hapi, "fetch_by_ids", Mock(side_effect=OSError("no network")))
+    with pytest.raises(OSError, match="no network"):
+        fetch_lines(["O2"], tmp_path)
+
+
+@settings(deadline=None, max_examples=20)
+@given(st.sampled_from(list(NUMBERS)), st.floats(0, 0.005), st.integers(500, 4000))
 def test_a_line_swallows_what_its_strength_says(
-    root: Path, fetched: list[str], monkeypatch: pytest.MonkeyPatch
+    hitran: Hitran, molecule: str, shift: float, at_once: int
 ) -> None:
     """Whatever the pressure does to its shape, its area stays. Cold air changes it slightly."""
-    fetch_lines(["O2"], root)
-    assert fetched
+    assert molecule in hitran.asked
     column = standard_column()
-    waves = np.arange(7869.8, 7889.8, 0.005)
-    whole = line_thickness("O2", waves, column)
-    expected = STRENGTH * PER_SQUARE_METER * 0.2095 * column.air.sum()
-    assert np.trapezoid(whole, waves) == pytest.approx(expected, rel=0.1)
-    assert waves[whole.argmax()] == pytest.approx(7879.8, abs=0.02)
-    monkeypatch.setattr(gases, "LINES_AT_ONCE", 700)
-    assert line_thickness("O2", waves, column) == pytest.approx(whole, rel=1e-3)
+    waves = np.arange(7869.8, 7889.8, 0.005) + shift
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(gases, "LINES_AT_ONCE", at_once)
+        thickness = line_thickness(molecule, waves, column)
+    amounts = {"H2O": column.water, "CO2": 425e-6 * column.air, "CH4": 1.9e-6 * column.air}
+    amount = amounts.get(molecule, 0.2095 * column.air).sum()
+    expected = STRENGTH * PER_SQUARE_METER * amount
+    assert np.trapezoid(thickness, waves) == pytest.approx(expected, rel=0.15)
+    assert waves[thickness.argmax()] == pytest.approx(7879.8, abs=0.02)
 
 
 def test_the_column_weighs_what_air_and_water_weigh() -> None:

@@ -8,10 +8,12 @@ factor of its own. Against a computation of every spectral line, that is off by 
 Light is given for narrow bands, in watts per square meter, steradian and micrometer.
 """
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
+from itertools import product
 
 import numpy as np
 import satkit
@@ -209,11 +211,11 @@ def read_air(scattering: str, gases: str) -> AirTables:
         zeniths=zeniths,
         views=views,
         azimuths=azimuths,
-        sunlight=sunlight[:, 0, 0, 0],
+        sunlight=sunlight.mean(axis=(1, 2, 3)),
         paths=rows[:, ROW_HEAD:].reshape(*shape, len(views), len(azimuths)),
         directs=directs,
         totals=totals,
-        returns=returns[..., 0],
+        returns=returns.mean(axis=-1),
         gases={name: curve[:, 1].reshape(len(bands), -1) for name, curve in curves.items()},
         amounts={name: np.unique(curve[:, 0]) for name, curve in curves.items()},
     )
@@ -242,17 +244,12 @@ def _between(nodes: Values, wanted: Values) -> tuple[NDArray[np.int64], Values]:
 
 def _blended(table: Values, axes: tuple[Values, ...], wanted: tuple[Values, ...]) -> Values:
     """Read a table between its nodes. Its last axes are `axes`, and one for the points is left."""
-    found = [_between(nodes, at) for nodes, at in zip(axes, wanted, strict=True)]
-    blended = np.zeros(
-        (*table.shape[: table.ndim - len(axes)], *np.broadcast_shapes(*map(np.shape, wanted)))
-    )
-    for corner in np.ndindex(*(2,) * len(axes)):
-        weight = np.prod(
-            [share if far else 1 - share for far, (_, share) in zip(corner, found, strict=True)],
-            axis=0,
-        )
-        at = tuple(first + far for far, (first, _) in zip(corner, found, strict=True))
-        blended += table[(..., *at)] * weight
+    shape = np.broadcast_shapes(*map(np.shape, wanted))
+    blended = np.zeros((*table.shape[: table.ndim - len(axes)], *shape))
+    sides = [((1 - share, at), (share, at + 1)) for at, share in map(_between, axes, wanted)]
+    for corner in product(*sides):
+        weight = math.prod(share for share, _ in corner)
+        blended += table[(..., *(at for _, at in corner))] * weight
     return blended
 
 

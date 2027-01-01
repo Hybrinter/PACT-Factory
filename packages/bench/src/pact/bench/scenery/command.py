@@ -1,6 +1,8 @@
 """The command `pact-scenery`, which prepares what the simulated scenes need.
 
-It is run by hand, and only if the scenes have to change.
+It is run by hand, and only if the scenes have to change. `pact-scenery air FOLDER` makes the tables
+of light in air. It keeps in the folder what the next run can use again, and `--jobs` says how many
+cases it computes side by side.
 """
 
 import argparse
@@ -77,10 +79,10 @@ def main() -> None:
     Raises:
         SystemExit: If a file cannot be downloaded or written.
     """
-    parser = argparse.ArgumentParser(prog="pact-scenery", description="Prepare the scenes.")
-    parser.add_argument("what", choices=["air"], help="air: the tables of light in air")
-    parser.add_argument("folder", type=Path, help="keeps what the next run can use again")
-    parser.add_argument("--jobs", type=int, default=2, help="how many cases to run side by side")
+    parser = argparse.ArgumentParser(prog="pact-scenery", description=__doc__)
+    parser.add_argument("what", choices=["air"])
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--jobs", type=int, default=2)
     given = parser.parse_args()
     bands = tuple(edges for camera in NARROW_BANDS.values() for edges in camera)
     try:

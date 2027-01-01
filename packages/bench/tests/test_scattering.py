@@ -87,3 +87,18 @@ def test_haze_shines_most_around_the_sun(folder: Path) -> None:
     assert np.ptp(light.paths[:, 0], axis=1) == pytest.approx(0, abs=1e-6)
     assert (light.paths[:, 1, 0] > 1.5 * light.paths[:, 1, 1]).all()
     assert (light.paths[:, 1, 2] > light.paths[:, 1, 1]).any()
+
+
+@settings(max_examples=12, deadline=None)
+@given(st.integers(420, 1700))
+def test_haze_thins_out_towards_the_infrared(folder: Path, nanometers: int) -> None:
+    """By a power of the wavelength: 1.3 to 1.6 is usual in color, and more beyond."""
+    waves = np.array([550.0, nanometers])
+    optics = haze_optics(waves, folder)
+    clear, hazy = (
+        -np.log(scattered(waves, optics, case(depth, 0, 0), np.zeros(1), np.zeros(1)).directs)
+        for depth in (0, 1)
+    )
+    thickness = (hazy - clear)[1]
+    ends = [(nanometers / 550) ** -power for power in (1.2, 2.0)]
+    assert min(ends) * 0.99 < thickness < max(ends) * 1.01

@@ -173,7 +173,7 @@ def test_the_sun_fades_evenly_before_it_sets(band: Band, low: float, night: floa
     assert dark.directs.max() < 1e-12
 
 
-@settings(max_examples=4, deadline=None)
+@settings(max_examples=12, deadline=None)
 @given(st.integers(0, 2834))
 def test_a_table_with_a_missing_row_is_refused(row: int) -> None:
     """The file says nothing about its own size, so the numbers have to fill a full grid."""
