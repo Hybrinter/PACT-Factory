@@ -1,0 +1,45 @@
+name: Deep randomized tests
+
+on:
+  schedule:
+    - cron: "23 4 * * *" # every night, off the hour, when GitHub is less busy
+  workflow_dispatch:
+    inputs:
+      examples:
+        description: Inputs for each property test
+        default: "50000"
+      seed:
+        description: Seed of an earlier run, to repeat it
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.14.0" # keep equal to ci.yml
+  UV_LOCKED: "1" # fail if uv.lock is out of date instead of updating it
+
+jobs:
+  deep:
+    name: Deep randomized tests (${{ matrix.shard }})
+    strategy:
+      fail-fast: false # one run reports every problem
+      matrix:
+        shard: [1, 2] # add 3, 4 and so on when a run takes too long; nothing else has to change
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Deep randomized property tests
+        shell: bash
+        env:
+          EXAMPLES: ${{ inputs.examples || '50000' }}
+          SEED: ${{ inputs.seed }}
+        run: >-
+          uv run python -P tools/codecheck/deep.py --jobs 4 --examples "$EXAMPLES"
+          --shard ${{ matrix.shard }}/${{ strategy.job-total }} ${SEED:+--seed "$SEED"}
