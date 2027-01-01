@@ -8,7 +8,7 @@ PLACE     Cards, results and log exist only on release branches, in config/cards
           that changes something there changes nothing else but config/books/flight_settings.json.
 KEEP      No card and no result is ever changed or removed, and a withdrawal is final.
 CARD      A new card is exactly what its settings book gives, and is ready (DAT-017). None
-          comes while the payload exceeds a limit of the carrier (HAR-016), or while a
+          comes while the payload exceeds a limit of the carrier or facility (HAR-016), or while a
           fixed value is missing or not settled (DAT-011).
 RESULT    A new result is signed with a key of today and belongs to a card that is there.
 LOG       The log names only cards that are there. A new card cannot arrive withdrawn.

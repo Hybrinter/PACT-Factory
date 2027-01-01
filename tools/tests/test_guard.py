@@ -276,6 +276,7 @@ def test_a_commit_is_read_with_its_links(tmp_path: Path, monkeypatch: pytest.Mon
 MIXED = "docs/decisions/data.toml"
 PAYLOAD = "hardware/payload.toml"
 CARRIER = "hardware/carrier.toml"
+FACILITY = "hardware/facility.toml"
 UNIT = "packages/common/src/pact/common/contracts/units.py"
 
 
@@ -318,6 +319,9 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         (PAYLOAD, "[a]", "[a", ["hardware-guard"]),
         (PAYLOAD, "[a]", None, ["hardware-guard"]),
         (CARRIER, "[a]", "[b]", ["carrier-guard"] * 2),
+        (FACILITY, None, "[a]\n", ["facility-guard"]),
+        (FACILITY, "[a]", "[b]", ["facility-guard"] * 2),
+        (FACILITY, "[a]", None, ["facility-guard"]),
         ("hardware/notes.md", None, "", ["checker-guard"]),
         ("hardware/a/payload.toml", None, "", ["checker-guard"]),
         (CODE, "a", "b", []),
@@ -357,6 +361,8 @@ def test_every_change_has_the_right_guard(
         (RECORDS, "class A: ...", "class A:\n    x = 1", ["A"]),
         (PAYLOAD, "[a]\n[a.b]\nvalue = 1", "[a]\n[a.b]\nvalue = 2\n[c]", ["a.b", "c"]),
         (CARRIER, "[a]", "# x\n[a]", ["carrier.toml"]),
+        (FACILITY, "[a]\n[a.b]\nvalue = 1", "[a]\n[a.b]\nvalue = 2\n[c]", ["a.b", "c"]),
+        (FACILITY, "[a]", "# x\n[a]", ["facility.toml"]),
     ],
 )
 def test_changes_are_named_as_the_owner_knows_them(
@@ -440,11 +446,33 @@ def test_a_changed_fact_is_shown_with_what_counts(old: str, new: str, said: str)
 
 def test_the_owner_sees_what_exceeds_the_carrier() -> None:
     text = '[a]\n[a.b]\nwithin = "c.d"\nconflict = "HAR-017"\n'
-    for kind, path in ((guard.HARDWARE, PAYLOAD), (guard.CARRIER, CARRIER)):
+    for kind, path in (
+        (guard.HARDWARE, PAYLOAD),
+        (guard.CARRIER, CARRIER),
+        (guard.FACILITY, FACILITY),
+    ):
         found = [guard.Change(kind, path, "changed", whole=True)]
         said = guard.explain(kind, found, "0" * 40, {PAYLOAD: text})
         assert "note: a.b exceeds c.d of the carrier: HAR-017" in said
         assert "note:" not in guard.explain(kind, found, "0" * 40, {PAYLOAD: "["})
+
+
+def test_a_changed_facility_fact_shows_inherited_source_and_hides_withheld() -> None:
+    changed = [
+        str(one)
+        for one in guard.file_changes(FACILITY, PART + "value = 1", PART + "value = 2", set())
+    ]
+    assert len(changed) == 1
+    assert "`a.b` changed from `1` V to `2` V, but its source is still `datasheet: x`" in changed[0]
+    secret = [
+        str(one)
+        for one in guard.file_changes(
+            FACILITY, PART + "value = 71", PART + "withheld = true", set()
+        )
+    ]
+    assert len(secret) == 1
+    assert "`a.b` is withheld, so look at the file itself" in secret[0]
+    assert "71" not in secret[0]
 
 
 @pytest.mark.parametrize(

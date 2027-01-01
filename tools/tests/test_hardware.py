@@ -43,10 +43,11 @@ LONG = "\n" + "\n".join(["x" * 49] * 5)
 GOOD = 'value = 150\nunit = "mm"\n'
 
 
-def build(root: Path, payload: str, carrier: str = CARRIER) -> Path:
+def build(root: Path, payload: str, carrier: str = CARRIER, facility: str = "") -> Path:
     for name, text in {
         "hardware/payload.toml": payload,
         "hardware/carrier.toml": carrier,
+        "hardware/facility.toml": facility,
         "docs/decisions/hardware.toml": DECISIONS,
         "docs/report.md": "",
         "packages/flight/src/pact/flight/drive.py": CODE,
@@ -214,10 +215,15 @@ def test_a_file_that_misleads_is_refused(tmp_path: Path, text: str) -> None:
 def test_a_long_line_and_another_file_are_reported(tmp_path: Path) -> None:
     root = build(tmp_path, PART.format(part="", fact=GOOD + "#" + " " * 99 + "x"))
     (root / "hardware/notes.md").touch()
-    assert [(one.path, one.rule) for one in hardware.check(root)] == [
+    found = hardware.check(root)
+    assert [(one.path, one.rule) for one in found] == [
         ("hardware/notes.md", "READ"),
         ("hardware/payload.toml", "READ"),
     ]
+    expected = (
+        "only hardware/payload.toml, hardware/carrier.toml and hardware/facility.toml belong here"
+    )
+    assert found[0].message == expected
 
 
 @pytest.mark.parametrize(
@@ -253,5 +259,8 @@ def test_the_exit_code_tells_a_missing_record_from_problems(
     assert capsys.readouterr().out.endswith(said)
     assert messages(root, "value = 1\n") != []
     assert hardware.main([str(root)]) == 1
+    (root / hardware.FACILITY).unlink()
+    assert hardware.main([str(root)]) == 2
+    (root / hardware.FACILITY).write_text("", encoding="utf-8")
     (root / hardware.CARRIER).unlink()
     assert hardware.main([str(root)]) == 2

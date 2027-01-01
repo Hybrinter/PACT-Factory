@@ -2,11 +2,13 @@
 
     python tools/codecheck/hardware.py [ROOT]
 
-`payload.toml` says what our hardware is, and `carrier.toml` what Aegis offers, allows and demands.
-A part is a table, and each fact about it is a table below it. A fact takes the `status`, `source`
-and `date` of its part unless it states its own.
+`payload.toml` says what our hardware is, `carrier.toml` what Aegis's pallet carrier offers, allows
+and demands, and `facility.toml` what the facility does. A part is a table, and each fact about it
+is a table below it. A fact takes the `status`, `source` and `date` of its part unless it states its
+own.
 
-READ     Both files are TOML, no other file is there, and no line is longer than 100 characters.
+READ     All three files are TOML, no other file is there, and no line is longer than 100
+         characters.
 SHAPE    Each part and each fact has the fields that its status needs, and no unknown ones.
 LONG     No text is longer than its limit. If one is, keep what matters most.
 VALUE    A fact has one value or a range, with a known unit. One that is open or withheld has none.
@@ -44,7 +46,8 @@ if TYPE_CHECKING:
 FOLDER = "hardware"
 PAYLOAD = "hardware/payload.toml"
 CARRIER = "hardware/carrier.toml"
-RECORDS = (PAYLOAD, CARRIER)
+FACILITY = "hardware/facility.toml"
+RECORDS = (PAYLOAD, CARRIER, FACILITY)
 LINE = 100
 STATUSES = ("open", "provisional", "settled")  # from the least certain to the most
 INHERITED = ("status", "source", "date")
@@ -360,7 +363,7 @@ def check(root: Path) -> list[Finding]:
     for path in sorted((root / FOLDER).iterdir()):
         name = path.relative_to(root).as_posix()
         if name not in RECORDS:
-            message = f"only {' and '.join(RECORDS)} belong here"
+            message = f"only {', '.join(RECORDS[:-1])} and {RECORDS[-1]} belong here"
             found.append(Finding(name, 1, "READ", message))
             continue
         try:

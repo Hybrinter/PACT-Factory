@@ -41,6 +41,7 @@ METADATA_ONLY = (
     "docs/tracking/**",
     "hardware/payload.toml",
     "hardware/carrier.toml",
+    "hardware/facility.toml",
     "README.md",
     "LICENSE",
 )

@@ -11,7 +11,7 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 | `specs` | Docstrings state inputs, outputs and errors; numbers have a unit type |
 | `decisions` | Decisions are short, complete and name code that exists |
 | `settings` | Every setting in `config/` is explained, with its unit, status and source |
-| `hardware` | Code, settings and the carrier's limits agree with the records in `hardware/` |
+| `hardware` | Code, settings and the carrier and facility limits agree with the records in `hardware/` |
 | `imports`, `dependencies` | Packages import only what they may and declare what they use |
 | `guard` | Nothing protected changed since `main`, such as the checks or the decisions, and new flight cards are ready |
 | `cui` | No controlled document, and no file that cannot be checked for markings |
@@ -38,8 +38,8 @@ Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Ever
 - Use the names in `docs/vocabulary.toml`. Rename only with `uv run tools/rename.py OLD NEW`.
 - Never weaken a check or work around it. If one seems wrong, say so and stop.
 - Read the decisions for your area in `docs/decisions/` first. Only the owner changes a settled one.
-- Before you use a number about a part or the carrier, read its entry in `hardware/`. If you learn
-  something else, change the entry first. Do not take numbers from other documents.
+- Before you use a number about a part, the carrier or the facility, read its entry in `hardware/`.
+  If you learn something else, change the entry first. Do not take numbers from other documents.
 - Do not change `tools/`, any tool's settings, a decision, the vocabulary, a unit, a record in
   `hardware/` or an approved test unless the task is about it. Then `guard` waits on GitHub, even
   if a check becomes stricter, until the owner adds the matching label. Keep changes to the guard,

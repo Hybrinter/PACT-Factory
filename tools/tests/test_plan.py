@@ -11,7 +11,13 @@ from codecheck import plan, scope
     "paths",
     [
         {"docs/decisions/hardware.toml"},
-        {"hardware/payload.toml", "hardware/carrier.toml", "docs/decisions/safety.toml"},
+        {"hardware/facility.toml"},
+        {
+            "hardware/payload.toml",
+            "hardware/carrier.toml",
+            "hardware/facility.toml",
+            "docs/decisions/safety.toml",
+        },
         {"docs/vocabulary.toml", "docs/spelling.txt"},
         {"docs/design.md", "docs/tracking/design.md", "README.md", "LICENSE"},
     ],
@@ -34,19 +40,23 @@ def test_metadata_only_changes_skip_heavy_jobs(paths: set[str]) -> None:
 
 
 def test_config_only_changes_run_live_tests_only() -> None:
-    chosen = plan.choose({"config/books/flight_settings.json", "hardware/payload.toml"})
-    assert chosen.mode == "config"
-    assert chosen.tests is True
-    assert not any(
-        (
-            chosen.tool_tests,
-            chosen.arm,
-            chosen.proof,
-            chosen.strength,
-            chosen.package,
-            chosen.audit,
+    for paths in (
+        {"config/books/flight_settings.json", "hardware/payload.toml"},
+        {"config/books/flight_settings.json", "hardware/facility.toml"},
+    ):
+        chosen = plan.choose(paths)
+        assert chosen.mode == "config"
+        assert chosen.tests is True
+        assert not any(
+            (
+                chosen.tool_tests,
+                chosen.arm,
+                chosen.proof,
+                chosen.strength,
+                chosen.package,
+                chosen.audit,
+            )
         )
-    )
 
 
 def test_package_code_changes_run_all_shipped_checks_and_skip_isolated_tool_tests() -> None:
@@ -94,7 +104,7 @@ def test_shared_tooling_or_unknown_changes_run_full_suite(paths: set[str] | None
 
 
 def test_release_branches_and_non_pr_events_always_run_conservatively() -> None:
-    release = plan.choose({"hardware/payload.toml"}, target="release/0.0")
+    release = plan.choose({"hardware/facility.toml"}, target="release/0.0")
     assert release.mode == "full"
     assert all((release.tests, release.proof, release.arm))
 
