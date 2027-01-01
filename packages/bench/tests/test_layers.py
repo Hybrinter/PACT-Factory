@@ -198,9 +198,10 @@ def test_new_tables_hold_every_case(folder: Path, depth: float, which: int, size
         (light.returns, table.returns[:, level]),
     ):
         assert known == pytest.approx(numbers.reshape(waves.shape).mean(axis=1), rel=1e-3, abs=1e-4)
-    slant = -table.strengths * depth / math.cos(math.radians(sky[0]))
-    straight = light.directs.reshape(waves.shape).mean(axis=1)
-    assert np.exp(slant) == pytest.approx(straight, rel=0.01, abs=1e-3)
+    slant = -np.log(light.directs).reshape(waves.shape).mean(axis=1)
+    assert table.strengths * depth == pytest.approx(
+        slant * math.cos(math.radians(sky[0])), rel=1e-4
+    )
     particle = sphere_optics(kind, waves.ravel(), place / Particles.DUST).load_ds()
     particle = particle.mean(["median_radius", "mode_width"])
     scattering = particle["xs_scattering"].sel(wavelength_nm=waves.ravel()).to_numpy()
