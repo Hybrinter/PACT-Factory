@@ -49,7 +49,7 @@ class EnterStandby:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Stow:
-    """Stop imaging, turn the cameras to face ram and keep them there (SAF-003).
+    """Stop imaging, turn the cameras to face forward and keep them there (SAF-003).
 
     It overrules tracking (SAF-005) and needs no initialization. Given again during a stow, it
     begins that stow anew.
@@ -80,10 +80,10 @@ class SlowMove:
     """Turn the cameras slowly to one angle.
 
     Attributes:
-        off_nadir_angle: Has to be within the range of the gimbal.
+        gimbal_angle: Has to be within the range of the gimbal.
     """
 
-    off_nadir_angle: Radians
+    gimbal_angle: Radians
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

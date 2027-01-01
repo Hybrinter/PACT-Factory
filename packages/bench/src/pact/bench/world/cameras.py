@@ -50,7 +50,7 @@ class SimulatedCameras(Cameras):
             scene: What there is to see.
             experiment: Tells for any true UTC where from, mount included. Asked for every exposure.
             clock: When.
-            true_angle: Reads the real off-nadir angle of the gimbal.
+            true_angle: Reads the real gimbal angle.
         """
         raise NotImplementedError
 

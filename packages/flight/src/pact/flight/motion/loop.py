@@ -99,12 +99,12 @@ class Situation:
 
     Attributes:
         mode: The present one, after all faults and orders of this step.
-        target: The off-nadir angle where the movement of the mode ends, or nothing if it has none.
+        target: The gimbal angle where the movement of the mode ends, or nothing if it has none.
         may_search: Whether the mode searches for an unknown position, there is time left for that,
             and no fault of the gimbal is listed.
         search: Which way a search has to turn now, `FIND_REFERENCE` or `LOOK_BACK`.
         has_answer: Whether the gimbal has answered in this step.
-        angle: Where it is, off nadir, or nothing if it has no reference yet.
+        angle: Where it is, or nothing if it has no reference yet.
         running: The last order that it took since the mode began.
         has_failed: Whether the step before this one failed.
         has_arrived: Whether the movement has ended at its target since the mode began.
@@ -149,7 +149,7 @@ def decide(situation: Situation, limits: Limits) -> Move | Order:
         return Order.STOP
     if situation.mode is Mode.STOW:
         return plan_stow(situation.angle, limits) or Order.STOP
-    wanted = Move(off_nadir_angle=situation.target, rate=DIAGNOSIS_RATE)
+    wanted = Move(gimbal_angle=situation.target, rate=DIAGNOSIS_RATE)
     return limit_move(wanted, situation.angle, DIAGNOSIS_RATE, limits) or Order.STOP
 
 
@@ -165,13 +165,13 @@ def carry_out(gimbal: Gimbal, order: Move | Order) -> None:
     """
     match order:
         case Move():
-            gimbal.move(order.off_nadir_angle, order.rate)
+            gimbal.move(order.gimbal_angle, order.rate)
         case Order.STOP:
             gimbal.stop()
         case Order.FIND_REFERENCE:
-            gimbal.find_reference(SEARCH_RATE)
-        case Order.LOOK_BACK:
             gimbal.find_reference(SEARCH_RATE * -1)
+        case Order.LOOK_BACK:
+            gimbal.find_reference(SEARCH_RATE)
         case Order.NOTHING:
             pass
 
@@ -289,9 +289,9 @@ class MotionLoop:
                 case TaskFinished(start=self._state.start, mode_order=self._state.mode_order):
                     finished = self._task.finished | {message.process}
                     self._task = replace(self._task, finished=finished)
-                case LastAngle() if math.isfinite(message.off_nadir_angle):
+                case LastAngle() if math.isfinite(message.gimbal_angle):
                     if self._last_angle is None:
-                        self._last_angle = message.off_nadir_angle
+                        self._last_angle = message.gimbal_angle
                 case _:
                     pass
 
@@ -451,7 +451,7 @@ class MotionLoop:
             mode=state.mode,
             mode_order=state.mode_order,
             step=state.step,
-            off_nadir_angle=watch.angle,
+            gimbal_angle=watch.angle,
             rate=watch.rate,
             is_stowed=rests_at is not None and is_at_stow(rests_at, self._limits),
             is_initialized=state.is_initialized,

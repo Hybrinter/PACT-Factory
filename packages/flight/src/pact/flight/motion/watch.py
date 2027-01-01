@@ -12,7 +12,7 @@ from pact.flight.motion.limits import Limits, Move
 class Order(StrEnum):
     """What the gimbal can be told besides a `Move`. `NOTHING` leaves it alone.
 
-    `FIND_REFERENCE` searches towards ram, and `LOOK_BACK` towards nadir.
+    `FIND_REFERENCE` searches towards the stow, and `LOOK_BACK` away from it.
     """
 
     NOTHING = "nothing"
@@ -62,7 +62,7 @@ class Reading:
     """One complete answer of the gimbal.
 
     Attributes:
-        angle: Off nadir, or nothing if it has no reference yet.
+        angle: Where it is, or nothing if it has no reference yet.
         motor_fault: Why its motor is off, or nothing if it is not.
     """
 

@@ -57,19 +57,25 @@ not = "A station pass, which happens with or without a plume."
 retired = ["plume_visit", "tracking_session"]
 
 [entry_angle]
-means = "The off-nadir angle, ahead of the station, at which search mode waits. A rewind heads for it."
+means = "The off-nadir angle, ahead of the station, at which search mode waits. A rewind heads for it. Which gimbal angle shows it changes with the attitude."
 unit = "Radians"
 retired = ["search_angle", "tracking_start"]
 
 [exit_angle]
-means = "The off-nadir angle, about 5 degrees, at which every encounter ends at the latest."
-not = "The hard stop at nadir, which lies behind it."
+means = "The fixed gimbal angle, about 85 degrees, at which every encounter ends at the latest."
+not = "The hard stop behind it, slightly beyond 90 degrees. The entry angle, which is no gimbal angle."
 unit = "Radians"
 retired = ["tracking_end"]
 
 [fault]
 means = "A failure after which the payload must not go on by itself. It ends every mode that it matters to, and leads to safe mode."
 not = "A disturbance, which the payload handles alone."
+
+[gimbal_angle]
+means = "How far the gimbal has turned the cameras back from the stow: 0 in the stow, where they face forward, and 90 degrees straight down on the experiment's own axes."
+not = "The off-nadir angle, which counts from true nadir and depends on the attitude. If the experiment flies level, the two add up to 90 degrees."
+unit = "Radians"
+retired = ["gimbal_elevation", "gimbal_pitch"]
 
 [hardware_result]
 means = "The signed file that says which hardware tests a settings card passed, with which software and at which level."
@@ -90,17 +96,22 @@ not = "The label of a parcel, which holds only the format, the kind, the time an
 means = "The flight process that alone commands the gimbal, decides the mode and carries out a stow."
 not = "Movement in general, as in the entry for safe mode."
 
+[nadir]
+means = "The direction from the station to the center of the Earth, however the station is turned. Also called true nadir."
+not = "Straight down on the experiment's own axes, which is a gimbal angle of 90 degrees."
+
 [nadir_1]
 means = "The location on TAMU-SPIRIT where our carrier is attached, also written N1. Of the three that face the Earth, it is the one closest to ram."
-not = "Nadir, the direction straight down to the Earth."
+not = "Nadir, a direction and no place."
 
 [observer]
 means = "The flight process that takes images, runs the model and decides where to look."
 
 [off_nadir_angle]
-means = "The angle from straight down (0) towards the direction of flight (90 degrees). The gimbal reads 0 when the cameras look to nadir and 90 when they look to ram."
+means = "The angle between nadir and where the cameras look: 0 for straight down to the Earth, 90 degrees for ram. It changes with the attitude even if the gimbal rests."
+not = "The gimbal angle, which is what the encoder measures and counts from the stow."
 unit = "Radians"
-retired = ["gimbal_elevation", "gimbal_pitch", "look_angle"]
+retired = ["look_angle"]
 
 [orbit_data]
 means = "A two-line element set (TLE) as published for the station. The payload predicts the station's path from it."
@@ -165,7 +176,7 @@ means = "The station crossing one region of the ground, with or without a plume 
 retired = ["flyover", "overflight"]
 
 [stow]
-means = "Turning the cameras to face ram and keeping them there."
+means = "Turning the cameras to the gimbal angle 0, where they face the front of the experiment, and keeping them there."
 not = "Safe mode, which does not move anything."
 
 [tail_first]

@@ -14,8 +14,8 @@ class Mode(StrEnum):
 
     `INITIALIZATION` checks the payload and finds the gimbal's position (SAF-018). `DIAGNOSIS` does
     one small thing (SAF-019). Both end by themselves in `SAFE`. `STANDBY` is for changes that the
-    ground wants (SAF-015). `STOW` turns the cameras to face ram and keeps them there; whether they
-    have arrived is in the `MotionReport`. `OBSERVING` looks for plumes and follows them.
+    ground wants (SAF-015). `STOW` turns the cameras to face forward and keeps them there; whether
+    they have arrived is in the `MotionReport`. `OBSERVING` looks for plumes and follows them.
     """
 
     SAFE = "safe"

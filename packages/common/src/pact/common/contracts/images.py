@@ -108,7 +108,7 @@ class ImageRecord:
         encounter_id: The encounter it belongs to, or nothing if it was taken in search or
             rewind mode. The image that starts an encounter belongs to it.
         taken_at: The middle of the exposure.
-        off_nadir_angle: Where the gimbal pointed, or nothing if that was not known.
+        gimbal_angle: Where the gimbal pointed, or nothing if that was not known.
         quality: The judgment made on board.
         plumes: The regions found on board, largest first; empty if there were none.
         model_name: The model that looked for them.
@@ -117,7 +117,7 @@ class ImageRecord:
     image_id: str
     encounter_id: str | None
     taken_at: Seconds
-    off_nadir_angle: Radians | None
+    gimbal_angle: Radians | None
     quality: Quality
     plumes: tuple[PlumeRegion, ...]
     model_name: str

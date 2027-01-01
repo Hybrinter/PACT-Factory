@@ -10,6 +10,31 @@ separate one, made for this design; it is not part of this repository.
 The diagrams are in the Artifacts tab of
 [pull request 77](https://github.com/Hybrinter/PACT-Factory/pull/77).
 
+## Two kinds of angles
+
+| | Gimbal angle | Off-nadir angle |
+| --- | --- | --- |
+| Counts from | The stow, where the cameras face the front of the experiment | True nadir, the center of the Earth |
+| 0 degrees | Stowed | Straight down to the Earth |
+| 90 degrees | Fully back, straight down on the experiment's own axes | Ram |
+| Changes | Only when the gimbal turns | Also with the attitude of the station |
+| Used for | Everything that moves or measures the gimbal, and the **exit angle**: 85 degrees | The **entry angle**: 45 degrees |
+
+If the experiment flies level, the two add up to 90 degrees. The mount lifts its front by 7.99 degrees
+against the station, so that is the case when the station flies that much nose down. Otherwise:
+
+```text
+gimbal angle = 90° + (pitch of the station + 7.99°) − off-nadir angle          without roll
+```
+
+With the median pitch of 2026, 6.13 degrees nose down, the entry angle is at a gimbal angle of 46.9
+degrees. `gimbal_angle_at` computes it from the whole attitude, roll included (TRK-027). The cameras
+then look ahead at the same angle whatever the pitch is. The exit angle needs no correction, because
+the range of the gimbal and the parts of the station in its view do not move with the attitude.
+
+Rates are positive away from the stow, as the gimbal turns while it follows a plume, and negative in
+a rewind.
+
 ## The whole controller
 
 It is an **LQR with an integral on top of a predicted rate**, guided by a **Kalman filter** around the
@@ -134,15 +159,15 @@ The gains depend on the time since the last frame, so that the reaction stays th
 The prediction keeps the curved geometry exactly. Only the small error around it is linear:
 
 ```text
-b′ = A(t) · (b + pitch error) − pitch rate             A(t) = p″ / p′
+b′ = A(t) · (b − pitch error) + pitch rate             A(t) = p″ / p′
 ```
 
-| Camera angle | 45° | 30° | 15° | 5° |
+| Gimbal angle, flying level | 45° | 60° | 75° | 85° |
 | --- | --- | --- | --- | --- |
-| Rate of the ground p′, mrad/s | −7.4 | −11.9 | −15.2 | −16.3 |
+| Rate of the ground p′, mrad/s | 7.4 | 11.9 | 15.2 | 16.3 |
 | A(t), per second | 0.018 | 0.016 | 0.009 | 0.003 |
-| Offset from 1° of pitch, mrad | 0 | 10.8 | 18.9 | 21.8 |
-| Offset from 5 km of altitude, mrad | 0 | −4.5 | −9.6 | −12.6 |
+| Offset from 1° of pitch, mrad | 0 | −10.8 | −18.9 | −21.8 |
+| Offset from 5 km of altitude, mrad | 0 | 4.5 | 9.6 | 12.6 |
 | Offset from 500 km or 10 s along the orbit, mrad | 0 | < 0.01 | < 0.01 | < 0.01 |
 
 Old orbit data and a wrong clock hardly matter, because the anchor is computed with the same error.
@@ -155,14 +180,14 @@ swing.
 
 ## Rewind: fast, but sharp
 
-A rewind turns against the passing ground, so both rates add up:
+A rewind turns against the passing ground, so both speeds add up:
 
 ```text
-smear in pixels = (gimbal rate + ground rate) × exposure / angle of one pixel
-allowed rate    = (largest smear × angle of one pixel / exposure − ground rate) / 1.1
+smear in pixels = (gimbal speed + ground speed) × exposure / angle of one pixel
+allowed speed   = (largest smear × angle of one pixel / exposure − ground speed) / 1.1
 ```
 
-The allowed rate is computed again for each request, about five times a second, for both cameras. The
+The allowed speed is computed again for each request, about five times a second, for both cameras. The
 lower one counts, but never less than 1 or more than 2 degrees per second. The 1.1 stands for a motor
 that turns 10% faster than told.
 
@@ -187,16 +212,16 @@ lag of 0.04 to 0.5 s each:
 With one request a second instead of five, the last one also reaches 1.2.
 
 **The integral of `motion` stays at 0 during a rewind.** It would learn almost nothing there. What is
-left of it from tracking does harm: a motor that is too fast leaves a positive one, and 3 mrad/s keep
+left of it from tracking does harm: a motor that is too fast leaves a negative one, and 3 mrad/s keep
 the smear at up to 1.08 pixels for the whole rewind (simulated). `motion` can tell a rewind by the
-requested rate, which is positive only then.
+requested rate, which is negative only then.
 
 **Other weights of the LQR hardly matter here.** With a dead time and lag of 0.04 s each, as we expect,
 smear reaches 1.06 pixels for about 0.1 s at the start, and then stays at 1.0 or less. With K = 2 per
 second instead of 0.69 the start reaches 1.2, with K = 4 it reaches 1.4, for 0.2 s at most
 (simulated).
 
-| Exposure of the visible camera (computed) | Near 5° | Near 45° |
+| Exposure of the visible camera (computed) | Near the exit angle | Near the entry angle |
 | --- | --- | --- |
 | Longest at 2 degrees per second | 1.26 ms | 1.51 ms |
 | Longest at 1 degree per second | 1.94 ms | 2.60 ms |

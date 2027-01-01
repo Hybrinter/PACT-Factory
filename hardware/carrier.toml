@@ -188,7 +188,10 @@ date = 2026-12-31
 [attitude.pitch]
 value = 7.99
 unit = "deg"
-code = ["pact.bench.world.orbit.MOUNT_PITCH_DEGREES"]
+code = [
+    "pact.bench.world.orbit.MOUNT_PITCH_DEGREES",
+    "pact.flight.tracking.geometry.MOUNT_PITCH_DEGREES",
+]
 reason = """
 TAMU-SPIRIT is turned nose up by this much against the station's axes, and ELC-3 is parallel to
 them. The station flies about 8 degrees nose down, so the experiment is about level."""
@@ -233,8 +236,9 @@ revisit = "A plot is made from the place of our lenses."
 value = 3.7
 unit = "deg"
 reason = """
-Closer to nadir than this, the truss hides the Earth, seen from the middle of the nadir side. N1 is
-closer to ram, so there it may be about 1 degree. At the exit angle, images reach down to 2.1."""
+Closer to nadir, the truss hides the Earth, seen from the middle of the nadir side. At N1 it may be
+about 1 degree. At the exit angle, images reach down to 2.1 in level flight. What the plot counts
+from is open (HAR-037)."""
 revisit = "A plot is made from the place of our lenses."
 
 [view.ahead]

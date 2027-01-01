@@ -72,8 +72,8 @@ class ExperimentState:
     Attributes:
         station: Its true state. The experiment is some tens of meters away, which is left out.
         attitude: How the experiment is turned, mount included. As that of the station, but it turns
-            vectors given on the axes of the experiment. Its cameras look along (sin a, 0, cos a)
-            there, where a is the angle off nadir.
+            vectors given on the axes of the experiment. Its cameras look along (cos a, 0, sin a)
+            there, where a is the gimbal angle.
     """
 
     station: StationState

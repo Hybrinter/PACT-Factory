@@ -43,8 +43,8 @@ READY = Readiness(
     knows_position=True,
     settings_digest=DIGEST,
     limits=Limits(
-        lowest=Radians(math.radians(2)),
-        highest=Radians(math.radians(90)),
+        lowest=Radians(0.0),
+        highest=Radians(math.radians(88)),
         tolerance=Radians(math.radians(0.1)),
         braking_time=Seconds(0.25),
         longest_search=Seconds(100.0),
@@ -53,7 +53,7 @@ READY = Readiness(
 NOW = Seconds(50.0)
 KINDS: tuple[FaultKind, ...] = (*Danger, *GimbalFault, *OtherFault)
 STEPS: tuple[DiagnosisStep, ...] = (
-    SlowMove(off_nadir_angle=Radians(1.0)),
+    SlowMove(gimbal_angle=Radians(1.0)),
     FindReference(),
     TakeRawImages(count=2),
 )
@@ -297,9 +297,9 @@ def test_other_refusals_say_why_too() -> None:
 
 @given(st.floats(-1, 3))
 def test_a_slow_movement_has_to_end_within_the_range(angle: float) -> None:
-    step = SlowMove(off_nadir_angle=Radians(angle))
+    step = SlowMove(gimbal_angle=Radians(angle))
     after, reason = answered(initialized(), Diagnose(known=knowing(initialized()), step=step), 2)
-    if math.radians(2) <= angle <= math.radians(90):
+    if 0 <= angle <= math.radians(88):
         assert (after.mode, after.step) == (Mode.DIAGNOSIS, step)
     else:
         assert reason == "the angle is outside the range of the gimbal"

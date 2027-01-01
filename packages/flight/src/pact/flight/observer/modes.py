@@ -36,8 +36,8 @@ def permitted_mode(report: MotionReport | None, uptime: Seconds) -> Mode:
 def next_observer_mode(
     present: ObserverMode,
     permitted: Mode,
-    off_nadir_angle: Radians | None,
-    entry_angle: Radians,
+    gimbal_angle: Radians | None,
+    waiting_angle: Radians,
     *,
     has_target: bool,
 ) -> ObserverMode:
@@ -46,8 +46,9 @@ def next_observer_mode(
     Args:
         present: What the observer is doing now.
         permitted: From `permitted_mode`.
-        off_nadir_angle: Where the gimbal points, or nothing if that is not known.
-        entry_angle: Where search mode waits.
+        gimbal_angle: Where the gimbal points, or nothing if that is not known.
+        waiting_angle: The gimbal angle that shows the entry angle now, from `gimbal_angle_at`. It
+            moves with the attitude of the station, and search mode goes with it.
         has_target: Whether there is a plume to follow and its encounter is not over.
 
     Returns:

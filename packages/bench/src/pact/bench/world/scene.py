@@ -59,14 +59,14 @@ class Optics:
 
 
 def appears_at(
-    place: Position, experiment: ExperimentState, off_nadir_angle: Radians, optics: Optics
+    place: Position, experiment: ExperimentState, gimbal_angle: Radians, optics: Optics
 ) -> tuple[Pixels, Pixels] | None:
     """Find where a place shows up in an image, by geometry that flight does not share (SIM-001).
 
     Args:
         place: On the ground.
         experiment: Its true state at the exposure, mount included.
-        off_nadir_angle: The true angle of the gimbal, from the experiment's own down.
+        gimbal_angle: The true one, which counts from the experiment's own front.
         optics: Of the camera in question.
 
     Returns:

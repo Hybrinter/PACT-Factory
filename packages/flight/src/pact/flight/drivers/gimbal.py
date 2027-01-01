@@ -12,9 +12,9 @@ from pact.common.contracts.units import Radians, RadiansPerSecond
 
 
 class XeryonGimbal(Gimbal):
-    """The stage behind its serial connection. It translates off-nadir angles to encoder counts."""
+    """The stage behind its serial connection. It translates gimbal angles to encoder counts."""
 
-    def __init__(self, port: str, nadir_offset: Radians) -> None:
+    def __init__(self, port: str, stow_offset: Radians) -> None:
         """Open the connection without causing any movement, and set the motor's time limit.
 
         Never reset the controller here, as Xeryon's own library does: that loses the reference,
@@ -22,7 +22,7 @@ class XeryonGimbal(Gimbal):
 
         Args:
             port: The name of the serial port.
-            nadir_offset: What the encoder reads when the cameras look straight down.
+            stow_offset: What the encoder reads at the gimbal angle 0, which is that of a stow.
 
         Raises:
             DeviceError: If the controller does not answer.
@@ -38,7 +38,7 @@ class XeryonGimbal(Gimbal):
         raise NotImplementedError
 
     @override
-    def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
+    def move(self, gimbal_angle: Radians, rate: RadiansPerSecond) -> None:
         raise NotImplementedError
 
     @override

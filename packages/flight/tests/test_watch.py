@@ -25,14 +25,14 @@ from pact.flight.motion.watch import (
 )
 
 LIMITS = Limits(
-    lowest=Radians(math.radians(2)),
-    highest=Radians(math.radians(90)),
+    lowest=Radians(0.0),
+    highest=Radians(math.radians(88)),
     tolerance=Radians(math.radians(0.1)),
     braking_time=Seconds(0.25),
     longest_search=Seconds(100.0),
 )
 FAULT_LIMITS = FaultLimits(longest_silence=Seconds(1.0), largest_drift=Radians(0.01))
-MOVE = Move(off_nadir_angle=Radians(1.0), rate=RadiansPerSecond(0.01))
+MOVE = Move(gimbal_angle=Radians(1.0), rate=RadiansPerSecond(0.01))
 
 angles = st.floats(-0.1, 1.7).map(Radians)
 times = st.floats(0, 1e6).map(Seconds)
@@ -54,8 +54,8 @@ class Stage:
     def find_reference(self, rate: RadiansPerSecond) -> None:
         raise AssertionError(rate)
 
-    def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
-        raise AssertionError(off_nadir_angle, rate)
+    def move(self, gimbal_angle: Radians, rate: RadiansPerSecond) -> None:
+        raise AssertionError(gimbal_angle, rate)
 
     def stop(self) -> None:
         raise AssertionError

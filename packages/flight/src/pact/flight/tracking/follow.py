@@ -64,7 +64,7 @@ def middle_of(regions: tuple[PlumeRegion, ...]) -> ImagePoint | None:
 def choose_target(
     regions: tuple[PlumeRegion, ...],
     station: StationState,
-    off_nadir_angle: Radians,
+    gimbal_angle: Radians,
     exit_angle: Radians,
     view: View,
 ) -> Target | None:
@@ -73,9 +73,10 @@ def choose_target(
     Args:
         regions: All that were found in it.
         station: As predicted for the moment of the exposure.
-        off_nadir_angle: Of the gimbal at the same moment.
-        exit_angle: Where following ends. Plumes that have come this near to nadir are not chosen,
-            so that an encounter that just ended there cannot start again.
+        gimbal_angle: Of the gimbal at the same moment.
+        exit_angle: The gimbal angle where following ends. Plumes that would need this angle or a
+            larger one are not chosen, so that an encounter that just ended there cannot start
+            again.
         view: Of the image.
 
     Returns:
@@ -88,7 +89,7 @@ def update_target(
     target: Target,
     regions: tuple[PlumeRegion, ...],
     station: StationState,
-    off_nadir_angle: Radians,
+    gimbal_angle: Radians,
     view: View,
 ) -> Target:
     """Improve the target with a new image.
@@ -100,7 +101,7 @@ def update_target(
         target: As known before this image.
         regions: All that were found in the image, which is newer than the last one.
         station: As predicted for the moment of the exposure, from the same orbit data as before.
-        off_nadir_angle: Of the gimbal at the same moment.
+        gimbal_angle: Of the gimbal at the same moment.
         view: Of the image.
 
     Returns:

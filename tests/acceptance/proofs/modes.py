@@ -88,7 +88,7 @@ def command_for(order: Order, known: Knowledge) -> ModeCommand:
         Order.STANDBY: EnterStandby(known=known),
         Order.STOW: Stow(known=known),
         Order.OBSERVE: Observe(known=known, settings_digest=DIGEST),
-        Order.MOVE: Diagnose(known=known, step=SlowMove(off_nadir_angle=angle)),
+        Order.MOVE: Diagnose(known=known, step=SlowMove(gimbal_angle=angle)),
         Order.SEARCH: Diagnose(known=known, step=FindReference()),
         Order.IMAGES: Diagnose(known=known, step=TakeRawImages(count=3)),
     }
@@ -344,7 +344,7 @@ def prove_a_diagnosis_needs_an_initialization(order: Order) -> None:
 
 def prove_a_slow_movement_ends_within_the_range(angle: Radians) -> None:
     before = state_in(Mode.SAFE)
-    step = SlowMove(off_nadir_angle=angle)
+    step = SlowMove(gimbal_angle=angle)
     command = Diagnose(known=Knowledge(start=START, fault_number=0), step=step)
     request = ModeRequest(number=NEXT_ORDER, command=command)
     after, reply = handle_order(before, request, ready_for(Order.MOVE), NOW)

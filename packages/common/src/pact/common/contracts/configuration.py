@@ -158,9 +158,10 @@ class TrackingSettings:
     """Where to look, and when to give up on a plume.
 
     Attributes:
-        entry_angle: The off-nadir angle at which the gimbal waits for plumes in search mode.
-        exit_angle: The off-nadir angle at which an encounter ends at the latest; below
-            `entry_angle` (TRK-005).
+        entry_angle: The off-nadir angle at which the cameras wait for plumes in search mode. Where
+            the gimbal has to turn for it depends on the attitude of the station (TRK-027).
+        exit_angle: The gimbal angle at which an encounter ends at the latest (TRK-005). If the
+            experiment flies level, the gimbal reaches it after the entry angle.
         earliest_confirmation: How long after the first detection another image can confirm it at
             the earliest, because images shortly after each other repeat the same error.
         confirmation_time: How long after the first detection another image has to confirm it
@@ -201,10 +202,13 @@ class TrackingSettings:
             ValueError: If a value is outside the range that its description gives.
         """
         _require(
-            "the exit angle lies from nadir to below the entry angle",
-            holds=0 <= float(self.exit_angle) < float(self.entry_angle),
+            "the entry angle lies up to 90 degrees off nadir",
+            holds=float(self.entry_angle) <= math.pi / 2,
         )
-        _require("the entry angle lies up to ram", holds=float(self.entry_angle) <= math.pi / 2)
+        _require(
+            "the exit angle lies behind the entry angle and up to a gimbal angle of 90 degrees",
+            holds=math.pi / 2 - float(self.entry_angle) < float(self.exit_angle) <= math.pi / 2,
+        )
         _require(
             "a confirmation has some time",
             holds=0 <= float(self.earliest_confirmation) < float(self.confirmation_time),

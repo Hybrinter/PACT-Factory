@@ -232,7 +232,7 @@ def _lack_of_step(step: DiagnosisStep, readiness: Readiness) -> str:
     match step:
         case SlowMove() if not readiness.knows_position:
             return "the position of the gimbal is not known"
-        case SlowMove() if not limits.lowest <= step.off_nadir_angle <= limits.highest:
+        case SlowMove() if not limits.lowest <= step.gimbal_angle <= limits.highest:
             return "the angle is outside the range of the gimbal"
         case FindReference() if readiness.knows_position:
             return "the position of the gimbal is known already"

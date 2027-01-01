@@ -26,7 +26,7 @@ SLOWEST = RadiansPerSecond(math.radians(1))
 FASTEST = RadiansPerSecond(math.radians(2))
 SETTINGS = TrackingSettings(
     entry_angle=Radians(math.radians(45)),
-    exit_angle=Radians(math.radians(5)),
+    exit_angle=Radians(math.radians(85)),
     earliest_confirmation=Seconds(0.8),
     confirmation_time=Seconds(5.0),
     confirmation_distance=Radians(0.012),
@@ -39,8 +39,8 @@ SETTINGS = TrackingSettings(
     speed_error=0.1,
     oldest_orbit_data=Seconds(1e6),
 )
-AT_5_DEGREES = RadiansPerSecond(-0.0163)
-AT_45_DEGREES = RadiansPerSecond(-0.0074)
+NEAR_EXIT = RadiansPerSecond(0.0163)
+NEAR_ENTRY = RadiansPerSecond(0.0074)
 EXPOSURES = st.floats(1e-5, 0.1)
 
 
@@ -62,8 +62,8 @@ def test_each_frame_has_the_exposure_and_the_pixels_of_its_own_camera() -> None:
 
 def test_smear_near_nadir_agrees_with_a_calculation_by_hand() -> None:
     visible, swir = frames(0.001, 0.001)
-    assert float(expected_smear(FASTEST, AT_5_DEGREES, visible)) == pytest.approx(0.742, abs=0.001)
-    assert float(expected_smear(FASTEST, AT_5_DEGREES, swir)) == pytest.approx(0.512, abs=0.001)
+    assert float(expected_smear(-FASTEST, NEAR_EXIT, visible)) == pytest.approx(0.742, abs=0.001)
+    assert float(expected_smear(-FASTEST, NEAR_EXIT, swir)) == pytest.approx(0.512, abs=0.001)
 
 
 @given(ground=st.floats(-0.02, 0.02), faster=st.floats(-0.1, 0.1), exposure=EXPOSURES)
@@ -86,47 +86,47 @@ def test_smear_does_not_depend_on_the_direction() -> None:
 
 
 def test_short_exposures_allow_full_speed() -> None:
-    assert rewind_rate(AT_5_DEGREES, frames(0.001, 0.001), SETTINGS) == FASTEST
+    assert rewind_rate(NEAR_EXIT, frames(0.001, 0.001), SETTINGS) == -FASTEST
 
 
 @pytest.mark.parametrize(("visible", "swir"), [(0.0016, 0.0001), (0.0001, 0.0016 / 0.69)])
 def test_the_camera_that_smears_more_slows_the_rewind(visible: float, swir: float) -> None:
-    rate = rewind_rate(AT_5_DEGREES, frames(visible, swir), SETTINGS)
-    assert float(rate) == pytest.approx((6.9e-5 / 0.0016 - 0.0163) / 1.1)
+    rate = rewind_rate(NEAR_EXIT, frames(visible, swir), SETTINGS)
+    assert float(rate) == pytest.approx(-(6.9e-5 / 0.0016 - 0.0163) / 1.1)
 
 
 def test_a_rewind_gets_faster_as_the_ground_passes_more_slowly() -> None:
     planned = frames(0.0016, 0.0016)
-    near, far = (rewind_rate(rate, planned, SETTINGS) for rate in (AT_5_DEGREES, AT_45_DEGREES))
-    assert SLOWEST < near < far < FASTEST
+    near, far = (rewind_rate(rate, planned, SETTINGS) for rate in (NEAR_EXIT, NEAR_ENTRY))
+    assert -SLOWEST > near > far > -FASTEST
 
 
 @pytest.mark.parametrize("exposure", [0.0025, 0.0045, 1.0])
 def test_a_rewind_goes_on_even_if_the_ground_smears_the_images(exposure: float) -> None:
-    assert rewind_rate(AT_5_DEGREES, frames(exposure, 0.001), SETTINGS) == SLOWEST
+    assert rewind_rate(NEAR_EXIT, frames(exposure, 0.001), SETTINGS) == -SLOWEST
 
 
-@given(visible=EXPOSURES, swir=EXPOSURES, ground=st.floats(-0.02, 0.0), error=st.floats(-0.1, 0.1))
+@given(visible=EXPOSURES, swir=EXPOSURES, ground=st.floats(0.0, 0.02), error=st.floats(-0.1, 0.1))
 def test_no_frame_smears_too_much_unless_the_rewind_is_slowest(
     visible: float, swir: float, ground: float, error: float
 ) -> None:
     planned = frames(visible, swir)
     ground_rate = RadiansPerSecond(ground)
     rate = rewind_rate(ground_rate, planned, SETTINGS)
-    assert SLOWEST <= rate <= FASTEST
-    if rate > SLOWEST:
+    assert -FASTEST <= rate <= -SLOWEST
+    if rate < -SLOWEST:
         smears = [expected_smear(rate * (1 + error), ground_rate, frame) for frame in planned]
         assert float(max(smears)) <= float(SETTINGS.largest_smear) + 1e-9
 
 
-@given(visible=EXPOSURES, swir=EXPOSURES, ground=st.floats(-0.02, 0.0))
+@given(visible=EXPOSURES, swir=EXPOSURES, ground=st.floats(0.0, 0.02))
 def test_a_rewind_is_no_slower_than_it_has_to_be(
     visible: float, swir: float, ground: float
 ) -> None:
     planned = frames(visible, swir)
     ground_rate = RadiansPerSecond(ground)
     rate = rewind_rate(ground_rate, planned, SETTINGS)
-    if rate < FASTEST:
+    if rate > -FASTEST:
         fast_motor = rate * (1 + SETTINGS.speed_error)
         smears = [expected_smear(fast_motor, ground_rate, frame) for frame in planned]
         assert float(max(smears)) >= float(SETTINGS.largest_smear) - 1e-9
@@ -136,24 +136,24 @@ def test_a_rewind_is_no_slower_than_it_has_to_be(
 def test_an_exposure_has_to_be_positive(exposure: float) -> None:
     planned = PlannedFrame(exposure=Seconds(exposure), focal_length=Pixels(1e4))
     with pytest.raises(ValueError, match="smear"):
-        rewind_rate(AT_5_DEGREES, (frames(0.001, 0.001)[0], planned), SETTINGS)
+        rewind_rate(NEAR_EXIT, (frames(0.001, 0.001)[0], planned), SETTINGS)
 
 
 def test_a_focal_length_has_to_be_positive() -> None:
     planned = PlannedFrame(exposure=Seconds(0.001), focal_length=Pixels(0.0))
     with pytest.raises(ValueError, match="smear"):
-        rewind_rate(AT_5_DEGREES, (planned,), SETTINGS)
+        rewind_rate(NEAR_EXIT, (planned,), SETTINGS)
 
 
 def test_there_has_to_be_a_frame() -> None:
     with pytest.raises(ValueError, match="smear"):
-        rewind_rate(AT_5_DEGREES, (), SETTINGS)
+        rewind_rate(NEAR_EXIT, (), SETTINGS)
 
 
 @given(
     angle=st.floats(0.0, 1.5),
     measured_at=st.floats(0.0, 1e8),
-    rate=st.floats(0.01, 0.04),
+    rate=st.floats(-0.04, -0.01),
     lifetime=st.floats(0.1, 10.0),
 )
 def test_a_request_starts_where_the_gimbal_was_measured(
@@ -162,6 +162,6 @@ def test_a_request_starts_where_the_gimbal_was_measured(
     request = rewind_request(
         Radians(angle), Seconds(measured_at), RadiansPerSecond(rate), Seconds(lifetime)
     )
-    assert (request.off_nadir_angle, request.valid_at_uptime) == (angle, measured_at)
+    assert (request.gimbal_angle, request.valid_at_uptime) == (angle, measured_at)
     assert request.rate == rate
     assert float(request.expires_at_uptime) == measured_at + lifetime

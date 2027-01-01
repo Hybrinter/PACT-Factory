@@ -178,7 +178,7 @@
   },
   "tracking": {
     "entry_angle": {
-      "meaning": "The off-nadir angle at which the gimbal waits for plumes in search mode.",
+      "meaning": "The off-nadir angle at which the cameras wait for plumes in search mode. Where the gimbal has to turn for it depends on the attitude of the station (TRK-027).",
       "value": 45,
       "unit": "deg",
       "status": "provisional",
@@ -187,8 +187,8 @@
       "revisit": "A test or a measurement supports a value."
     },
     "exit_angle": {
-      "meaning": "The off-nadir angle at which an encounter ends at the latest; below `entry_angle` (TRK-005).",
-      "value": 5,
+      "meaning": "The gimbal angle at which an encounter ends at the latest (TRK-005). If the experiment flies level, the gimbal reaches it after the entry angle.",
+      "value": 85,
       "unit": "deg",
       "status": "settled",
       "source": "owner: TRK-005",

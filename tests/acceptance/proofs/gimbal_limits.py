@@ -16,7 +16,7 @@ from pact.flight.motion.limits import Limits, Move, limit_move
 from pact.flight.motion.stow import is_at_stow, plan_stow
 
 ANGLES = tuple(Radians(count * math.tau / 129_600) for count in range(-1_800, 34_201))
-LOWEST, MIDDLE, HIGHEST = (Radians(math.radians(degrees)) for degrees in (2, 45, 90))
+LOWEST, MIDDLE, HIGHEST = (Radians(math.radians(degrees)) for degrees in (1, 45, 88))
 TOLERANCE = Radians(0.001)
 BRAKING_TIME = Seconds(0.25)
 LIMITS = Limits(
@@ -38,7 +38,7 @@ def order(
     rate: RadiansPerSecond = FASTEST,
     highest_rate: RadiansPerSecond = FASTEST,
 ) -> Move | None:
-    return limit_move(Move(off_nadir_angle=target, rate=rate), angle, highest_rate, LIMITS)
+    return limit_move(Move(gimbal_angle=target, rate=rate), angle, highest_rate, LIMITS)
 
 
 def leaves_four_times_the_way(move: Move, angle: Radians) -> bool:
@@ -52,8 +52,8 @@ def prove_every_target_is_in_the_range(target: Radians) -> None:
         assert move is None
         return
     assert move is not None
-    assert LOWEST <= move.off_nadir_angle <= HIGHEST
-    assert move.off_nadir_angle == target or not LOWEST <= target <= HIGHEST
+    assert LOWEST <= move.gimbal_angle <= HIGHEST
+    assert move.gimbal_angle == target or not LOWEST <= target <= HIGHEST
 
 
 def prove_no_rate_is_above_the_wanted_one(rate: RadiansPerSecond) -> None:
@@ -90,14 +90,14 @@ def prove_nothing_moves_from_an_unknown_angle() -> None:
         assert not is_at_stow(angle, LIMITS)
 
 
-def prove_a_stow_heads_for_ram_and_arrives_only_there() -> None:
+def prove_a_stow_heads_for_the_lowest_angle_and_arrives_only_there() -> None:
     for angle in ANGLES:
         move = plan_stow(angle, LIMITS)
         assert move is not None
-        assert move.off_nadir_angle == HIGHEST
+        assert move.gimbal_angle == LOWEST
         assert NO_RATE < move.rate <= STOW_RATE
         assert leaves_four_times_the_way(move, angle)
-        is_near_an_end = not Radians(0.1) < angle < Radians(1.5)
+        is_near_an_end = not Radians(0.07) < angle < Radians(1.47)
         assert move.rate == STOW_RATE or is_near_an_end
-        is_there = HIGHEST - TOLERANCE <= angle <= HIGHEST + TOLERANCE
+        is_there = LOWEST - TOLERANCE <= angle <= LOWEST + TOLERANCE
         assert is_at_stow(angle, LIMITS) == is_there

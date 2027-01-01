@@ -15,11 +15,11 @@ from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds, Unit
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Mechanics:
-    """What the simulated stage can and cannot do. All angles are off nadir.
+    """What the simulated stage can and cannot do. All angles are gimbal angles.
 
     Attributes:
-        nadir_stop: Where the hard stop near nadir is.
-        ram_stop: Where the hard stop near ram is.
+        front_stop: Where the hard stop near the stow is, at the smallest angle.
+        back_stop: Where the hard stop at the other end is.
         reference: Where the encoder's mark is, fixed when the payload is mounted (HAR-005).
         highest_rate: The fastest it can turn.
         encoder_step: The smallest difference between two angles that the encoder can tell.
@@ -28,8 +28,8 @@ class Mechanics:
             counts is still open (HAR-006).
     """
 
-    nadir_stop: Radians
-    ram_stop: Radians
+    front_stop: Radians
+    back_stop: Radians
     reference: Radians
     highest_rate: RadiansPerSecond
     encoder_step: Radians
@@ -43,7 +43,7 @@ class _Course:
 
     `way` is how far the stage turns until it reaches `end`, reversals included. It is infinite for
     a search that can never find the mark. `pushes` means that the target lies behind a hard stop,
-    so that the motor goes on after `end`. `direction` is 1 towards ram and -1 towards nadir.
+    so that the motor goes on after `end`. `direction` is 1 away from the stow and -1 towards it.
     """
 
     began_at: Seconds
@@ -63,19 +63,19 @@ def _are_equal(one: Radians, other: Radians) -> bool:
 
 def _reflect(angle: Radians, mechanics: Mechanics) -> Radians:
     """Fold an angle back into the range, as if the stage turned round at each hard stop."""
-    span = mechanics.ram_stop - mechanics.nadir_stop
-    beyond = (angle - mechanics.nadir_stop) % (span * 2)
-    return mechanics.nadir_stop + min(beyond, span * 2 - beyond)
+    span = mechanics.back_stop - mechanics.front_stop
+    beyond = (angle - mechanics.front_stop) % (span * 2)
+    return mechanics.front_stop + min(beyond, span * 2 - beyond)
 
 
 def _way_to_reference(start: Radians, direction: Unitless, mechanics: Mechanics) -> Radians:
     """Measure how far a search turns until the mark passes, infinitely far if it never does."""
-    if not mechanics.nadir_stop <= mechanics.reference <= mechanics.ram_stop:
+    if not mechanics.front_stop <= mechanics.reference <= mechanics.back_stop:
         return Radians(math.inf)
     straight = (mechanics.reference - start) * direction
     if straight >= Radians(0.0):
         return straight
-    stop = mechanics.ram_stop if direction > 0 else mechanics.nadir_stop
+    stop = mechanics.back_stop if direction > 0 else mechanics.front_stop
     return abs(stop - start) + abs(stop - mechanics.reference)
 
 
@@ -102,8 +102,8 @@ class SimulatedGimbal(Gimbal):
         )
         if not all(0 < float(limit) < math.inf for limit in limits):
             raise ValueError(f"the limits of a stage have to be positive and finite: {mechanics}")
-        has_range = 0 < float(mechanics.ram_stop - mechanics.nadir_stop) < math.inf
-        if not has_range or not mechanics.nadir_stop <= true_angle <= mechanics.ram_stop:
+        has_range = 0 < float(mechanics.back_stop - mechanics.front_stop) < math.inf
+        if not has_range or not mechanics.front_stop <= true_angle <= mechanics.back_stop:
             raise ValueError(f"a stage cannot rest at {true_angle} with {mechanics}")
         self._mechanics = mechanics
         self._clock = clock
@@ -120,7 +120,7 @@ class SimulatedGimbal(Gimbal):
         """Look at the real angle, which flight software cannot know.
 
         Returns:
-            The off-nadir angle now.
+            The gimbal angle now, known or not, and finer than the encoder can tell.
         """
         self._catch_up()
         return self._angle
@@ -181,14 +181,14 @@ class SimulatedGimbal(Gimbal):
         )
 
     @override
-    def move(self, off_nadir_angle: Radians, rate: RadiansPerSecond) -> None:
-        if not 0 < float(rate) < math.inf or not math.isfinite(float(off_nadir_angle)):
-            raise ValueError(f"cannot move to {off_nadir_angle} rad at {rate} rad/s")
+    def move(self, gimbal_angle: Radians, rate: RadiansPerSecond) -> None:
+        if not 0 < float(rate) < math.inf or not math.isfinite(float(gimbal_angle)):
+            raise ValueError(f"cannot move to {gimbal_angle} rad at {rate} rad/s")
         self._catch_up()
         self._require_no_fault()
         if not self._knows_reference:
             raise DeviceError("the gimbal has not found its reference mark yet")
-        end = max(self._mechanics.nadir_stop, min(self._mechanics.ram_stop, off_nadir_angle))
+        end = max(self._mechanics.front_stop, min(self._mechanics.back_stop, gimbal_angle))
         self._begin(
             _Course(
                 began_at=self._clock.elapsed(),
@@ -198,7 +198,7 @@ class SimulatedGimbal(Gimbal):
                 way=abs(end - self._angle),
                 end=end,
                 is_search=False,
-                pushes=end != off_nadir_angle,
+                pushes=end != gimbal_angle,
             )
         )
 
@@ -262,7 +262,7 @@ class SimulatedGimbal(Gimbal):
 
     def _note_contact(self, course: _Course) -> None:
         """Count a contact when a move reaches a stop, and forget it when the stage has left."""
-        stops = (self._mechanics.nadir_stop, self._mechanics.ram_stop)
+        stops = (self._mechanics.front_stop, self._mechanics.back_stop)
         reached = next((stop for stop in stops if _are_equal(self._angle, stop)), None)
         if reached != self._touched_stop:
             self._touched_stop = None
