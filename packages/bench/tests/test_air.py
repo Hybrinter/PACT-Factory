@@ -138,19 +138,21 @@ def test_the_tables_give_what_the_full_computation_gives(
 def test_gases_swallow_light_on_both_ways(
     gas: tuple[str, float], band: Band, level: int, zenith: float, view: float
 ) -> None:
-    """If a gas took a share that grows with the root of its amount, that share would come out."""
+    """If its thickness grew with the root of its amount and fell with height, one would see it."""
     name, depth = gas
     clean = without_gases(air_tables())
     first = 0 if band is Band.VISIBLE else 3
-    strengths = np.arange(1, 10) / 1000
-    shares = 1 - strengths[:, None] * np.sqrt(clean.amounts[name])
+    weaker = 0 if name == "ozone" else 1 / 20_000
+    strengths = np.arange(1, 10) / 1000 * (1 - weaker * clean.heights[:, None])
+    shares = np.exp(-strengths.T[..., None] * np.sqrt(clean.amounts[name]))
     tables = dataclasses.replace(clean, gases={**clean.gases, name: shares})
     from_there = angles(zenith, view)
     before, after = (air_above(one, band, CLEAR, from_there) for one in (clean, tables))
     sines = np.sin(np.radians([zenith, view])) * 6371 / 6379
     amount = math.exp(-level * 250 / depth) * np.sum(1 / np.sqrt(1 - sines**2))
     crossed = 15 * amount if name == "vapor" else amount
-    expected = 1 - strengths[first : first + len(NARROW_BANDS[band])] * math.sqrt(crossed)
+    here = np.arange(1, 10)[first : first + len(NARROW_BANDS[band])] / 1000
+    expected = np.exp(-here * (1 - weaker * level * 250) * math.sqrt(crossed))
     assert after.directs[level, :, 0] == pytest.approx(before.directs[level, :, 0] * expected)
     dimmer = after.paths[level, :, 0] / before.paths[level, :, 0]
     assert (dimmer <= 1).all()
@@ -184,4 +186,4 @@ def test_a_table_with_a_missing_row_is_refused(row: int) -> None:
     lines = (records / "air.csv").read_text(encoding="utf-8").splitlines()
     del lines[row + 1]
     with pytest.raises(ValueError, match="reshape"):
-        read_air("\n".join(lines), "band,gas,amount,share\n0,vapor,0,1")
+        read_air("\n".join(lines), "band,gas,level,amount,share\n0,vapor,0,0,1")

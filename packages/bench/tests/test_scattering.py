@@ -77,6 +77,15 @@ def test_scattered_light_goes_up_or_down(folder: Path, zenith: float, haze: floa
     assert clear.returns == pytest.approx([0.147, 0.082, 0.049, 0.0013], rel=0.03)
 
 
+@settings(max_examples=10, deadline=None)
+@given(SUNS, st.integers(0, 180))
+def test_straight_down_every_azimuth_is_the_same(folder: Path, zenith: float, azimuth: int) -> None:
+    """Without care, sasktran2 finds no light at some of them."""
+    turned = np.array([0.0, float(azimuth)])
+    light = scattered(WAVES, haze_optics(WAVES, folder), case(0.1, 0, zenith), np.zeros(1), turned)
+    assert light.paths[:, 0, 1] == pytest.approx(light.paths[:, 0, 0], rel=1e-3)
+
+
 def test_haze_shines_most_around_the_sun(folder: Path) -> None:
     """Looking towards the Sun, and least at a right angle to its light."""
     optics = haze_optics(WAVES, folder)

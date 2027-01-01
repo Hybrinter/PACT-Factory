@@ -2,10 +2,10 @@
 
 The air is that of the US Standard Atmosphere of 1976. The haze is of the kind that is common over
 land: spheres of 60 nm median radius, spread by a factor of 1.9, that swallow 7% of the light they
-meet. It thins out by a factor of e with every 2 km of height. With it, ground that is known from
-Sentinel-2 looks as bright as Sentinel-2 measured, within 4% in color and 8% in the infrared, in the
-middle of each of four scenes. Gases are left out, as `pact.bench.scenery.gases` computes what they
-swallow.
+meet. It thins out by a factor of e with every 2 km of height. Europe's own processing takes the air
+out of the images of Sentinel-2. Put back with this air, the typical brightness of four scenes comes
+out within 4% in color and 8% in the infrared. So the two models of air agree; that does not show
+that both are right. Gases are left out, as `pact.bench.scenery.gases` computes what they swallow.
 """
 
 from dataclasses import dataclass
@@ -30,6 +30,7 @@ MOMENTS = 128
 BRIGHT_GROUND = 0.5
 EARTH_RADIUS = 6_371_000.0
 SPACE = 60_000.0
+LEAST_VIEW = 1e-3
 LEAST_STEP = 50.0
 NEARBY = (0.999, 1.001)
 LAYERS = np.concatenate(
@@ -123,7 +124,8 @@ def scattered(
         wavelengths: In nanometers.
         optics: From `haze_optics`, for at least these wavelengths.
         case: The air, the surface and the Sun.
-        views: How far the eye in space is from straight up, in degrees.
+        views: How far the eye in space is from straight up, in degrees. Exactly straight up is
+            moved by `LEAST_VIEW`, because sasktran2 then finds no light at some azimuths.
         azimuths: 0 if the eye looks towards the Sun, 180 if it has it in the back.
 
     Returns:
@@ -143,7 +145,7 @@ def scattered(
         geometry_type=sasktran2.GeometryType.PseudoSpherical,
     )
     eyes = sasktran2.ViewingGeometry()
-    for view in np.cos(np.radians(views)):
+    for view in np.cos(np.radians(np.maximum(views, LEAST_VIEW))):
         for azimuth in np.radians(azimuths):
             eyes.add_ray(sasktran2.GroundViewingSolar(sun, azimuth, view, SPACE))
     eyes.add_flux_observer(sasktran2.FluxObserverSolar(sun, float(case.height)))

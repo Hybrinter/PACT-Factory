@@ -134,7 +134,8 @@ def gas_table(
     Args:
         bands: The same as for `scattering_table`.
         amounts: For each gas, the amounts to compute.
-        thickness: Gives the optical depth of a gas for an amount of 1, at some wavenumbers.
+        thickness: Gives the optical depth of a gas for an amount of 1 above each height of the
+            table, at some wavenumbers. Axes: height, wavenumber.
         sunlight: The same as for `scattering_table`.
         step: From one wavenumber to the next, in waves per centimeter. Lines are 0.05 wide or more
             near the ground.
@@ -142,15 +143,16 @@ def gas_table(
     Returns:
         The contents of `gases.csv`, which `read_air` reads.
     """
-    lines = ["band,gas,amount,share"]
+    lines = ["band,gas,level,amount,share"]
     for band, edges in enumerate(bands):
         last, first = (1e7 / (NANOMETERS * float(edge)) for edge in edges)
         waves = np.arange(first, last, step)
         weights = sunlight(1e7 / waves) / waves**2
         for gas, some in amounts.items():
-            shares = let_through(thickness(gas, waves), weights, np.array(some, np.float64))
-            lines += [
-                f"{band},{gas},{amount:g},{share:.5g}"
-                for amount, share in zip(some, shares.tolist(), strict=True)
-            ]
+            for level, depths in enumerate(thickness(gas, waves)):
+                shares = let_through(depths, weights, np.array(some, np.float64))
+                lines += [
+                    f"{band},{gas},{level},{amount:g},{share:.5g}"
+                    for amount, share in zip(some, shares.tolist(), strict=True)
+                ]
     return "\n".join([*lines, ""])

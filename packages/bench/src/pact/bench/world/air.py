@@ -3,7 +3,9 @@
 Tables made by `pact-scenery air` say how air scatters light, for one surface at a time: how much
 the air above it sends to space, and how much light gets through. Light loses the same share on the
 way down as on the way up at the same angle, so one table serves both. What gases swallow is a
-factor of its own. Against a computation of every spectral line, that is off by 4% at most.
+factor of its own, with a table for each height, because the lines of a gas are narrower where the
+pressure is low. Up to 5.5 km, direct light is within 3% of a sum over every spectral line. Light
+that is scattered as well was within 4% in the cases tried at sea level.
 
 Light is given for narrow bands, in watts per square meter, steradian and micrometer.
 """
@@ -45,6 +47,7 @@ EARTH_RADIUS = 6_371_000.0
 ASTRONOMICAL_UNIT = 149_597_870_700.0
 ROW_HEAD = 8
 THINNEST = 1e-9
+DARKEST = 1e-30
 
 type Values = NDArray[np.float64]
 
@@ -71,7 +74,7 @@ class AirTables:
         totals: The same, scattered light included.
         returns: The share of light from the surface that the air sends back down. Axes: band, haze,
             height.
-        gases: The share that gases let through, by name of the gas. Axes: band, amount.
+        gases: The share that gases let through, by name of the gas. Axes: band, height, amount.
         amounts: For each gas, the amounts that its table is for: millimeters of water for `vapor`,
             and for `mixed` and `ozone` multiples of what lies straight above the sea.
     """
@@ -196,13 +199,14 @@ def read_air(scattering: str, gases: str) -> AirTables:
     rows = np.array([line.split(",") for line in lines], dtype=np.float64)
     bands, hazes, heights, zeniths = (np.unique(rows[:, column]) for column in range(4))
     shape = len(bands), len(hazes), len(heights), len(zeniths)
+    full = len(bands), len(heights)
     angles = np.array([name.split("/") for name in head.split(",")[ROW_HEAD:]], dtype=np.float64)
     views, azimuths = np.unique(angles[:, 0]), np.unique(angles[:, 1])
     sunlight, directs, totals, returns = np.moveaxis(rows[:, 4:ROW_HEAD].reshape(*shape, 4), -1, 0)
     parts = [line.split(",") for line in gases.splitlines()[1:]]
     names = dict.fromkeys(name for _, name, *_ in parts)
     curves = {
-        name: np.array([(at, share) for _, gas, at, share in parts if gas == name], np.float64)
+        name: np.array([(at, share) for _, gas, _, at, share in parts if gas == name], np.float64)
         for name in names
     }
     return AirTables(
@@ -216,7 +220,7 @@ def read_air(scattering: str, gases: str) -> AirTables:
         directs=directs,
         totals=totals,
         returns=returns.mean(axis=-1),
-        gases={name: curve[:, 1].reshape(len(bands), -1) for name, curve in curves.items()},
+        gases={name: curve[:, 1].reshape(*full, -1) for name, curve in curves.items()},
         amounts={name: np.unique(curve[:, 0]) for name, curve in curves.items()},
     )
 
@@ -272,9 +276,10 @@ def _through_gases(
     through = np.ones((len(heights), bands.stop - bands.start, len(masses)))
     for name, amounts in there.items():
         crossed = amounts[:, None] * masses
-        nodes = np.sqrt(tables.amounts[name])
-        for band, curve in enumerate(tables.gases[name][bands]):
-            through[:, band] *= np.interp(np.sqrt(crossed), nodes, curve)
+        axes = tables.heights, np.sqrt(tables.amounts[name])
+        depths = np.log(np.maximum(tables.gases[name][bands], DARKEST))
+        known = _blended(depths, axes, (heights[:, None], np.sqrt(crossed)))
+        through *= np.exp(np.moveaxis(known, 0, 1))
     return through
 
 

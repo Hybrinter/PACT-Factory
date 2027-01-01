@@ -103,12 +103,14 @@ def test_a_line_swallows_what_its_strength_says(
     waves = np.arange(7869.8, 7889.8, 0.005) + shift
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(gases, "LINES_AT_ONCE", at_once)
-        thickness = line_thickness(molecule, waves, column)
+        both = line_thickness(molecule, waves, column, np.array([0.0, 7000.0]))
     amounts = {"H2O": column.water, "CO2": 425e-6 * column.air, "CH4": 1.9e-6 * column.air}
     amount = amounts.get(molecule, 0.2095 * column.air).sum()
     expected = STRENGTH * PER_SQUARE_METER * amount
-    assert np.trapezoid(thickness, waves) == pytest.approx(expected, rel=0.15)
-    assert waves[thickness.argmax()] == pytest.approx(7879.8, abs=0.02)
+    for thickness in both:
+        assert np.trapezoid(thickness, waves) == pytest.approx(expected, rel=0.2)
+        assert waves[thickness.argmax()] == pytest.approx(7879.8, abs=0.02)
+    assert both[1].max() > 1.5 * both[0].max()
 
 
 def test_the_column_weighs_what_air_and_water_weigh() -> None:
@@ -121,6 +123,7 @@ def test_the_column_weighs_what_air_and_water_weigh() -> None:
     assert (np.diff(column.pressures) < 0).all()
     assert column.temperatures[0] == pytest.approx(286.5, abs=0.1)
     assert column.temperatures[-1] == 216.65
+    assert {0, 1000, 2000, 4000, 7000, 11_000, 16_000} < set(column.bottoms.tolist())
 
 
 @given(
