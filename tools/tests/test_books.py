@@ -77,7 +77,7 @@ def build(root: Path, text: str) -> Path:
         "docs/report.md": "",
         "docs/decisions/tracking.toml": "[TRK-006]\n",
         "tests/test_gap.py": "def test_gap(): ...\n",
-        "config/flight.json": text,
+        "config/books/flight_settings.json": text,
     }.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(content, encoding="utf-8")
@@ -304,20 +304,31 @@ def test_fixing_copies_the_meaning_and_lays_out(tmp_path: Path) -> None:
     del content["share"]["meaning"]
     root = build(tmp_path, json.dumps(content))
     assert books.main(["--write", str(root)]) == 0
-    assert (root / "config/flight.json").read_text(encoding="utf-8") == books.layout(book())
+    assert (root / "config/books/flight_settings.json").read_text(encoding="utf-8") == books.layout(
+        book()
+    )
     assert books.check(root) == []
 
 
 def test_fixing_leaves_alone_what_it_cannot_read(tmp_path: Path) -> None:
     root = build(tmp_path, '{"a": 1, "a": 2}')
     assert books.main(["--write", str(root)]) == 0
-    assert (root / "config/flight.json").read_text(encoding="utf-8") == '{"a": 1, "a": 2}'
+    assert (root / "config/books/flight_settings.json").read_text(
+        encoding="utf-8"
+    ) == '{"a": 1, "a": 2}'
 
 
 def test_only_books_belong_in_the_folder(tmp_path: Path) -> None:
     root = build(tmp_path, books.layout(book()))
-    (root / "config/notes.md").touch()
-    assert [found.path for found in books.check(root)] == ["config/notes.md"]
+    for path in ("config/books/notes.md", "config/old.json", "config/books/fixed.json"):
+        (root / path).touch()
+    assert [found.path for found in books.check(root)] == [
+        "config/books/fixed.json",
+        "config/books/notes.md",
+        "config/old.json",
+    ]
+    (root / "config/cards").mkdir()
+    assert "config/cards" not in [found.path for found in books.check(root)]
 
 
 def test_the_exit_code_tells_missing_books_from_problems(
@@ -403,11 +414,16 @@ def test_a_module_imports_only_what_it_needs() -> None:
     [
         ("gimbal", "rate", None, "RECORD gimbal.rate: this setting is missing"),
         ("gimbal", "lowest", None, "RECORD gimbal.lowest: this setting is missing"),
-        ("gimbal", "more", setting("x", 1, "s"), "RECORD gimbal.more: tools/flight/fixed.toml has"),
+        (
+            "gimbal",
+            "more",
+            setting("x", 1, "s"),
+            "RECORD gimbal.more: tools/flight/fixed_values_schema.toml has",
+        ),
         ("gimbal", "rate", setting("x", 1, "rad/s"), "VALUE gimbal.rate: `unit` has to be `deg/s`"),
         ("gimbal", "rate", setting("", 1, "deg/s"), "SHAPE gimbal.rate: `meaning` has to be text"),
         ("times", "limit", setting("x", 1, "s", decision="TRK-9"), "SOURCE times.limit: there is"),
-        ("times", "limit", 1, "RECORD times: tools/flight/fixed.toml has no such"),
+        ("times", "limit", 1, "RECORD times: tools/flight/fixed_values_schema.toml has no such"),
     ],
 )
 def test_the_fixed_book_is_checked_like_every_book(
@@ -441,7 +457,7 @@ def test_the_module_needs_its_book(tmp_path: Path) -> None:
     (root / fixed_book.BOOK).unlink()
     assert books.main(["--write", str(root)]) == 0
     assert [one.message for one in books.check(root)] == [
-        "the book of these values, config/fixed.json, is missing"
+        "the book of these values, config/books/fixed_values.json, is missing"
     ]
 
 

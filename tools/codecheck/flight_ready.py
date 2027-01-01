@@ -4,8 +4,8 @@ guard.py and accept.py use this. The rules, the public keys, the tests and this 
 the target branch, and a pull request with a card may not change any of them (DAT-019). It is only
 read, never run.
 
-PLACE     Cards, results and log exist only on release branches, in cards/. A pull request that
-          changes something there changes nothing else but config/flight.json.
+PLACE     Cards, results and log exist only on release branches, in config/cards/. A pull request
+          that changes something there changes nothing else but config/books/flight_settings.json.
 KEEP      No card and no result is ever changed or removed, and a withdrawal is final.
 CARD      A new card is exactly what its settings book gives, and is ready (DAT-017). None
           comes while the payload exceeds a limit of the carrier (HAR-016), or while a
@@ -51,7 +51,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
 RELEASES = "release/"
-BOOK = "config/flight.json"
+BOOK = "config/books/flight_settings.json"
 CARD = re.compile(rf"{CARDS}flight-[0-9a-f]{{8}}\.json")
 RESULT = re.compile(rf"{CARDS}[0-9a-f]{{8}}-[0-9a-f]{{8}}\.json")
 SIGNATURE = ".sig"
@@ -60,7 +60,7 @@ type Contents = Mapping[str, bytes]
 
 
 def is_there(digest: str, files: Contents) -> bool:
-    """Tell whether the card with this digest is in cards/."""
+    """Tell whether the card with this digest is in config/cards/."""
     return hashlib.sha256(files.get(card_path(digest), b"")).hexdigest() == digest
 
 

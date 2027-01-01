@@ -15,7 +15,7 @@ from pact.common.settings_file import Purpose, make_card
 from pact.common.software import installed_software
 from pact.ground.evidence import Level
 
-BOOK = json.loads((Path(__file__).parents[3] / "config/flight.json").read_bytes())
+BOOK = json.loads((Path(__file__).parents[3] / "config/books/flight_settings.json").read_bytes())
 NOTHING = Loaded(card="", model="", calibration="")
 
 

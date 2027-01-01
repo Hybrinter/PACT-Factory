@@ -68,7 +68,7 @@ def settle(entry: dict[str, object]) -> dict[str, object]:
 
 
 BOOK = json.dumps(
-    json.loads((ROOT / "config/flight.json").read_bytes(), object_hook=settle)
+    json.loads((ROOT / "config/books/flight_settings.json").read_bytes(), object_hook=settle)
 ).encode()
 CARD = make_card(BOOK, read_configuration, Purpose.FLIGHT)
 DIGEST = hashlib.sha256(CARD).hexdigest()
@@ -129,7 +129,7 @@ class Release:
         data = (json.dumps(written, indent=2, sort_keys=True) + "\n").encode()
         command = ["ssh-keygen", "-Y", "sign", "-f", str(self.key), "-n", PURPOSE]
         signed = subprocess.run(command, input=data, check=True, capture_output=True).stdout
-        path = f"cards/{DIGEST[:8]}-{hashlib.sha256(data).hexdigest()[:8]}.json"
+        path = f"config/cards/{DIGEST[:8]}-{hashlib.sha256(data).hexdigest()[:8]}.json"
         self.files |= {path: data, f"{path}.sig": signed}
         return path
 
@@ -212,7 +212,7 @@ def test_a_careless_log_is_refused(text: str, said: str) -> None:
 
 @given(digest=DIGESTS)
 def test_a_card_has_the_name_that_pact_card_gives_it(digest: str) -> None:
-    assert card_path(digest) == f"cards/flight-{digest[:8]}.json"
+    assert card_path(digest) == f"config/cards/flight-{digest[:8]}.json"
 
 
 @given(system=st.text())
@@ -233,7 +233,7 @@ def test_a_result_is_named_after_its_card_and_content(system: str) -> None:
         )
     )
     own = hashlib.sha256(data).hexdigest()[:8]
-    assert result_path(data) == f"cards/{DIGEST[:8]}-{own}.json"
+    assert result_path(data) == f"config/cards/{DIGEST[:8]}-{own}.json"
     with pytest.raises(ValueError, match="not a hardware result"):
         result_path(data[1:])
 
@@ -274,7 +274,7 @@ def test_only_exact_signed_bytes_under_their_name_are_a_result(key: Path, more: 
 
 def test_a_result_needs_its_own_name(release: Release) -> None:
     path = release.add()
-    other = "cards/other.json"
+    other = "config/cards/other.json"
     moved = release.files | {
         other: release.files[path],
         f"{other}.sig": release.files[f"{path}.sig"],
@@ -340,7 +340,7 @@ def change(path: str, data: bytes) -> Callable[[Release], None]:
         (change(TEST, b"def test_a(): assert 1\n"), "the hardware tests have changed since"),
         (change(PARTS, STAGE.replace(b"7", b"8")), "it ran with other parts"),
         (change(SIGNERS, b""), "no key that is accepted today has signed it"),
-        (change(card_path(DIGEST), b""), "it is not in cards/flight-"),
+        (change(card_path(DIGEST), b""), "it is not in config/cards/flight-"),
         (change(LOG, withdrawn().encode()), "it was withdrawn"),
         (change(RULES, rules(software="0" * 64)), "this is not the software in orbit"),
     ],
@@ -422,7 +422,7 @@ def test_a_fixed_book_that_cannot_be_read_is_refused(book: bytes, wanted: bytes)
 
 
 def test_a_missing_fixed_book_is_a_problem() -> None:
-    assert fixed_problems({}) == ("there is no config/fixed.json",)
+    assert fixed_problems({}) == ("there is no config/books/fixed_values.json",)
 
 
 def test_a_test_card_is_never_ready(release: Release) -> None:

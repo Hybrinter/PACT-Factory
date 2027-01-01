@@ -243,7 +243,7 @@ now an exposure is a setting that only the ground changes.
 ## Numbers to start with
 
 This is a record of what was simulated, computed or assumed for this design. The values in use are
-in `config/flight.json`, which names this page as a source.
+in `config/books/flight_settings.json`, which names this page as a source.
 
 | Setting | Value | From |
 | --- | --- | --- |

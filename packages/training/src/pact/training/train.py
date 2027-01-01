@@ -10,7 +10,9 @@ from pact.training.datasets import Sample
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TrainingSettings:
-    """Everything besides the samples that shapes a model. The values are in config/training.json.
+    """Everything besides the samples that shapes a model.
+
+    The values are in config/books/training_settings.json.
 
     Attributes:
         architecture: Which of the known network designs to use.

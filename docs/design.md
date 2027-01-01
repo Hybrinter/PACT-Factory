@@ -90,10 +90,10 @@ orbit.
 
 ## Settings
 
-- **A settings book explains every value** (DAT-012). `config/flight.json` is for everything that can
-  change in orbit, `ground.json` for the ground and `training.json` for the next model. The code has
-  no defaults. Each setting has a unit, a status, a source and a reason. Its meaning comes from the
-  docstring; `tools/fix.py` copies it.
+- **A settings book explains every value** (DAT-012). `config/books/flight_settings.json` is for
+  everything that can change in orbit, `ground_settings.json` for the ground and
+  `training_settings.json` for the next model. The code has no defaults. Each setting has a unit, a
+  status, a source and a reason. Its meaning comes from the docstring; `tools/fix.py` copies it.
 - **Three statuses.** `open`: nobody has a value, and `bench` may hold a stand-in for tests.
   `provisional`: the best guess so far. `settled`: the owner accepts it for flight. The source says
   how well the number is supported.

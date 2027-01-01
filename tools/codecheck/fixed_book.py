@@ -1,8 +1,8 @@
-"""Make the module of fixed values from the fixed book, config/fixed.json.
+"""Make the module of fixed values from the fixed book, config/books/fixed_values.json.
 
-books.py uses this. What the book has to hold stands in tools/flight/fixed.toml, with the type of
-each value. The payload never reads the book: it imports the module, which is part of the software.
-An open value gives no constant, so that no code can use an invented one by accident.
+books.py uses this. What the book has to hold stands in tools/flight/fixed_values_schema.toml, with
+the type of each value. The payload never reads the book: it imports the module, which is part of
+the software. An open value gives no constant, so that no code can use an invented one by accident.
 """
 
 from __future__ import annotations
@@ -14,13 +14,11 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
-NAME = "fixed"
-BOOK = f"config/{NAME}.json"
-REQUIRED = f"tools/flight/{NAME}.toml"
-MODULE = "packages/common/src/pact/common/fixed.py"
-HEAD = (
-    '"""The fixed values, made by `tools/fix.py`. Change config/fixed.json, which explains them."""'
-)
+NAME = "fixed_values"
+BOOK = f"config/books/{NAME}.json"
+REQUIRED = f"tools/flight/{NAME}_schema.toml"
+MODULE = f"packages/common/src/pact/common/{NAME}.py"
+HEAD = '"""The fixed values, made by `tools/fix.py` from fixed_values.json. Change that book."""'
 ANGLES = ("Radians", "RadiansPerSecond")  # the book has them in degrees
 PLAIN = ("Unitless", "int")
 

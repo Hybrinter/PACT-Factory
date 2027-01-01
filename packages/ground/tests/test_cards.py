@@ -22,7 +22,7 @@ def test_a_card_is_named_by_its_purpose_and_digest(gain: float) -> None:
     content = json.loads(BOOK.read_bytes())
     content["imaging"]["visible"]["gain"]["value"] = gain
     with tempfile.TemporaryDirectory() as place:
-        book = Path(place) / "flight.json"
+        book = Path(place) / "flight_settings.json"
         book.write_text(json.dumps(content), encoding="utf-8")
         path = cards.save_card(book, Path(place) / "new/build", Purpose.TEST)
         card = path.read_bytes()
@@ -51,7 +51,7 @@ def test_the_command_says_why_there_is_no_flight_card(
 ) -> None:
     content = json.loads(BOOK.read_bytes())
     content["imaging"]["largest_duty"]["status"] = "provisional"
-    book = tmp_path / "flight.json"
+    book = tmp_path / "flight_settings.json"
     book.write_text(json.dumps(content), encoding="utf-8")
     monkeypatch.setattr(cards, "BOOK", book)
     monkeypatch.chdir(tmp_path)

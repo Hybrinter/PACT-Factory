@@ -39,7 +39,7 @@ BRANCH = "release/1.0"
 SOURCE = "packages/common/src/pact/common/a.py"
 TEST = "tests/acceptance/hardware/test_a.py"
 NOTE = "docs/note.md"
-LOG = "cards/log.toml"
+LOG = "config/cards/log.toml"
 
 type Files = dict[str, bytes]
 type Edit = Callable[[Files], object]
@@ -123,7 +123,7 @@ def evidence(own_key: Path, before: Files) -> Files:
     data = write_result(result)
     command = ["ssh-keygen", "-Y", "sign", "-f", str(own_key), "-n", PURPOSE]
     signature = subprocess.run(command, input=data, check=True, capture_output=True).stdout
-    path = f"cards/{DIGEST[:8]}-{hashlib.sha256(data).hexdigest()[:8]}.json"
+    path = f"config/cards/{DIGEST[:8]}-{hashlib.sha256(data).hexdigest()[:8]}.json"
     return {path: data, f"{path}.sig": signature}
 
 
@@ -173,23 +173,26 @@ def found(files: Files) -> str:
     [
         (put(SIGNERS, b"mine"), f"may change only that and {flight_ready.BOOK}, not {SIGNERS}"),
         (put(FIXED_BOOK, b"{}"), f"not {FIXED_BOOK}"),
-        (put("config/ground.json", b""), "not config/ground.json"),
+        (put("config/books/ground_settings.json", b""), "not config/books/ground_settings.json"),
         (put(NOTE, b""), f"not {NOTE}"),
         (put(flight_ready.BOOK, OPEN), "gives no flight card: not settled: "),
         (put(flight_ready.BOOK, b"{"), "gives no flight card: Expecting"),
         (put(flight_ready.BOOK, b'{"a": 1}'), "gives no flight card: argument"),
-        (put(flight_ready.BOOK, BOOK.replace(b"0.5", b"0.25")), "is not what config/flight.json"),
-        (put(PATH, CARD + b"\n"), "is not what config/flight.json gives"),
+        (
+            put(flight_ready.BOOK, BOOK.replace(b"0.5", b"0.25")),
+            "is not what config/books/flight_settings.json",
+        ),
+        (put(PATH, CARD + b"\n"), "is not what config/books/flight_settings.json gives"),
         (drop(RESULT, ".sig"), "no key that is accepted today has signed it"),
         (put(RESULT, b"", ".sig"), "json: no key that is accepted today has signed it"),
         (put(RESULT, b"{}"), "not a hardware result"),
         (drop(RESULT), "its result is missing"),
-        (put("cards/notes.md", b""), r"notes\.md: this is neither a card"),
-        (put("cards/a.sig", b""), r"a\.sig: this is neither a card"),
-        (drop(PATH), "its card is not in cards/"),
+        (put("config/cards/notes.md", b""), r"notes\.md: this is neither a card"),
+        (put("config/cards/a.sig", b""), r"a\.sig: this is neither a card"),
+        (drop(PATH), "its card is not in config/cards/"),
         (put(LOG, b"["), "cannot be read"),
         (put(LOG, entry("withdrawn")), "is withdrawn, but was no card before"),
-        (put(LOG, entry("used", OTHER)), "00000000 was used, but is not in cards/"),
+        (put(LOG, entry("used", OTHER)), "00000000 was used, but is not in config/cards/"),
     ],
 )
 def test_a_card_that_is_not_ready_is_refused(

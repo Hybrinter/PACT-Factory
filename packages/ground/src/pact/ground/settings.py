@@ -1,4 +1,4 @@
-"""The settings of the ground. The values are in config/ground.json and nowhere else."""
+"""The settings of the ground. Their values are in config/books/ground_settings.json alone."""
 
 from dataclasses import dataclass
 
