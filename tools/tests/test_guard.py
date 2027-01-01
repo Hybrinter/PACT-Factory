@@ -21,7 +21,7 @@ TESTS = "tools/tests/test_rules.py"
 CODE = "packages/flight/src/pact/flight/hello.py"
 PACKAGE = "packages/flight/pyproject.toml"
 UNUSED = "DEP002" + (ROOT / PACKAGE).read_text(encoding="utf-8").partition("DEP002")[2]
-BOOK = "config/flight.json"
+BOOK = "config/books/flight_settings.json"
 RECORDS = "packages/common/src/pact/common/contracts/configuration.py"
 APPROVED = "tests/acceptance/test_units_at_run_time.py"
 LOCK = "uv.lock"
@@ -300,7 +300,6 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         (BOOK, None, '{"a": 1}', ["settings-guard"]),
         (BOOK, '{"a": 1}', None, ["settings-guard"]),
         ("config/new.json", None, "{}", ["settings-guard"]),
-        ("config/books/flight_settings.json", None, "{}", ["settings-guard"]),
         ("config/books/fixed_values.json", None, "{}", ["settings-guard"]),
         (RECORDS, "a", "b", ["settings-guard"]),
         ("packages/common/src/pact/common/settings_file.py", "a", "b", ["settings-guard"]),
@@ -309,14 +308,11 @@ UNIT = "packages/common/src/pact/common/contracts/units.py"
         (APPROVED, "a", "b", ["acceptance-guard"]),
         (APPROVED, "a", None, ["acceptance-guard"]),
         (APPROVED, "", "import os  # noqa: F401", ["acceptance-guard", "checker-guard"]),
-        ("cards/flight-1a2b3c4d.json", None, "{}", ["flight-card-guard"]),
-        ("cards/flight-1a2b3c4d.json", "{}", None, ["flight-card-guard"]),
         ("config/cards/flight-1a2b3c4d.json", None, "{}", ["flight-card-guard"]),
         ("config/cards/flight-1a2b3c4d.json", "{}", None, ["flight-card-guard"]),
         ("config/cards/a.py", None, "", ["flight-card-guard", "checker-guard"]),
-        ("cards/log.toml", None, "", []),
-        ("cards/log.toml", None, "[", ["flight-card-guard"]),
-        ("cards/a.py", None, "", ["flight-card-guard", "checker-guard"]),
+        ("config/cards/log.toml", None, "", []),
+        ("config/cards/log.toml", None, "[", ["flight-card-guard"]),
         ("packages/ground/src/pact/ground/readiness.py", "a", "b", ["checker-guard"]),
         (PAYLOAD, None, "[a]\n", ["hardware-guard"]),
         (PAYLOAD, "[a]", "[a", ["hardware-guard"]),
@@ -356,7 +352,7 @@ def test_every_change_has_the_right_guard(
             '{"x": {"a": {"value": 2}}, "b": 2, "c": 3}',
             ["flight.c", "flight.x.a"],
         ),
-        (BOOK, '{"a": 1}', '{"a":1}', ["flight.json"]),
+        (BOOK, '{"a": 1}', '{"a":1}', ["flight_settings.json"]),
         (BOOK, '{"a": 1}', '{"a": ', ["flight.a"]),
         (RECORDS, "class A: ...", "class A:\n    x = 1", ["A"]),
         (PAYLOAD, "[a]\n[a.b]\nvalue = 1", "[a]\n[a.b]\nvalue = 2\n[c]", ["a.b", "c"]),
@@ -476,7 +472,9 @@ def test_the_owner_sees_how_many_settled_values_are_weak() -> None:
         "e": SETTING,
         "f": 1,
     }
-    files = {BOOK: json.dumps(content), "config/ground.json": "{", "config/training.json": "{}"}
+    ground = "config/books/ground_settings.json"
+    training = "config/books/training_settings.json"
+    files = {BOOK: json.dumps(content), ground: "{", training: "{}"}
     found = [guard.Change(guard.CONFIG, BOOK, "changed", whole=True)]
     said = guard.explain(guard.CONFIG, found, "0" * 40, files)
     assert "2 of 3 settled values rest on a guess or a simulation: `a`, `b.c`" in said
@@ -549,7 +547,7 @@ def test_the_changes_are_listed_by_guard(
 
 
 def test_the_owner_sees_the_digest_of_a_new_card() -> None:
-    (change,) = guard.file_changes("cards/flight-44136fa3.json", None, "{}", set())
+    (change,) = guard.file_changes("config/cards/flight-44136fa3.json", None, "{}", set())
     assert change.said.endswith(hashlib.sha256(b"{}").hexdigest())
 
 
@@ -561,12 +559,12 @@ def test_a_card_that_is_not_ready_fails_here_too(
     run(tmp_path, "add", "-A")
     run(tmp_path, "commit", "--quiet", "--message", "x")
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "cards").mkdir()
-    (tmp_path / "cards/log.toml").touch()
+    (tmp_path / "config/cards").mkdir(parents=True)
+    (tmp_path / "config/cards/log.toml").touch()
     assert guard.main(["main"]) == 1
-    assert "no label accepts these:\n  cards/ exists only" in capsys.readouterr().out
+    assert "no label accepts these:\n  config/cards/ exists only" in capsys.readouterr().out
     assert guard.main(["--report", "main"]) == 1
-    assert "no label accepts these:\n  cards/ exists only" in capsys.readouterr().out
+    assert "no label accepts these:\n  config/cards/ exists only" in capsys.readouterr().out
 
 
 def test_report_mode_lists_needed_labels_as_notes_without_failing(
