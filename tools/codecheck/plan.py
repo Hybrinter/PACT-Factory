@@ -46,6 +46,7 @@ METADATA_ONLY = (
 )
 # Settings books read by live package tests and repo-invariant tests, not by proofs or audit.
 CONFIG_ONLY = (
+    "config/fixed.json",
     "config/flight.json",
     "config/ground.json",
     "config/training.json",

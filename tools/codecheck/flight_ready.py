@@ -5,10 +5,11 @@ the target branch, and a pull request with a card may not change any of them (DA
 read, never run.
 
 PLACE     Cards, results and log exist only on release branches, in cards/. A pull request that
-          changes something there changes nothing else but config/.
+          changes something there changes nothing else but config/flight.json.
 KEEP      No card and no result is ever changed or removed, and a withdrawal is final.
 CARD      A new card is exactly what its settings book gives, and is ready (DAT-017). None
-          comes while the payload exceeds a limit of the carrier (HAR-016).
+          comes while the payload exceeds a limit of the carrier (HAR-016), or while a
+          fixed value is missing or not settled (DAT-011).
 RESULT    A new result is signed with a key of today and belongs to a card that is there.
 LOG       The log names only cards that are there. A new card cannot arrive withdrawn.
 ORBIT     Nothing changes the software once it is in orbit.
@@ -37,6 +38,7 @@ from pact.ground.readiness import (
     LOG,
     RULES,
     card_path,
+    fixed_problems,
     obstacles,
     open_conflicts,
     read_log,
@@ -74,6 +76,7 @@ def card_refusals(path: str, files: Contents) -> Iterator[str]:
         return
     yield from (f"{path}: {said}" for said in obstacles(files[path], files))
     yield from (f"{path}: {said}" for said in open_conflicts(files))
+    yield from (f"{path}: {said}" for said in fixed_problems(files))
 
 
 def result_refusals(path: str, files: Contents) -> Iterator[str]:
@@ -121,9 +124,9 @@ def judge(tip: Contents, base: Contents, head: Contents) -> Iterator[str]:
     """Say why a pull request may not reach a release branch."""
     changed, files = merge(tip, base, head)
     cards = {path for path in changed if path.startswith(CARDS)}
-    others = sorted(path for path in changed - cards if not path.startswith("config/"))
+    others = sorted(path for path in changed - cards if path != BOOK)
     if cards and others:
-        yield f"what changes {CARDS} may change only that and config/, not {', '.join(others)}"
+        yield f"what changes {CARDS} may change only that and {BOOK}, not {', '.join(others)}"
         return
     if RULES in tip:
         in_orbit = read_rules(tip[RULES]).software_in_orbit

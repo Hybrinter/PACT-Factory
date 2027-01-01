@@ -27,6 +27,8 @@ from pact.ground.evidence import (
     write_result,
 )
 from pact.ground.readiness import (
+    FIXED_BOOK,
+    FIXED_VALUES,
     LOG,
     RULES,
     SIGNERS,
@@ -36,6 +38,7 @@ from pact.ground.readiness import (
     Withdrawal,
     card_path,
     card_to_send,
+    fixed_problems,
     obstacles,
     open_conflicts,
     read_log,
@@ -52,6 +55,7 @@ SOURCE = "packages/flight/src/pact/flight/a.py"
 DIGESTS = st.from_regex("[0-9a-f]{64}", fullmatch=True)
 COMMIT = "1" * 40
 STAGE = b'[stage]\nmodel = "A"\nserial = "7"\nin_tests = ["hil", "pil"]\n'
+WANTED = b'[gimbal]\nrate = "RadiansPerSecond"\n'
 TOO_WIDE = STAGE + b'[stage.width]\nvalue = 9\nconflict = "HAR-017"\n'
 
 
@@ -69,6 +73,11 @@ BOOK = json.dumps(
 CARD = make_card(BOOK, read_configuration, Purpose.FLIGHT)
 DIGEST = hashlib.sha256(CARD).hexdigest()
 RECORD = read_card(CARD, read_configuration, allow_test=False)
+
+
+def fixed(status: str = "settled") -> bytes:
+    """A fixed book with one value."""
+    return json.dumps({"gimbal": {"rate": {"value": 1, "status": status}}}).encode()
 
 
 def rules(level: str = "hil", software: str = "") -> bytes:
@@ -96,6 +105,8 @@ class Release:
             SIGNERS: b"pact-bench " + key.with_suffix(".pub").read_bytes(),
             card_path(DIGEST): CARD,
             PARTS: STAGE,
+            FIXED_BOOK: fixed(),
+            FIXED_VALUES: WANTED,
         }
         self.result = HardwareResult(
             level=Level.HIL,
@@ -388,6 +399,32 @@ def test_conflicts_need_a_record(files: dict[str, bytes]) -> None:
         open_conflicts(files)
 
 
+@given(states=st.dictionaries(st.sampled_from("abcde"), st.sampled_from(["open", "settled"])))
+def test_every_fixed_value_has_to_be_there_and_settled(states: dict[str, str]) -> None:
+    book = json.dumps({"x": {name: {"status": state} for name, state in states.items()}})
+    files = {FIXED_BOOK: book.encode(), FIXED_VALUES: b'[x]\na = "int"\nb = "int"\n'}
+    expected = {"a": "missing", "b": "missing"} | states
+    assert fixed_problems(files) == tuple(
+        f"the fixed value x.{name} is {state}, not settled"
+        for name, state in sorted(expected.items())
+        if state != "settled"
+    )
+
+
+@pytest.mark.parametrize(
+    ("book", "wanted"),
+    [(b"{", WANTED), (b"[1]", WANTED), (b'{"x": {"a": 1}}', WANTED), (b"{}", b"["), (b"{}", b"")],
+)
+def test_a_fixed_book_that_cannot_be_read_is_refused(book: bytes, wanted: bytes) -> None:
+    files = {FIXED_BOOK: book} | ({FIXED_VALUES: wanted} if wanted else {})
+    with pytest.raises(ValueError, match="cannot be read"):
+        fixed_problems(files)
+
+
+def test_a_missing_fixed_book_is_a_problem() -> None:
+    assert fixed_problems({}) == ("there is no config/fixed.json",)
+
+
 def test_a_test_card_is_never_ready(release: Release) -> None:
     card = make_card(BOOK, read_configuration, Purpose.TEST)
     release.files[card_path(hashlib.sha256(card).hexdigest())] = card
@@ -441,17 +478,24 @@ def test_only_a_ready_card_for_this_software_is_sent(
                     card_to_send(root, digest, software)
 
 
+@pytest.mark.parametrize(
+    ("changed", "said"),
+    [
+        ({PARTS: TOO_WIDE}, r"stage\.width exceeds"),
+        ({FIXED_BOOK: fixed("provisional")}, r"the fixed value gimbal\.rate is provisional"),
+    ],
+)
 @pytest.mark.parametrize("flown", [False, True])
-def test_a_conflict_stops_only_a_card_that_never_flew(
-    release: Release, tmp_path: Path, *, flown: bool
+def test_an_open_matter_stops_only_a_card_that_never_flew(
+    release: Release, tmp_path: Path, changed: dict[str, bytes], said: str, *, flown: bool
 ) -> None:
     release.add()
-    release.files[PARTS] = TOO_WIDE
+    release.files |= changed
     release.files[LOG] = used(DIGEST if flown else "0" * 64).encode()
     save(tmp_path, release.files)
     git(tmp_path, "update-ref", "refs/remotes/origin/release/1.0", "HEAD")
     if flown:
         assert card_to_send(tmp_path, DIGEST, release.result.software) == CARD
     else:
-        with pytest.raises(ValueError, match=r"no new card may be sent: stage\.width exceeds"):
+        with pytest.raises(ValueError, match=f"no new card may be sent: {said}"):
             card_to_send(tmp_path, DIGEST, release.result.software)
