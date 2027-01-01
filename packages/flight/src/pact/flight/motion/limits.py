@@ -18,10 +18,10 @@ from dataclasses import dataclass
 
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
 from pact.common.fixed_values import (
-    BRAKING_FACTOR,
-    LONGEST_INITIALIZATION,
-    SEARCH_RATE,
-    SLOWEST_RATE,
+    GIMBAL_BRAKING_SAFETY_FACTOR,
+    MAX_GIMBAL_SEARCH_RATE,
+    MAX_INITIALIZATION_DURATION,
+    MIN_GIMBAL_DRIVER_RATE,
 )
 
 
@@ -38,7 +38,7 @@ class Limits:
             The delays are the age of a reading, the longest step, even if an answer is lost, and
             the dead time and lag with which the gimbal obeys a new rate or a stop.
         longest_search: How long finding the reference may take before it counts as failed. It has
-            to fit into `LONGEST_INITIALIZATION`.
+            to fit into `MAX_INITIALIZATION_DURATION`.
     """
 
     lowest: Radians
@@ -54,8 +54,9 @@ class Limits:
             ValueError: If a value is not finite, the range is not wider than twice the tolerance,
                 another value is not positive, a search takes longer than an initialization, or the
                 rate ordered at an end of the range is wrong.
-                Below `SLOWEST_RATE`, the driver would raise it. Above half of `SEARCH_RATE`, a
-                gimbal that obeys late could arrive faster than it may touch a hard stop.
+                Below `MIN_GIMBAL_DRIVER_RATE`, the driver would raise it. Above half of
+                `MAX_GIMBAL_SEARCH_RATE`, a gimbal that obeys late could arrive faster than it may
+                touch a hard stop.
         """
         others = (self.tolerance, self.braking_time, self.longest_search)
         is_usable = (
@@ -63,8 +64,10 @@ class Limits:
             and math.isfinite(self.highest)
             and all(0 < float(other) < math.inf for other in others)
             and self.highest - self.lowest > self.tolerance * 2
-            and self.longest_search < LONGEST_INITIALIZATION
-            and SLOWEST_RATE <= rate_near_end(Radians(0.0), self) <= SEARCH_RATE * 0.5
+            and self.longest_search < MAX_INITIALIZATION_DURATION
+            and MIN_GIMBAL_DRIVER_RATE
+            <= rate_near_end(Radians(0.0), self)
+            <= MAX_GIMBAL_SEARCH_RATE * 0.5
         )
         if not is_usable:
             raise ValueError(f"these limits do not protect the gimbal: {self}")
@@ -94,7 +97,7 @@ def rate_near_end(room: Radians, limits: Limits) -> RadiansPerSecond:
         A rate that falls with the distance. Because of the tolerance it is never 0, so the gimbal
         arrives, and can come back from outside.
     """
-    return (room + limits.tolerance) / (limits.braking_time * BRAKING_FACTOR)
+    return (room + limits.tolerance) / (limits.braking_time * GIMBAL_BRAKING_SAFETY_FACTOR)
 
 
 def limit_move(
@@ -108,7 +111,7 @@ def limit_move(
     Args:
         wanted: Any target and any rate.
         angle: Where the gimbal is now.
-        highest_rate: That of the present mode, such as `STOW_RATE`.
+        highest_rate: That of the present mode, such as `MAX_GIMBAL_STOW_RATE`.
         limits: Those of the gimbal.
 
     Returns:

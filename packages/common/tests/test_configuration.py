@@ -12,8 +12,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from pact.common.contracts.configuration import Configuration, read_configuration
-from pact.common.settings_file import Purpose, SettingsFile, make_card, read_card
+from pact.common.contracts.configuration import FlightSettings, read_flight_settings
+from pact.common.settings_file import CardPurpose, CardValues, make_card, read_card
 
 BOOK = (Path(__file__).parents[3] / "config/books/flight_settings.json").read_bytes()
 TINY = 1e-9
@@ -23,51 +23,51 @@ SLOWEST, FASTEST = math.radians(1), math.radians(2)
 VALUES: dict[str, object] = {
     "calibration.name": "no-calibration",
     "calibration.sha256": "0" * 64,
-    "detection.score_threshold": 0.5,
-    "detection.smallest_plume": 20,
-    "detection.tile_overlap": 32,
-    "estimation.drift_change": 0.0001,
-    "estimation.first_drift": 0.001,
-    "estimation.first_surprise": 0.008,
-    "estimation.largest_surprise": 0.025,
-    "estimation.noise_memory": 2,
-    "estimation.position_noise": 100,
-    "estimation.surprise_growth": 0.002,
-    "imaging.largest_duty": 0.4,
-    "imaging.search_interval": 1,
-    "imaging.swir.duration": 0.0017,
-    "imaging.swir.gain": 1,
-    "imaging.tracking_interval": 1,
-    "imaging.visible.duration": 0.0012,
-    "imaging.visible.gain": 1,
+    "detection.plume_score_threshold": 0.5,
+    "detection.min_plume_pixels": 20,
+    "detection.tile_overlap_pixels": 32,
+    "estimation.drift_rate_change_uncertainty": 0.0001,
+    "estimation.initial_drift_rate_uncertainty": 0.001,
+    "estimation.initial_residual_tolerance": 0.008,
+    "estimation.max_residual_tolerance": 0.025,
+    "estimation.noise_correlation_duration": 2,
+    "estimation.plume_position_noise": 100,
+    "estimation.residual_tolerance_growth_rate": 0.002,
+    "imaging.max_camera_duty_share": 0.4,
+    "imaging.search_capture_interval": 1,
+    "imaging.swir.exposure_duration": 0.0017,
+    "imaging.swir.gain_factor": 1,
+    "imaging.tracking_capture_interval": 1,
+    "imaging.visible.exposure_duration": 0.0012,
+    "imaging.visible.gain_factor": 1,
     "model.name": "no-model",
     "model.sha256": "0" * 64,
-    "name": "draft",
-    "pointing.correction": 0.0022,
-    "pointing.error": 0.0035,
-    "pointing.error_duration": 13,
-    "pointing.largest_correction": 0.03,
-    "pointing.largest_integral": 0.003,
-    "requirements.least_plumes_found": 0.9,
-    "requirements.most_false_alarms": 0.1,
-    "requirements.time_limit": 1,
-    "storage.downlinked_without_plumes": 0.5,
-    "storage.quality_preference": 1,
-    "storage.reserved_bytes": 4 * 10**11,
-    "storage.stored_without_plumes": 0.5,
-    "tracking.confirmation_distance": 0.012,
-    "tracking.confirmation_time": 5,
-    "tracking.earliest_confirmation": 0.8,
-    "tracking.encounter_separation": 60,
+    "settings_name": "draft",
+    "pointing.lqr_rate_correction": 0.0022,
+    "pointing.lqr_angle_error": 0.0035,
+    "pointing.lqr_error_duration": 13,
+    "pointing.max_rate_correction": 0.03,
+    "pointing.max_integral_rate_correction": 0.003,
+    "model_requirements.min_plumes_found_share": 0.9,
+    "model_requirements.max_false_alarm_share": 0.1,
+    "model_requirements.max_inference_duration": 1,
+    "storage.downlinked_no_plume_share": 0.5,
+    "storage.downlink_quality_weight": 1,
+    "storage.reserved_drive_bytes": 4 * 10**11,
+    "storage.stored_no_plume_share": 0.5,
+    "tracking.max_confirmation_angle": 0.012,
+    "tracking.max_confirmation_delay": 5,
+    "tracking.min_confirmation_delay": 0.8,
+    "tracking.min_encounter_separation_duration": 60,
     "tracking.entry_angle": ENTRY,
     "tracking.exit_angle": EXIT,
-    "tracking.fastest_rewind": FASTEST,
-    "tracking.largest_smear": 1,
-    "tracking.longest_gap": 15,
-    "tracking.oldest_orbit_data": 604800,
-    "tracking.request_interval": 0.2,
-    "tracking.slowest_rewind": SLOWEST,
-    "tracking.speed_error": 0.1,
+    "tracking.max_rewind_rate": FASTEST,
+    "tracking.max_rewind_smear": 1,
+    "tracking.max_plume_gap_duration": 15,
+    "tracking.max_orbit_data_age": 604800,
+    "tracking.pointing_request_interval": 0.2,
+    "tracking.min_rewind_rate": SLOWEST,
+    "tracking.max_motor_overspeed_share": 0.1,
 }
 
 
@@ -78,9 +78,9 @@ def changed(**values: object) -> dict[str, object]:
     return VALUES | new
 
 
-def bench(values: dict[str, object]) -> Configuration:
-    file = SettingsFile(values)
-    settings = read_configuration(file)
+def bench(values: dict[str, object]) -> FlightSettings:
+    file = CardValues(values)
+    settings = read_flight_settings(file)
     file.finish()
     return settings
 
@@ -89,22 +89,22 @@ def settle(entry: dict[str, object]) -> dict[str, object]:
     """Accept one value of a book for flight, and take the stand-in where there is no value."""
     if "status" not in entry:
         return entry
-    value = entry["bench"] if entry["value"] is None else entry["value"]
+    value = entry["bench_value"] if entry["value"] is None else entry["value"]
     return {**entry, "value": value, "status": "settled"}
 
 
 def test_the_real_book_works_on_the_bench() -> None:
-    card = make_card(BOOK, read_configuration, Purpose.TEST)
+    card = make_card(BOOK, read_flight_settings, CardPurpose.TEST)
     assert json.loads(card)["settings"].keys() == VALUES.keys()
-    read_card(card, read_configuration, allow_test=True)
+    read_card(card, read_flight_settings, allow_test=True)
     with pytest.raises(ValueError, match="not a flight card"):
-        read_card(card, read_configuration, allow_test=False)
+        read_card(card, read_flight_settings, allow_test=False)
 
 
 def test_the_real_book_can_fly_once_everything_is_settled() -> None:
     book = json.dumps(json.loads(BOOK, object_hook=settle)).encode()
-    card = make_card(book, read_configuration, Purpose.FLIGHT)
-    read_card(card, read_configuration, allow_test=False)
+    card = make_card(book, read_flight_settings, CardPurpose.FLIGHT)
+    read_card(card, read_flight_settings, allow_test=False)
 
 
 @given(st.sampled_from(sorted(VALUES)))
@@ -120,49 +120,58 @@ def test_a_misspelled_name_is_refused(name: str) -> None:
 
 
 NAMES = [
-    ("name", "name"),
+    ("settings_name", "settings_name"),
     ("model__name", "model.name"),
     ("calibration__name", "calibration.name"),
 ]
 NUMBERS: dict[str, tuple[str, float]] = {
-    "requirements__least_plumes_found": ("requirements.least_plumes_found", 0.25),
-    "requirements__most_false_alarms": ("requirements.most_false_alarms", 0.25),
-    "requirements__time_limit": ("requirements.time_limit", 0.25),
-    "imaging__visible__duration": ("imaging.visible.duration", 0.25),
-    "imaging__visible__gain": ("imaging.visible.gain", 0.25),
-    "imaging__swir__duration": ("imaging.swir.duration", 0.25),
-    "imaging__swir__gain": ("imaging.swir.gain", 0.25),
-    "imaging__search_interval": ("imaging.search_interval", 7),
-    "imaging__tracking_interval": ("imaging.tracking_interval", 7),
-    "imaging__largest_duty": ("imaging.largest_duty", 0.25),
-    "detection__score_threshold": ("detection.score_threshold", 0.25),
-    "detection__smallest_plume": ("detection.smallest_plume", 7),
-    "detection__tile_overlap": ("detection.tile_overlap", 7),
-    "tracking__earliest_confirmation": ("tracking.earliest_confirmation", 0.25),
-    "tracking__confirmation_time": ("tracking.confirmation_time", 7),
-    "tracking__confirmation_distance": ("tracking.confirmation_distance", 0.25),
-    "tracking__longest_gap": ("tracking.longest_gap", 7),
-    "tracking__encounter_separation": ("tracking.encounter_separation", 77),
-    "tracking__request_interval": ("tracking.request_interval", 7),
-    "tracking__largest_smear": ("tracking.largest_smear", 7),
-    "tracking__speed_error": ("tracking.speed_error", 0.25),
-    "tracking__oldest_orbit_data": ("tracking.oldest_orbit_data", 7),
-    "estimation__position_noise": ("estimation.position_noise", 7),
-    "estimation__noise_memory": ("estimation.noise_memory", 7),
-    "estimation__first_drift": ("estimation.first_drift", 7),
-    "estimation__drift_change": ("estimation.drift_change", 7),
-    "estimation__first_surprise": ("estimation.first_surprise", 0.001),
-    "estimation__surprise_growth": ("estimation.surprise_growth", 7),
-    "estimation__largest_surprise": ("estimation.largest_surprise", 7),
-    "pointing__error": ("pointing.error", 7),
-    "pointing__error_duration": ("pointing.error_duration", 7),
-    "pointing__correction": ("pointing.correction", 7),
-    "pointing__largest_correction": ("pointing.largest_correction", 7),
-    "pointing__largest_integral": ("pointing.largest_integral", 0.001),
-    "storage__reserved_bytes": ("storage.reserved_bytes", 7),
-    "storage__stored_without_plumes": ("storage.stored_without_plumes", 0.25),
-    "storage__downlinked_without_plumes": ("storage.downlinked_without_plumes", 0.25),
-    "storage__quality_preference": ("storage.quality_preference", 7),
+    "model_requirements__min_plumes_found_share": (
+        "model_requirements.min_plumes_found_share",
+        0.25,
+    ),
+    "model_requirements__max_false_alarm_share": ("model_requirements.max_false_alarm_share", 0.25),
+    "model_requirements__max_inference_duration": (
+        "model_requirements.max_inference_duration",
+        0.25,
+    ),
+    "imaging__visible__exposure_duration": ("imaging.visible.exposure_duration", 0.25),
+    "imaging__visible__gain_factor": ("imaging.visible.gain_factor", 0.25),
+    "imaging__swir__exposure_duration": ("imaging.swir.exposure_duration", 0.25),
+    "imaging__swir__gain_factor": ("imaging.swir.gain_factor", 0.25),
+    "imaging__search_capture_interval": ("imaging.search_capture_interval", 7),
+    "imaging__tracking_capture_interval": ("imaging.tracking_capture_interval", 7),
+    "imaging__max_camera_duty_share": ("imaging.max_camera_duty_share", 0.25),
+    "detection__plume_score_threshold": ("detection.plume_score_threshold", 0.25),
+    "detection__min_plume_pixels": ("detection.min_plume_pixels", 7),
+    "detection__tile_overlap_pixels": ("detection.tile_overlap_pixels", 7),
+    "tracking__min_confirmation_delay": ("tracking.min_confirmation_delay", 0.25),
+    "tracking__max_confirmation_delay": ("tracking.max_confirmation_delay", 7),
+    "tracking__max_confirmation_angle": ("tracking.max_confirmation_angle", 0.25),
+    "tracking__max_plume_gap_duration": ("tracking.max_plume_gap_duration", 7),
+    "tracking__min_encounter_separation_duration": (
+        "tracking.min_encounter_separation_duration",
+        77,
+    ),
+    "tracking__pointing_request_interval": ("tracking.pointing_request_interval", 7),
+    "tracking__max_rewind_smear": ("tracking.max_rewind_smear", 7),
+    "tracking__max_motor_overspeed_share": ("tracking.max_motor_overspeed_share", 0.25),
+    "tracking__max_orbit_data_age": ("tracking.max_orbit_data_age", 7),
+    "estimation__plume_position_noise": ("estimation.plume_position_noise", 7),
+    "estimation__noise_correlation_duration": ("estimation.noise_correlation_duration", 7),
+    "estimation__initial_drift_rate_uncertainty": ("estimation.initial_drift_rate_uncertainty", 7),
+    "estimation__drift_rate_change_uncertainty": ("estimation.drift_rate_change_uncertainty", 7),
+    "estimation__initial_residual_tolerance": ("estimation.initial_residual_tolerance", 0.001),
+    "estimation__residual_tolerance_growth_rate": ("estimation.residual_tolerance_growth_rate", 7),
+    "estimation__max_residual_tolerance": ("estimation.max_residual_tolerance", 7),
+    "pointing__lqr_angle_error": ("pointing.lqr_angle_error", 7),
+    "pointing__lqr_error_duration": ("pointing.lqr_error_duration", 7),
+    "pointing__lqr_rate_correction": ("pointing.lqr_rate_correction", 7),
+    "pointing__max_rate_correction": ("pointing.max_rate_correction", 7),
+    "pointing__max_integral_rate_correction": ("pointing.max_integral_rate_correction", 0.001),
+    "storage__reserved_drive_bytes": ("storage.reserved_drive_bytes", 7),
+    "storage__stored_no_plume_share": ("storage.stored_no_plume_share", 0.25),
+    "storage__downlinked_no_plume_share": ("storage.downlinked_no_plume_share", 0.25),
+    "storage__downlink_quality_weight": ("storage.downlink_quality_weight", 7),
 }
 
 
@@ -191,12 +200,12 @@ def test_every_angle_arrives_where_it_belongs() -> None:
         changed(
             tracking__entry_angle=math.radians(40),
             tracking__exit_angle=math.radians(84),
-            tracking__fastest_rewind=math.radians(3),
-            tracking__slowest_rewind=math.radians(0.5),
+            tracking__max_rewind_rate=math.radians(3),
+            tracking__min_rewind_rate=math.radians(0.5),
         )
     ).tracking
     angles = (settings.entry_angle, settings.exit_angle)
-    rates = (settings.fastest_rewind, settings.slowest_rewind)
+    rates = (settings.max_rewind_rate, settings.min_rewind_rate)
     assert [math.degrees(a) for a in angles] == pytest.approx([40, 84])
     assert [math.degrees(rate) for rate in rates] == pytest.approx([3, 0.5])
 
@@ -211,19 +220,19 @@ def test_a_digest_has_64_digits(digest: str) -> None:
 @pytest.mark.parametrize(
     ("name", "allowed", "refused"),
     [
-        ("requirements__least_plumes_found", (0, 1), (-TINY, 1 + TINY)),
-        ("requirements__most_false_alarms", (0, 1), (-TINY, 1 + TINY)),
-        ("requirements__time_limit", (TINY,), (0, -1)),
-        ("imaging__visible__duration", (TINY, 1), (0, -1, 1 + TINY)),
-        ("imaging__swir__duration", (TINY, 1), (0, -1, 1 + TINY)),
-        ("imaging__visible__gain", (TINY,), (0, -1)),
-        ("imaging__swir__gain", (TINY,), (0, -1)),
-        ("imaging__search_interval", (0.0017,), (0.0016,)),
-        ("imaging__tracking_interval", (0.0017,), (0.0016,)),
-        ("imaging__largest_duty", (TINY, 1), (0, 1 + TINY)),
-        ("detection__score_threshold", (0, 1), (-TINY, 1 + TINY)),
-        ("detection__smallest_plume", (1,), (0,)),
-        ("detection__tile_overlap", (0,), (-1,)),
+        ("model_requirements__min_plumes_found_share", (0, 1), (-TINY, 1 + TINY)),
+        ("model_requirements__max_false_alarm_share", (0, 1), (-TINY, 1 + TINY)),
+        ("model_requirements__max_inference_duration", (TINY,), (0, -1)),
+        ("imaging__visible__exposure_duration", (TINY, 1), (0, -1, 1 + TINY)),
+        ("imaging__swir__exposure_duration", (TINY, 1), (0, -1, 1 + TINY)),
+        ("imaging__visible__gain_factor", (TINY,), (0, -1)),
+        ("imaging__swir__gain_factor", (TINY,), (0, -1)),
+        ("imaging__search_capture_interval", (0.0017,), (0.0016,)),
+        ("imaging__tracking_capture_interval", (0.0017,), (0.0016,)),
+        ("imaging__max_camera_duty_share", (TINY, 1), (0, 1 + TINY)),
+        ("detection__plume_score_threshold", (0, 1), (-TINY, 1 + TINY)),
+        ("detection__min_plume_pixels", (1,), (0,)),
+        ("detection__tile_overlap_pixels", (0,), (-1,)),
         (
             "tracking__entry_angle",
             (RIGHT_ANGLE - EXIT + TINY, RIGHT_ANGLE),
@@ -234,33 +243,33 @@ def test_a_digest_has_64_digits(digest: str) -> None:
             (RIGHT_ANGLE - ENTRY + TINY, RIGHT_ANGLE),
             (0, RIGHT_ANGLE + TINY),
         ),
-        ("tracking__earliest_confirmation", (0, 5 - TINY), (-TINY, 5)),
-        ("tracking__confirmation_time", (0.8 + TINY,), (0.8,)),
-        ("tracking__confirmation_distance", (TINY,), (0,)),
-        ("tracking__longest_gap", (TINY, 60), (0, 60 + TINY)),
-        ("tracking__encounter_separation", (15,), (15 - TINY,)),
-        ("tracking__request_interval", (TINY,), (0,)),
-        ("tracking__fastest_rewind", (SLOWEST,), (SLOWEST - TINY,)),
-        ("tracking__slowest_rewind", (TINY, FASTEST), (0, FASTEST + TINY)),
-        ("tracking__largest_smear", (TINY,), (0,)),
-        ("tracking__speed_error", (0, 1 - TINY), (-TINY, 1)),
-        ("tracking__oldest_orbit_data", (TINY,), (0,)),
-        ("estimation__position_noise", (TINY,), (0,)),
-        ("estimation__noise_memory", (TINY,), (0,)),
-        ("estimation__first_drift", (TINY,), (0,)),
-        ("estimation__drift_change", (TINY,), (0,)),
-        ("estimation__first_surprise", (TINY, 0.025), (0, 0.026)),
-        ("estimation__surprise_growth", (TINY,), (0,)),
-        ("estimation__largest_surprise", (0.008,), (0.007,)),
-        ("pointing__error", (TINY,), (0,)),
-        ("pointing__error_duration", (TINY,), (0,)),
-        ("pointing__correction", (TINY,), (0,)),
-        ("pointing__largest_integral", (TINY, 0.03), (0, 0.031)),
-        ("pointing__largest_correction", (0.003,), (0.002,)),
-        ("storage__reserved_bytes", (0, 4 * 10**12 - 1), (-1, 4 * 10**12)),
-        ("storage__stored_without_plumes", (0, 1), (-TINY, 1 + TINY)),
-        ("storage__downlinked_without_plumes", (0, 1), (-TINY, 1 + TINY)),
-        ("storage__quality_preference", (0,), (-TINY,)),
+        ("tracking__min_confirmation_delay", (0, 5 - TINY), (-TINY, 5)),
+        ("tracking__max_confirmation_delay", (0.8 + TINY,), (0.8,)),
+        ("tracking__max_confirmation_angle", (TINY,), (0,)),
+        ("tracking__max_plume_gap_duration", (TINY, 60), (0, 60 + TINY)),
+        ("tracking__min_encounter_separation_duration", (15,), (15 - TINY,)),
+        ("tracking__pointing_request_interval", (TINY,), (0,)),
+        ("tracking__max_rewind_rate", (SLOWEST,), (SLOWEST - TINY,)),
+        ("tracking__min_rewind_rate", (TINY, FASTEST), (0, FASTEST + TINY)),
+        ("tracking__max_rewind_smear", (TINY,), (0,)),
+        ("tracking__max_motor_overspeed_share", (0, 1 - TINY), (-TINY, 1)),
+        ("tracking__max_orbit_data_age", (TINY,), (0,)),
+        ("estimation__plume_position_noise", (TINY,), (0,)),
+        ("estimation__noise_correlation_duration", (TINY,), (0,)),
+        ("estimation__initial_drift_rate_uncertainty", (TINY,), (0,)),
+        ("estimation__drift_rate_change_uncertainty", (TINY,), (0,)),
+        ("estimation__initial_residual_tolerance", (TINY, 0.025), (0, 0.026)),
+        ("estimation__residual_tolerance_growth_rate", (TINY,), (0,)),
+        ("estimation__max_residual_tolerance", (0.008,), (0.007,)),
+        ("pointing__lqr_angle_error", (TINY,), (0,)),
+        ("pointing__lqr_error_duration", (TINY,), (0,)),
+        ("pointing__lqr_rate_correction", (TINY,), (0,)),
+        ("pointing__max_integral_rate_correction", (TINY, 0.03), (0, 0.031)),
+        ("pointing__max_rate_correction", (0.003,), (0.002,)),
+        ("storage__reserved_drive_bytes", (0, 4 * 10**12 - 1), (-1, 4 * 10**12)),
+        ("storage__stored_no_plume_share", (0, 1), (-TINY, 1 + TINY)),
+        ("storage__downlinked_no_plume_share", (0, 1), (-TINY, 1 + TINY)),
+        ("storage__downlink_quality_weight", (0,), (-TINY,)),
     ],
 )
 def test_every_range_ends_where_it_should(
@@ -278,11 +287,15 @@ def test_every_range_ends_where_it_should(
     [
         ("model__name", "", "an uploaded file needs a name"),
         ("calibration__sha256", "0", "a digest has 64 digits from 0 to f"),
-        ("estimation__noise_memory", 0, "every amount is positive"),
-        ("estimation__largest_surprise", 0, "the largest surprise is at least the first"),
-        ("pointing__error", 0, "every amount is positive"),
-        ("pointing__largest_correction", 0, "the integral is part of the correction"),
-        ("storage__reserved_bytes", 10**13, "the reserve is smaller than the drive"),
+        ("estimation__noise_correlation_duration", 0, "every amount is positive"),
+        (
+            "estimation__max_residual_tolerance",
+            0,
+            "the largest residual tolerance is at least the first",
+        ),
+        ("pointing__lqr_angle_error", 0, "every amount is positive"),
+        ("pointing__max_rate_correction", 0, "the integral is part of the correction"),
+        ("storage__reserved_drive_bytes", 10**13, "the reserve is smaller than the drive"),
     ],
 )
 def test_the_operator_reads_which_rule_was_broken(name: str, value: object, said: str) -> None:

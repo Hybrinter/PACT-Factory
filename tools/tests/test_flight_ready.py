@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from codecheck import flight_ready
-from pact.common.contracts.configuration import read_configuration
-from pact.common.settings_file import Purpose, make_card, read_card
+from pact.common.contracts.configuration import read_flight_settings
+from pact.common.settings_file import CardPurpose, make_card, read_card
 from pact.common.software import LIBRARIES
 from pact.ground.evidence import (
     PARTS,
@@ -48,7 +48,7 @@ type Edit = Callable[[Files], object]
 def settled(entry: dict[str, object]) -> dict[str, object]:
     """Pretend that every setting is settled."""
     if "status" in entry:
-        value = entry["bench"] if entry["value"] is None else entry["value"]
+        value = entry["bench_value"] if entry["value"] is None else entry["value"]
         entry |= {"status": "settled", "value": value}
     return entry
 
@@ -60,7 +60,7 @@ def provisional(entry: dict[str, object]) -> dict[str, object]:
 
 BOOK = json.dumps(json.loads((ROOT / flight_ready.BOOK).read_bytes(), object_hook=settled)).encode()
 OPEN = json.dumps(json.loads(BOOK, object_hook=provisional)).encode()
-CARD = make_card(BOOK, read_configuration, Purpose.FLIGHT)
+CARD = make_card(BOOK, read_flight_settings, CardPurpose.FLIGHT)
 DIGEST = hashlib.sha256(CARD).hexdigest()
 PATH = card_path(DIGEST)
 RESULT = "RESULT"  # stands for the path of the result
@@ -105,7 +105,7 @@ def before(own_key: Path) -> Files:
 @pytest.fixture(scope="module")
 def evidence(own_key: Path, before: Files) -> Files:
     """A result of the card with its signature."""
-    wanted = read_card(CARD, read_configuration, allow_test=False)
+    wanted = read_card(CARD, read_flight_settings, allow_test=False)
     result = HardwareResult(
         level=Level.HIL,
         date="2027-05-01",

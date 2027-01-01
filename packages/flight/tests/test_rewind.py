@@ -27,17 +27,17 @@ FASTEST = RadiansPerSecond(math.radians(2))
 SETTINGS = TrackingSettings(
     entry_angle=Radians(math.radians(45)),
     exit_angle=Radians(math.radians(85)),
-    earliest_confirmation=Seconds(0.8),
-    confirmation_time=Seconds(5.0),
-    confirmation_distance=Radians(0.012),
-    longest_gap=Seconds(15.0),
-    encounter_separation=Seconds(60.0),
-    request_interval=Seconds(0.2),
-    fastest_rewind=FASTEST,
-    slowest_rewind=SLOWEST,
-    largest_smear=Pixels(1.0),
-    speed_error=0.1,
-    oldest_orbit_data=Seconds(1e6),
+    min_confirmation_delay=Seconds(0.8),
+    max_confirmation_delay=Seconds(5.0),
+    max_confirmation_angle=Radians(0.012),
+    max_plume_gap_duration=Seconds(15.0),
+    min_encounter_separation_duration=Seconds(60.0),
+    pointing_request_interval=Seconds(0.2),
+    max_rewind_rate=FASTEST,
+    min_rewind_rate=SLOWEST,
+    max_rewind_smear=Pixels(1.0),
+    max_motor_overspeed_share=0.1,
+    max_orbit_data_age=Seconds(1e6),
 )
 NEAR_EXIT = RadiansPerSecond(0.0163)
 NEAR_ENTRY = RadiansPerSecond(0.0074)
@@ -46,8 +46,8 @@ EXPOSURES = st.floats(1e-5, 0.1)
 
 def frames(visible: float, swir: float) -> tuple[PlannedFrame, PlannedFrame]:
     return plan_frames(
-        Exposure(duration=Seconds(visible), gain=1.0),
-        Exposure(duration=Seconds(swir), gain=2.0),
+        Exposure(exposure_duration=Seconds(visible), gain_factor=1.0),
+        Exposure(exposure_duration=Seconds(swir), gain_factor=2.0),
         VIEW,
         ALIGNMENT,
     )
@@ -116,7 +116,7 @@ def test_no_frame_smears_too_much_unless_the_rewind_is_slowest(
     assert -FASTEST <= rate <= -SLOWEST
     if rate < -SLOWEST:
         smears = [expected_smear(rate * (1 + error), ground_rate, frame) for frame in planned]
-        assert float(max(smears)) <= float(SETTINGS.largest_smear) + 1e-9
+        assert float(max(smears)) <= float(SETTINGS.max_rewind_smear) + 1e-9
 
 
 @given(visible=EXPOSURES, swir=EXPOSURES, ground=st.floats(0.0, 0.02))
@@ -127,9 +127,9 @@ def test_a_rewind_is_no_slower_than_it_has_to_be(
     ground_rate = RadiansPerSecond(ground)
     rate = rewind_rate(ground_rate, planned, SETTINGS)
     if rate > -FASTEST:
-        fast_motor = rate * (1 + SETTINGS.speed_error)
+        fast_motor = rate * (1 + SETTINGS.max_motor_overspeed_share)
         smears = [expected_smear(fast_motor, ground_rate, frame) for frame in planned]
-        assert float(max(smears)) >= float(SETTINGS.largest_smear) - 1e-9
+        assert float(max(smears)) >= float(SETTINGS.max_rewind_smear) - 1e-9
 
 
 @pytest.mark.parametrize("exposure", [0.0, -0.001, math.nan])

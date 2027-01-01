@@ -30,8 +30,8 @@ from typing import TYPE_CHECKING
 sys.path.append(str(Path(__file__).resolve().parents[2] / "packages/common/src"))
 sys.path.append(str(Path(__file__).resolve().parents[2] / "packages/ground/src"))
 
-from pact.common.contracts.configuration import read_configuration
-from pact.common.settings_file import Purpose, make_card
+from pact.common.contracts.configuration import read_flight_settings
+from pact.common.settings_file import CardPurpose, make_card
 from pact.ground.evidence import read_result
 from pact.ground.readiness import (
     CARDS,
@@ -67,7 +67,7 @@ def is_there(digest: str, files: Contents) -> bool:
 def card_refusals(path: str, files: Contents) -> Iterator[str]:
     """Say why a new card may not be added."""
     try:
-        made = make_card(files.get(BOOK, b""), read_configuration, Purpose.FLIGHT)
+        made = make_card(files.get(BOOK, b""), read_flight_settings, CardPurpose.FLIGHT)
     except (AttributeError, KeyError, TypeError, ValueError) as error:
         yield f"{path}: {BOOK} gives no flight card: {error}"
         return

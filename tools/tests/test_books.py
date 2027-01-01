@@ -30,7 +30,7 @@ class Inner:
     def check(self) -> None:
         local: Seconds = 1
 
-class Configuration:
+class FlightSettings:
     """All.
 
     Attributes:
@@ -122,7 +122,7 @@ def test_what_a_setting_may_say(tmp_path: Path, gap: Fields) -> None:
         ({"status": "assumed"}, "SHAPE inner.gap: `status` has to be one of open, provisional,"),
         ({"status": ["open"]}, "SHAPE inner.gap: `status` has to be one of"),
         ({"note": "x"}, "SHAPE inner.gap: a value that is provisional has no `note`"),
-        ({"bench": 3}, "SHAPE inner.gap: a value that is provisional has no `bench`"),
+        ({"bench_value": 3}, "SHAPE inner.gap: a value that is provisional has no `bench_value`"),
         ({"reason": " "}, "SHAPE inner.gap: `reason` has to be text"),
         ({"reason": ["a"]}, "SHAPE inner.gap: `reason` has to be text"),
         ({"reason": "x" * 241}, "LONG inner.gap: `reason` has 241 characters; 240 are allowed"),
@@ -222,13 +222,13 @@ def test_no_field_may_be_left_out(tmp_path: Path, name: str) -> None:
 
 
 def test_an_open_value_is_null_and_may_have_a_stand_in(tmp_path: Path) -> None:
-    fields = {"status": "open", "value": None, "bench": 15}
+    fields = {"status": "open", "value": None, "bench_value": 15}
     assert messages(tmp_path, without("source", **fields)) == []
     assert messages(tmp_path, without("source", **fields | {"value": 15})) == [
-        "SHAPE inner.gap: a value that is open has to be null; a number for tests goes in `bench`"
+        "SHAPE inner.gap: a value that is open is null; a number for tests goes in `bench_value`"
     ]
-    assert messages(tmp_path, without("source", **fields | {"bench": "x"})) == [
-        "VALUE inner.gap: `bench` has to be of the type `Seconds`"
+    assert messages(tmp_path, without("source", **fields | {"bench_value": "x"})) == [
+        "VALUE inner.gap: `bench_value` has to be of the type `Seconds`"
     ]
 
 
@@ -272,10 +272,10 @@ def test_a_number_is_finite(tmp_path: Path, value: str) -> None:
     ("name", "kind", "expected"),
     [
         ("flight.tracking.entry_angle", "Radians", ("deg",)),
-        ("flight.tracking.confirmation_distance", "Radians", ("rad",)),
+        ("flight.tracking.max_confirmation_angle", "Radians", ("rad",)),
         ("flight.pointing.correction", "RadiansPerSecond", ("rad/s",)),
-        ("flight.pointing.error_duration", "Seconds", ("s",)),
-        ("flight.storage.reserved_bytes", "int", ("byte",)),
+        ("flight.pointing.lqr_error_duration", "Seconds", ("s",)),
+        ("flight.storage.reserved_drive_bytes", "int", ("byte",)),
         ("flight.x", "Kelvin", ()),
     ],
 )

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from pact.common.contracts.commands import DiagnosisStep, ModeCommand, UseAttitude, UseOrbitData
-from pact.common.contracts.configuration import Configuration
+from pact.common.contracts.configuration import FlightSettings
 from pact.common.contracts.health import ListedFault, Mode, OtherFault, Problem, Process
 from pact.common.contracts.images import ImageRecord
 from pact.common.contracts.units import Radians, RadiansPerSecond, Seconds
@@ -71,7 +71,7 @@ class TrySettings:
     """
 
     number: int
-    configuration: Configuration
+    configuration: FlightSettings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -104,7 +104,7 @@ class UseSettings:
     """
 
     settings_digest: str
-    configuration: Configuration
+    configuration: FlightSettings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

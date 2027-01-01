@@ -3,7 +3,7 @@
 import math
 
 from pact.common.contracts.units import Seconds
-from pact.common.fixed_values import CONTACT_LIMIT
+from pact.common.fixed_values import GROUND_CONTACT_TIMEOUT
 
 
 def contact_time_left(last_contact: Seconds, uptime: Seconds) -> Seconds:
@@ -16,7 +16,7 @@ def contact_time_left(last_contact: Seconds, uptime: Seconds) -> Seconds:
             that has just come lies in the future.
 
     Returns:
-        From `CONTACT_LIMIT` down to 0, and never below. At 0 the payload enters safe mode.
+        From `GROUND_CONTACT_TIMEOUT` down to 0, and never below. At 0 the payload enters safe mode.
 
     Raises:
         ValueError: If the last contact lies in the future, which could keep the timer from ever
@@ -25,4 +25,4 @@ def contact_time_left(last_contact: Seconds, uptime: Seconds) -> Seconds:
     """
     if not -math.inf < float(last_contact) <= float(uptime) < math.inf:
         raise ValueError("the last contact has to lie in the past, and both times must be finite")
-    return max(Seconds(0.0), CONTACT_LIMIT - (uptime - last_contact))
+    return max(Seconds(0.0), GROUND_CONTACT_TIMEOUT - (uptime - last_contact))

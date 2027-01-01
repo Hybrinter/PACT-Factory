@@ -5,7 +5,7 @@
                                                       make the module of fixed values.
 
 A settings book explains every setting of one record in the code: `flight_settings.json` those of
-`Configuration`. It is nested like the record. JSON has no comments, so each remark needs a field.
+`FlightSettings`. It is nested like the record. JSON has no comments, so each remark needs a field.
 The fixed book, `fixed_values.json`, explains what no upload can change. Its meanings are its own,
 and tools/flight/fixed_values_schema.toml lists what it has to hold.
 
@@ -52,13 +52,13 @@ FOLDER = f"{CONFIG}/books"
 BESIDE = ("books", "cards")  # all that config/ holds; flight_ready.py judges the cards
 # The record that each book explains: its file, and the class there.
 RECORDS = {
-    "flight": ("packages/common/src/pact/common/contracts/configuration.py", "Configuration"),
+    "flight": ("packages/common/src/pact/common/contracts/configuration.py", "FlightSettings"),
     "ground": ("packages/ground/src/pact/ground/settings.py", "GroundSettings"),
     "training": ("packages/training/src/pact/training/train.py", "TrainingSettings"),
 }
 # In this order in the file.
 FIELDS = (
-    *("meaning", "value", "bench", "unit", "status"),
+    *("meaning", "value", "bench_value", "unit", "status"),
     *("source", "test", "reason", "revisit", "decision"),
 )
 # The most characters in each text.
@@ -70,7 +70,7 @@ NEEDED = {
     "settled": ALWAYS | {"source"},
 }
 ALLOWED = {
-    "open": {"bench", "decision"},
+    "open": {"bench_value", "decision"},
     "provisional": {"test", "decision"},
     "settled": {"test", "revisit", "decision"},
 }
@@ -79,7 +79,7 @@ MEASURED = "measured"
 KINDS = ("owner", MEASURED, "simulated", "computed", "document", GUESS)
 WEAK = (GUESS, "simulated")
 # Wrong, these can delete images or overheat a camera. Only a measurement settles them (DAT-021).
-TO_MEASURE = ("flight.storage.reserved_bytes", "flight.imaging.largest_duty")
+TO_MEASURE = ("flight.storage.reserved_drive_bytes", "flight.imaging.max_camera_duty_share")
 NO_UNIT = "none"
 UNITS = {
     "Radians": ("deg",),
@@ -91,7 +91,7 @@ UNITS = {
     "int": ("px", NO_UNIT),  # neither is ever converted
 }
 # Small angles, which their sources give in radians.
-IN_RADIANS = ("flight.estimation.*", "flight.pointing.*", "flight.tracking.confirmation_distance")
+IN_RADIANS = ("flight.estimation.*", "flight.pointing.*", "flight.tracking.max_confirmation_angle")
 
 type Fields = dict[str, object]
 
@@ -202,14 +202,14 @@ def shape(setting: Fields) -> list[str]:
     extra = setting.keys() - NEEDED[status] - ALLOWED[status]
     found = [f"a value that is {status} needs `{key}`" for key in sorted(missing)]
     found += [f"a value that is {status} has no `{key}`" for key in sorted(extra)]
-    texts = [key for key in FIELDS if key in setting and key not in {"value", "bench"}]
+    texts = [key for key in FIELDS if key in setting and key not in {"value", "bench_value"}]
     found += [
         f"`{key}` has to be text"
         for key in texts
         if not isinstance(setting[key], str) or not str(setting[key]).strip()
     ]
     if status == "open" and setting.get("value") is not None:
-        found.append("a value that is open has to be null; a number for tests goes in `bench`")
+        found.append("a value that is open is null; a number for tests goes in `bench_value`")
     return found
 
 
@@ -245,7 +245,7 @@ def values(name: str, setting: Fields, kind: str) -> list[str]:
     allowed = units(name, kind)
     if not allowed:
         return [f"this check knows no unit for the type `{kind}`"]
-    given = [key for key in ("value", "bench") if key in setting]
+    given = [key for key in ("value", "bench_value") if key in setting]
     found = [
         f"`{key}` has to be of the type `{kind}`"
         for key in given
