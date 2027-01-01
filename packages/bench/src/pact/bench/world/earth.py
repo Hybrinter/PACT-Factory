@@ -114,7 +114,7 @@ class ClearEarth(Scene):
     """Ground, air and Sun, without plumes and clouds.
 
     Hills hide what lies behind them from the cameras, and slopes that face away from the Sun are
-    dark. But a hill casts no shadow on other land.
+    dark. But a hill casts no shadow on other land. Below the ellipsoid, the air is that at it.
     """
 
     def __init__(
@@ -172,8 +172,9 @@ class ClearEarth(Scene):
         north = float(self._terrain.south) + places.north.astype(np.float64)
         east = float(self._terrain.west) + places.east.astype(np.float64)
         angles, towards = _sky(view, north, east, sun.direction)
-        low = max(0, int(self._terrain.heights.min() // LEVEL_STEP))
-        high = max(int(self._terrain.heights.max() // LEVEL_STEP) + 1, low + DEGREE)
+        seen = traced.hits[2] // LEVEL_STEP
+        low = max(0, int(seen.min()))
+        high = max(int(seen.max()) + 1, low + DEGREE)
         factors = self._factors(band, angles, sun, towards[:, 2])[:, low : high + 1]
         levels = np.repeat(np.arange(low, high + 1) * LEVEL_STEP, nodes.shape[1])
         repeated = np.tile(nodes, high + 1 - low)
@@ -213,7 +214,7 @@ class ClearEarth(Scene):
     ) -> Light:
         """Compute the light of so few pixels that the numbers stay in the processor's cache."""
         places = ground_at(lighting.traced, rows, columns)
-        at = np.stack([rows, columns, places.heights], axis=-1).reshape(-1, 3)
+        at = np.stack([rows, columns, np.maximum(places.heights, 0)], axis=-1).reshape(-1, 3)
         known = _powers((at - lighting.middle) / lighting.reach) @ lighting.factors
         east, north, up = known[:, -3:].T
         path, sunlit, skylit, around, waves, back = np.moveaxis(

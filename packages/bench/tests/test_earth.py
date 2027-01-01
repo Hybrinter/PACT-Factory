@@ -1,0 +1,269 @@
+"""Tests of the clear Earth, against the same light put together by hand and against a satellite."""
+
+import math
+from functools import cache
+from pathlib import Path
+
+import numpy as np
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from numpy.typing import NDArray
+
+from pact.bench.world.air import AirCondition, SkyAngles, air_above, air_tables, sun_at
+from pact.bench.world.earth import PIXELS_AT_ONCE, ClearEarth
+from pact.bench.world.ground import Ground, glare, glitter, narrow_shares, read_ground
+from pact.bench.world.orbit import ExperimentState
+from pact.bench.world.scene import Optics, TrueView
+from pact.bench.world.sightlines import compass, earth_places, ground_at, trace
+from pact.bench.world.terrain import Terrain, UnpreparedGroundError, read_terrain
+from pact.common.contracts.images import Band
+from pact.common.contracts.orbit import Attitude, Position, StationState, Velocity
+from pact.common.contracts.units import (
+    Degrees,
+    Meters,
+    MetersPerSecond,
+    Pixels,
+    Radians,
+    Seconds,
+)
+
+LAND = Path(__file__).parent / "land"
+PHOTO_TAKEN_AT = 1_781_952_408
+SMALL = Optics(height=24, width=40, focal_length=Pixels(4000))
+CLEAR = AirCondition(haze=0.16, vapor=Meters(0.02))
+WIND = MetersPerSecond(4)
+BELOW = 49.9884
+SHARES = st.integers(0, 8000)
+
+type Values = NDArray[np.float64]
+
+
+def looking(
+    gimbal: float, latitude: float, longitude: float, hour: float = 0, optics: Optics = SMALL
+) -> TrueView:
+    """Fly east over a place, some hours after the photograph was taken."""
+    below = np.array([latitude]), np.array([longitude])
+    x, y, z = map(Meters, earth_places(*below, np.array([415_000.0]))[0].tolist())
+    along = [MetersPerSecond(7660 * one) for one in compass(*below)[0, 0].tolist()]
+    level = Attitude(w=1, x=0, y=0, z=0)
+    station = StationState(
+        valid_at=Seconds(PHOTO_TAKEN_AT + 3600 * hour),
+        position=Position(x=x, y=y, z=z),
+        velocity=Velocity(x=along[0], y=along[1], z=along[2]),
+        attitude=level,
+    )
+    return TrueView(
+        experiment=ExperimentState(station=station, attitude=level),
+        gimbal_angle=Radians(math.radians(gimbal)),
+        optics=optics,
+    )
+
+
+def pixels(optics: Optics = SMALL) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+    """List the middle of every pixel."""
+    rows, columns = np.meshgrid(
+        np.arange(optics.height, dtype=np.float32),
+        np.arange(optics.width, dtype=np.float32),
+        indexing="ij",
+    )
+    return rows, columns
+
+
+def plane(height: float, north: float = 0, east: float = 0) -> Terrain:
+    """Tilt a piece of land around 50 degrees north and 7 degrees east. Slopes are rises per 1."""
+    rows, columns = np.meshgrid(np.arange(-40, 41), np.arange(-120, 121), indexing="ij")
+    width = math.cos(math.radians(46))
+    heights = height + 111_320 / 10 * (north * rows + east * columns * width)
+    return Terrain(
+        south=Degrees(46),
+        west=Degrees(-5),
+        row_spacing=Degrees(0.1),
+        column_spacing=Degrees(0.1),
+        heights=heights.astype(np.float32),
+    )
+
+
+def even(shares: list[int]) -> Ground:
+    """Color all land the same."""
+    return Ground(
+        south=Degrees(45),
+        west=Degrees(-6),
+        row_spacing=Degrees(1),
+        column_spacing=Degrees(1),
+        shares=np.tile(np.array(shares, dtype=np.uint16), (11, 27, 1)),
+        zenith=Degrees(30),
+    )
+
+
+def by_hand(
+    view: TrueView, band: Band, terrain: Terrain, color: list[int], slopes: tuple[float, float]
+) -> Values:
+    """Add up the light of one evenly colored plane, for every pixel by itself."""
+    places = ground_at(trace(view, terrain), *pixels())
+    north = float(terrain.south) + places.north.ravel().astype(np.float64)
+    east = float(terrain.west) + places.east.ravel().astype(np.float64)
+    ways = compass(north, east)
+    sun = sun_at(view.experiment.station.valid_at)
+    station = view.experiment.station.position
+    eye = np.array([float(station.x), float(station.y), float(station.z)])
+    lines = eye - earth_places(north, east, np.zeros_like(north))
+    lines /= np.linalg.norm(lines, axis=1, keepdims=True)
+    up = ways[:, 2]
+    high, seen = up @ sun.direction, np.sum(up * lines, axis=1)
+    level = (sun.direction @ lines.T - high * seen) / np.sqrt((1 - high**2) * (1 - seen**2))
+    angles = SkyAngles(
+        zeniths=np.degrees(np.arccos(high)),
+        views=np.degrees(np.arccos(seen)),
+        azimuths=np.degrees(np.arccos(np.clip(-level, -1, 1))),
+    )
+    air = air_above(air_tables(), band, CLEAR, angles)
+    at = np.maximum(places.heights.ravel(), 0) / 250
+    low = at.astype(int)
+
+    def here(table: Values) -> Values:
+        every = np.arange(len(at)) if table.shape[2] > 1 else 0
+        return (
+            table[low, :, every] * (low + 1 - at)[:, None]
+            + table[low + 1, :, every] * (at - low)[:, None]
+        )
+
+    tilt = math.sqrt(1 + slopes[0] ** 2 + slopes[1] ** 2)
+    facing = (
+        high - slopes[0] * (ways[:, 1] @ sun.direction) - slopes[1] * (ways[:, 0] @ sun.direction)
+    ) / tilt
+    share = narrow_shares(np.array([color], dtype=np.float32) / 10_000, band)
+    turned = narrow_shares(glare(angles, Degrees(30)).astype(np.float32), band)
+    direct = here(air.directs)
+    lit = direct * (turned * np.maximum(facing, 0)[:, None] + here(air.skies))
+    blurred = direct * here(air.blurs) * (high[:, None] + here(air.skies))
+    waves = direct * high[:, None] * glitter(angles, WIND)[:, None] * color[-1] / 10_000
+    ground = share * (lit + blurred) / (1 - share * here(air.returns))
+    return float(sun.brightness) * (here(air.paths) + ground + waves)
+
+
+@settings(max_examples=25, deadline=None)
+@given(
+    st.sampled_from(list(Band)),
+    st.tuples(st.floats(40, 130), st.floats(-4, 5)),
+    st.sampled_from([0.0, 400.0, 3000.0]),
+    st.tuples(st.floats(-0.01, 0.01), st.floats(-0.01, 0.01)),
+    st.lists(SHARES, min_size=6, max_size=6),
+)
+def test_light_adds_up(
+    band: Band,
+    when: tuple[float, float],
+    height: float,
+    slopes: tuple[float, float],
+    color: list[int],
+) -> None:
+    """The air, the ground, its surroundings, its slope and waves on water each add their part."""
+    terrain = plane(height + 1200, *slopes)
+    view = looking(when[0], 50, 7, when[1])
+    found = ClearEarth(terrain, even(color), CLEAR, WIND).light(view, band, *pixels())
+    expected = by_hand(view, band, terrain, color, slopes)
+    close = 0.005 if band is Band.VISIBLE else 0.03
+    assert found.reshape(expected.shape) == pytest.approx(expected, rel=close, abs=1e-3)
+
+
+def spotted(cells: int) -> Ground:
+    """Put a dark square in the middle of bright land, with points 0.0002 degrees apart."""
+    shares = np.full((400, 400, 6), 5000, dtype=np.uint16)
+    shares[..., -1] = 0
+    middle = slice(200 - cells, 200 + cells)
+    shares[middle, middle, :5] = 500
+    return Ground(
+        south=Degrees(49.96),
+        west=Degrees(6.96),
+        row_spacing=Degrees(0.0002),
+        column_spacing=Degrees(0.0002),
+        shares=shares,
+        zenith=Degrees(30),
+    )
+
+
+@settings(max_examples=10, deadline=None)
+@given(st.sampled_from(list(Band)), st.floats(-3, 4))
+def test_bright_land_brightens_dark_land_nearby(band: Band, hour: float) -> None:
+    """Air blurs the edge of a dark square. The middle of a large one does not notice it."""
+    terrain, view = plane(100), looking(90, BELOW, 7, hour)
+    middle = np.array([[11.5]], dtype=np.float32), np.array([[19.5]], dtype=np.float32)
+    small, large = (
+        ClearEarth(terrain, spotted(cells), CLEAR, WIND).light(view, band, *middle)[0, 0]
+        for cells in (8, 120)
+    )
+    dark = ClearEarth(terrain, even([500] * 5 + [0]), CLEAR, WIND).light(view, band, *middle)[0, 0]
+    bright = ClearEarth(terrain, even([5000] * 5 + [0]), CLEAR, WIND).light(view, band, *middle)
+    assert large == pytest.approx(dark, rel=0.01)
+    assert (small > large).all()
+    assert (small - dark < 0.3 * (bright[0, 0] - dark)).all()
+
+
+@settings(max_examples=10, deadline=None)
+@given(st.sampled_from(list(Band)), st.integers(1, 9))
+def test_every_direction_has_its_own_light(band: Band, step: int) -> None:
+    """It does not matter which others are asked for, in which order, or what was asked before."""
+    earth = ClearEarth(plane(100), spotted(9), CLEAR, WIND)
+    large = Optics(height=300, width=400, focal_length=Pixels(40_000))
+    assert 2 * PIXELS_AT_ONCE < 300 * 400
+    view, later = (looking(90, BELOW, 7, hour, large) for hour in (0, 4))
+    rows, columns = pixels(large)
+    whole = earth.light(view, band, rows, columns)
+    evening = earth.light(later, band, rows, columns)
+    some = earth.light(view, band, rows[::-step, ::7], columns[::-step, ::7])
+    assert whole.shape == (300, 400, 3 if band is Band.VISIBLE else 6)
+    assert whole.dtype == np.float32
+    assert some == pytest.approx(whole[::-step, ::7], rel=1e-4)
+    assert evening.mean() < 0.8 * whole.mean()
+
+
+def test_a_clear_earth_has_no_plumes() -> None:
+    """So none can be taken out of view."""
+    earth = ClearEarth(plane(100), even([500] * 6), CLEAR, WIND)
+    assert earth.truth(looking(90, 50, 7), Band.VISIBLE, *pixels()) == ()
+    with pytest.raises(KeyError, match="stack"):
+        earth.without("stack")
+
+
+@given(st.floats(50.1, 51), st.sampled_from(list(Band)))
+def test_land_without_colors_is_refused(latitude: float, band: Band) -> None:
+    """Heights reach further than colors here."""
+    earth = ClearEarth(plane(100), spotted(5), CLEAR, WIND)
+    with pytest.raises(UnpreparedGroundError, match="leave the known ground"):
+        earth.light(looking(90, latitude, 7), band, *pixels())
+
+
+@cache
+def real_land() -> tuple[Terrain, Ground]:
+    """Load the Rhine and the hills beside it near Bonn."""
+    return (
+        read_terrain((LAND / "terrain.csv").read_text(encoding="utf-8")),
+        read_ground((LAND / "ground.csv").read_text(encoding="utf-8")),
+    )
+
+
+CLOSE = Optics(height=100, width=100, focal_length=Pixels(28_986))
+
+
+def over_the_rhine(hour: float = 0) -> TrueView:
+    """Look straight down on the middle of the real land."""
+    return looking(90, 50.6565, 7.2029, hour, CLOSE)
+
+
+def test_real_land_is_as_bright_as_a_satellite_measured() -> None:
+    """Sentinel-2 took the photograph in the same minute, and its light still holds the air.
+
+    Its green and its band at 1610 nm are close to ours. Blue and red are not, as air scatters much
+    more light in our wider blue band.
+    """
+    terrain, ground = real_land()
+    earth = ClearEarth(terrain, ground, CLEAR, WIND)
+    view = over_the_rhine()
+    high = math.cos(math.radians(28.66)) * sun_at(Seconds(PHOTO_TAKEN_AT)).brightness / np.pi
+    places = ground_at(trace(view, terrain), *pixels(CLOSE))
+    wanted = {(Band.VISIBLE, 1): 0.0807, (Band.SWIR, 5): 0.1496}
+    assert places.heights.min() == pytest.approx(92, abs=5)
+    for (band, which), measured in wanted.items():
+        light = earth.light(view, band, *pixels(CLOSE))[..., which]
+        sunlight = air_tables().sunlight[which + (3 if band is Band.SWIR else 0)]
+        assert np.median(light) / sunlight / high == pytest.approx(measured, rel=0.1)
