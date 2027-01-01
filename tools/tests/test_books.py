@@ -392,7 +392,7 @@ def test_the_module_is_what_the_fixed_book_gives(tmp_path: Path) -> None:
 
 
 def test_a_module_imports_only_what_it_needs() -> None:
-    made = fixed_book.module({"built.drive_bytes": 9}, {"built.drive_bytes": "int"})
+    made = fixed_book.module({"as_built.drive_bytes": 9}, {"as_built.drive_bytes": "int"})
     assert "from typing import Final\n\nDRIVE_BYTES: Final = 9\n" in made
     assert "math" not in made
     assert "units" not in made
@@ -407,7 +407,7 @@ def test_a_module_imports_only_what_it_needs() -> None:
         ("gimbal", "rate", setting("x", 1, "rad/s"), "VALUE gimbal.rate: `unit` has to be `deg/s`"),
         ("gimbal", "rate", setting("", 1, "deg/s"), "SHAPE gimbal.rate: `meaning` has to be text"),
         ("times", "limit", setting("x", 1, "s", decision="TRK-9"), "SOURCE times.limit: there is"),
-        ("times", "limit", 1, "SHAPE"),
+        ("times", "limit", 1, "RECORD times: tools/flight/fixed.toml has no such"),
     ],
 )
 def test_the_fixed_book_is_checked_like_every_book(
