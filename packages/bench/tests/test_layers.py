@@ -198,6 +198,19 @@ def test_new_tables_hold_every_case(folder: Path, depth: float, which: int, size
         (light.returns, table.returns[:, level]),
     ):
         assert known == pytest.approx(numbers.reshape(waves.shape).mean(axis=1), rel=1e-3, abs=1e-4)
+    slant = -table.strengths * depth / math.cos(math.radians(sky[0]))
+    straight = light.directs.reshape(waves.shape).mean(axis=1)
+    assert np.exp(slant) == pytest.approx(straight, rel=0.01, abs=1e-3)
+    particle = sphere_optics(kind, waves.ravel(), place / Particles.DUST).load_ds()
+    particle = particle.mean(["median_radius", "mode_width"])
+    scattering = particle["xs_scattering"].sel(wavelength_nm=waves.ravel()).to_numpy()
+    scattering /= float(particle["xs_total"].sel(wavelength_nm=550))
+    ring = np.sin(np.radians(table.turns)) * np.radians(0.5)
+    assert 2 * table.strengths * (table.once @ ring) == pytest.approx(
+        scattering.reshape(waves.shape).mean(axis=1), rel=0.01
+    )
+    assert layers.startswith("particles,band,depth,zenith,total,return,0/0,0/90,0/180,50/0,")
+    assert spheres.startswith("particles,band,strength,0,0.5,1,")
     damaged = "\n".join(layers.splitlines()[:-1])
     with pytest.raises(ValueError, match="reshape"):
         read_layers(damaged, spheres)

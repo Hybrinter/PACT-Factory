@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import sasktran2
 from numpy.typing import NDArray
+from sasktran2.constituent.base import Constituent
 from sasktran2.mie.distribution import LogNormalDistribution
 from sasktran2.mie.refractive import RefractiveIndex
 
@@ -138,34 +139,73 @@ def sphere_optics(
     )
 
 
-def _settings() -> sasktran2.Config:
+@dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class _Sight:
+    """Where the Sun and the eyes stand, and at which height the flow of light is measured."""
+
+    sun: Unitless
+    views: Values
+    azimuths: Values
+    height: Meters
+
+    @property
+    def size(self) -> tuple[int, int]:
+        """Count the views and the azimuths."""
+        return len(self.views), len(self.azimuths)
+
+
+def _settings(moments: int) -> sasktran2.Config:
     """Choose the method: discrete ordinates, in layers that follow the round Earth."""
     settings = sasktran2.Config()
     settings.multiple_scatter_source = sasktran2.MultipleScatterSource.DiscreteOrdinates
     settings.num_streams = STREAMS
-    settings.num_singlescatter_moments = HAZE.moments
+    settings.num_singlescatter_moments = moments
     settings.delta_m_scaling = True
     settings.flux_types = [sasktran2.FluxType.Downwelling, sasktran2.FluxType.Upwelling]
     settings.log_level = sasktran2.LogLevel.Off
     return settings
 
 
-def _eyes(
-    sun: Unitless, views: Values, azimuths: Values, height: Meters
-) -> sasktran2.ViewingGeometry:
-    """Look down from every view and azimuth, and measure the flow of light at a height."""
+def _eyes(sight: _Sight) -> sasktran2.ViewingGeometry:
+    """Look down from every view and azimuth."""
     eyes = sasktran2.ViewingGeometry()
-    for view in np.cos(np.radians(np.maximum(views, LEAST_VIEW))):
-        for azimuth in np.radians(azimuths):
-            eyes.add_ray(sasktran2.GroundViewingSolar(sun, azimuth, view, SPACE))
-    eyes.add_flux_observer(sasktran2.FluxObserverSolar(sun, float(height)))
+    for view in np.cos(np.radians(np.maximum(sight.views, LEAST_VIEW))):
+        for azimuth in np.radians(sight.azimuths):
+            eyes.add_ray(sasktran2.GroundViewingSolar(sight.sun, azimuth, view, SPACE))
+    eyes.add_flux_observer(sasktran2.FluxObserverSolar(sight.sun, float(sight.height)))
     return eyes
 
 
+def _floating(
+    optics: sasktran2.database.MieDatabase, spheres: Spheres, heights: Values, thickness: Values
+) -> sasktran2.constituent.ExtinctionScatterer:
+    """Spread particles over some heights, with an optical depth for each meter at 550 nm."""
+    return sasktran2.constituent.ExtinctionScatterer(
+        optics,
+        heights,
+        thickness,
+        HAZE_WAVELENGTH_NM,
+        median_radius=np.full(len(heights), spheres.radius_nm),
+        mode_width=np.full(len(heights), spheres.spread),
+    )
+
+
 def _solved(
-    air: sasktran2.Atmosphere, engine: sasktran2.Engine, sun: Unitless, size: tuple[int, int]
+    shape: sasktran2.Geometry1D,
+    moments: int,
+    wavelengths: Values,
+    parts: tuple[Constituent, ...],
+    sight: _Sight,
 ) -> ScatteredLight:
     """Compute the light over a black and a bright surface, and compare them."""
+    settings = _settings(moments)
+    engine = sasktran2.Engine(settings, shape, _eyes(sight))
+    air = sasktran2.Atmosphere(
+        shape, settings, wavelengths_nm=wavelengths, calculate_derivatives=False
+    )
+    sasktran2.climatology.us76.add_us76_standard_atmosphere(air)
+    for part in parts:
+        air[type(part).__name__] = part
     air["surface"] = sasktran2.constituent.LambertianSurface(0)
     black = engine.calculate_radiance(air)
     air["surface"] = sasktran2.constituent.LambertianSurface(BRIGHT_GROUND)
@@ -178,12 +218,12 @@ def _solved(
             bright["upwelling_flux"],
         )
     )
-    heights = air.model_geometry.altitudes()
-    directs = np.exp(-np.trapezoid(air.storage.total_extinction, heights, axis=0) / sun)
+    heights = shape.altitudes()
+    directs = np.exp(-np.trapezoid(air.storage.total_extinction, heights, axis=0) / sight.sun)
     return ScatteredLight(
-        paths=np.pi * black["radiance"].to_numpy().reshape(-1, *size),
+        paths=np.pi * black["radiance"].to_numpy().reshape(-1, *sight.size),
         directs=directs,
-        totals=directs + falling / sun,
+        totals=directs + falling / sight.sun,
         returns=(more_falling - falling) / rising,
     )
 
@@ -208,7 +248,6 @@ def scattered(
     Returns:
         What the air does, for each wavelength.
     """
-    settings = _settings()
     sun = float(np.cos(np.radians(float(case.zenith))))
     layers = np.concatenate(
         [[float(case.height)], LAYERS[float(case.height) + LEAST_STEP < LAYERS]]
@@ -221,21 +260,11 @@ def scattered(
         interpolation_method=sasktran2.InterpolationMethod.LinearInterpolation,
         geometry_type=sasktran2.GeometryType.PseudoSpherical,
     )
-    eyes = _eyes(sun, views, azimuths, case.height)
-    air = sasktran2.Atmosphere(
-        shape, settings, wavelengths_nm=wavelengths, calculate_derivatives=False
-    )
-    sasktran2.climatology.us76.add_us76_standard_atmosphere(air)
-    air["rayleigh"] = sasktran2.constituent.Rayleigh()
-    air["haze"] = sasktran2.constituent.ExtinctionScatterer(
-        optics,
-        layers,
-        np.where(layers > HAZE_TOP, 0, case.haze / HAZE_DEPTH * np.exp(-layers / HAZE_DEPTH)),
-        HAZE_WAVELENGTH_NM,
-        median_radius=np.full(len(layers), HAZE.radius_nm),
-        mode_width=np.full(len(layers), HAZE.spread),
-    )
-    return _solved(air, sasktran2.Engine(settings, shape, eyes), sun, (len(views), len(azimuths)))
+    thickness = np.where(layers > HAZE_TOP, 0, np.exp(-layers / HAZE_DEPTH))
+    haze = _floating(optics, HAZE, layers, case.haze / HAZE_DEPTH * thickness)
+    sight = _Sight(sun=sun, views=views, azimuths=azimuths, height=case.height)
+    parts = sasktran2.constituent.Rayleigh(), haze
+    return _solved(shape, HAZE.moments, wavelengths, parts, sight)
 
 
 def scattered_by_layer(
@@ -265,18 +294,7 @@ def scattered_by_layer(
         interpolation_method=sasktran2.InterpolationMethod.LinearInterpolation,
         geometry_type=sasktran2.GeometryType.PlaneParallel,
     )
-    settings = _settings()
-    settings.num_singlescatter_moments = cloud.spheres.moments
-    air = sasktran2.Atmosphere(
-        shape, settings, wavelengths_nm=cloud.wavelengths, calculate_derivatives=False
-    )
-    air["layer"] = sasktran2.constituent.ExtinctionScatterer(
-        optics,
-        heights,
-        np.full(2, float(cloud.depth) / LAYER_THICKNESS),
-        HAZE_WAVELENGTH_NM,
-        median_radius=np.full(2, cloud.spheres.radius_nm),
-        mode_width=np.full(2, cloud.spheres.spread),
-    )
-    engine = sasktran2.Engine(settings, shape, _eyes(sun, views, azimuths, Meters(0)))
-    return _solved(air, engine, sun, (len(views), len(azimuths)))
+    thickness = np.full(len(heights), float(cloud.depth) / LAYER_THICKNESS)
+    parts = (_floating(optics, cloud.spheres, heights, thickness),)
+    sight = _Sight(sun=sun, views=views, azimuths=azimuths, height=Meters(0))
+    return _solved(shape, cloud.spheres.moments, cloud.wavelengths, parts, sight)
