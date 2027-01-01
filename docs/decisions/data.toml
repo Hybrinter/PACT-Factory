@@ -139,7 +139,7 @@ date = 2026-12-28
 decision = """
 CI makes the card again and runs all software tests with it. Hardware tests with the same bytes are
 never skipped; their signed result names the digests of card, software, model, calibration and
-tested parts. The owner then accepts it with the label `flight-change`."""
+tested parts. The owner then accepts it with the label `flight-card-change`."""
 why = """
 A rule that nobody tests proves nothing. Tied to the digests, a result cannot pass for that of
 another card or of other hardware."""
