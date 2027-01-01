@@ -6,9 +6,9 @@ title = "The record in hardware/ says what the hardware is"
 status = "settled"
 date = 2026-12-28
 decision = """
-It lists our parts and what the carrier offers and allows. The owner accepts each change. Code and
-settings repeat a value only where a check compares it with the record. Whoever learns something
-else changes the record first."""
+It lists our parts and what the carrier and facility offer and allow. The owner accepts each change.
+Code and settings repeat a value only where a check compares it with the record. Whoever learns
+something else changes the record first."""
 why = """
 The proposal, the design review, the thermal model and the makers contradict each other. Numbers
 copied from any of them went stale without anybody noticing."""
@@ -160,8 +160,8 @@ status = "settled"
 date = 2026-12-28
 decision = """
 For a part: a measurement of ours, then its maker's newest document, then our own documents. For the
-carrier: the newest answer from Aegis, then its guide, then our own. Only the owner decides
-otherwise or goes beyond a maker's limit. The record keeps the losing values."""
+carrier or facility: the newest answer from Aegis, then its guide, then our own. Only the owner
+decides otherwise or goes beyond a maker's limit. The record keeps the losing values."""
 why = """
 Our own documents copied numbers that have changed since. A test that a part survives once does not
 show that its maker's limit is wrong."""
@@ -179,7 +179,7 @@ This repository is public. A marked gap keeps others from guessing the value or 
 wrong document."""
 
 [HAR-016]
-title = "Exceeding a limit of the carrier stops new flight cards"
+title = "Exceeding a limit of the carrier or facility stops new flight cards"
 status = "settled"
 date = 2026-12-28
 decision = """
@@ -207,7 +207,7 @@ title = "How do the parts survive the cold without power?"
 status = "open"
 date = 2026-12-28
 question = """
-The carrier demands that they survive colder than almost every maker allows, the lenses least of
+The facility demands that they survive colder than almost every maker allows, the lenses least of
 all. Heaters need power, and a small battery is too weak. Do insulation and the carrier's heat
 suffice, or must we test each part?"""
 
@@ -429,3 +429,38 @@ question = """
 The code uses 115,200 baud, the highest rate over USB. HAR-021 plans the serial line of the
 controller, which takes at most 76,800. Which one will the real controller use?"""
 why = "With the wrong rate, the payload cannot talk to the controller, so it cannot stow."
+
+[HAR-039]
+title = "Which parts must endure environment limits on their own?"
+status = "open"
+date = 2027-01-01
+question = """
+Which parts must survive demanded facility or carrier temperature and environment ranges by
+themselves, unpowered or operating, and what thermal model or test justifies checking a part's
+rating against an exposure (HAR-018, HAR-034)?"""
+why = """
+A part's rating must cover a demanded range, the reverse of within. Linking storage ratings before
+enclosure protection is known would block flight cards prematurely."""
+
+[HAR-040]
+title = "Does launch vibration apply at the carrier or at our experiment?"
+status = "open"
+date = 2027-01-01
+question = """
+Does the recorded launch vibration requirement hold at the carrier interface or at our mounted
+experiment, and does the facility impose any additional launch or mechanical qualification
+limits?"""
+why = """
+Launch vibration stays in carrier.toml because Aegis shakes the carrier in foam, but facility-wide
+qualification requirements belong in facility.toml."""
+
+[HAR-041]
+title = "What non-thermal space-environment limits does the facility set?"
+status = "open"
+date = 2027-01-01
+question = """
+What limits does the facility impose on experiments for outgassing, radiation dose, atomic oxygen,
+UV exposure, pressure changes, venting and electrical interference?"""
+why = """
+Thermal and vibration limits are tracked separately, while other ISS environment demands are
+unrecorded outside simulator assumptions (SIM-012)."""

@@ -71,6 +71,10 @@ not = "The hard stop behind it, slightly beyond 90 degrees. The entry angle, whi
 unit = "Radians"
 retired = ["tracking_end"]
 
+[facility]
+means = "The multi-carrier host platform (currently TAMU-SPIRIT on ELC-3) that sets shared site, attitude, viewing, environmental and operational limits."
+not = "The carrier, which our experiment is bolted to, or ELC-3, which carries the facility."
+
 [fault]
 means = "A failure after which the payload must not go on by itself. It ends every mode that it matters to, and leads to safe mode."
 not = "A disturbance, which the payload handles alone."

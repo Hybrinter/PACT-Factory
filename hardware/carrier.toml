@@ -133,7 +133,7 @@ status = "open"
 question = "Which parts of the volume must stay free for plugs and mounting? Aegis has a drawing."
 
 [environment]
-what = "What an experiment has to survive"
+what = "What the carrier exposes an experiment to"
 status = "settled"
 source = "document: guide, 2.1.6 and 2.1.7"
 date = 2026-12-28
@@ -155,6 +155,14 @@ value = 4.7
 unit = "Grms"
 reason = "At launch, packed in foam (Figure 14). Aegis shakes the carrier in all three axes."
 
+[environment.remaining]
+status = "open"
+source = "document: HAR-040"
+date = 2027-01-01
+question = """
+Does the recorded launch vibration requirement hold at the carrier or at our experiment
+(HAR-040)?"""
+
 [place]
 what = "Where on the station our pallet carrier is"
 status = "settled"
@@ -169,7 +177,7 @@ date = 2026-12-31
 reason = "Our experiment is bolted to the pallet carrier, and the pallet carrier is attached there."
 
 [data]
-what = "The link to the ground"
+what = "The payload's link and weekday data allowances"
 status = "settled"
 source = "document: guide, Table 6"
 date = 2026-12-28
@@ -223,4 +231,8 @@ reason = "The software of the link has a private repository. Ask the owner."
 
 [data.remaining]
 status = "open"
-question = "Which plug and protocol do we use (HAR-035)? How much data is kept for us (DAT-029)?"
+source = "document: HAR-035"
+date = 2027-01-01
+question = """
+Which plug and protocol connect us to the carrier (HAR-035)? Are the weekday data allowances ours
+alone or shared (DAT-032)?"""
