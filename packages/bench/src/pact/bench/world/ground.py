@@ -6,18 +6,19 @@ shadows, with one mixture for all land (Roy et al. 2016). Water shows the Sun as
 wind spreads (Cox and Munk 1954).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
 
 from pact.bench.world.air import SkyAngles
-from pact.bench.world.terrain import read_grid
+from pact.bench.world.terrain import METERS_PER_DEGREE, read_grid
 from pact.common.contracts.images import Band
 from pact.common.contracts.units import Degrees, MetersPerSecond
 
 MEASURED_BANDS = 5
 WHITE = 10_000
+NEIGHBORHOOD = 500.0
 ISOTROPIC = np.array([0.0774, 0.1306, 0.1690, 0.3093, 0.3430])
 SHADOWS = np.array([0.0079, 0.0178, 0.0227, 0.0330, 0.0453])
 LEAVES = np.array([0.0372, 0.0580, 0.0574, 0.1535, 0.1154])
@@ -74,6 +75,34 @@ def read_ground(text: str) -> Ground:
         column_spacing=Degrees(numbers["column_spacing"]),
         shares=np.ascontiguousarray(np.moveaxis(layers, 0, -1), dtype=np.uint16),
         zenith=Degrees(numbers["zenith"]),
+    )
+
+
+def surroundings(ground: Ground) -> Ground:
+    """Average the land over blocks, as air mixes the light of a whole neighborhood.
+
+    Args:
+        ground: In detail.
+
+    Returns:
+        One point for each block of about `NEIGHBORHOOD`, in its middle. It reaches one block
+        further on every side, where the edge goes on.
+    """
+    shrink = float(np.cos(np.radians(float(ground.south))))
+    down, across = float(ground.row_spacing), float(ground.column_spacing)
+    rows = max(1, round(NEIGHBORHOOD / (down * METERS_PER_DEGREE)))
+    columns = max(1, round(NEIGHBORHOOD / (across * METERS_PER_DEGREE * shrink)))
+    size = ground.shares.shape
+    more = (rows, rows - size[0] % rows + rows), (columns, columns - size[1] % columns + columns)
+    wider = np.pad(ground.shares, (*more, (0, 0)), mode="edge")
+    blocks = wider.reshape(wider.shape[0] // rows, rows, -1, columns, size[2])
+    return replace(
+        ground,
+        south=Degrees(float(ground.south) - (rows + 1) / 2 * down),
+        west=Degrees(float(ground.west) - (columns + 1) / 2 * across),
+        row_spacing=Degrees(rows * down),
+        column_spacing=Degrees(columns * across),
+        shares=blocks.mean(axis=(1, 3)).round().astype(np.uint16),
     )
 
 

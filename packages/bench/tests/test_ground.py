@@ -13,10 +13,12 @@ from pact.bench.world.ground import (
     ISOTROPIC,
     LEAVES,
     SHADOWS,
+    Ground,
     glare,
     glitter,
     narrow_shares,
     read_ground,
+    surroundings,
 )
 from pact.common.contracts.images import Band
 from pact.common.contracts.units import Degrees, MetersPerSecond
@@ -112,6 +114,45 @@ def test_infrared_bands_lie_on_a_line_between_the_measured_ones(level: float, ri
     shares = np.array([[0.1, 0.2, 0.3, line[0], line[-1], 7]], dtype=np.float32)
     assert narrow_shares(shares, Band.SWIR)[0] == pytest.approx(line[1:-1], abs=1e-6)
     assert narrow_shares(shares, Band.VISIBLE).tolist() == shares[:, :3].tolist()
+
+
+@given(
+    st.tuples(st.integers(3, 70), st.integers(3, 70)),
+    st.floats(0.0002, 0.006),
+    st.floats(0.0003, 0.009),
+    st.integers(0, 999),
+)
+def test_surroundings_are_means_of_blocks(
+    size: tuple[int, int], down: float, across: float, seed: int
+) -> None:
+    """Blocks are about 500 m wide. The first one that is not made of the edge begins the land."""
+    shares = np.random.default_rng(seed).integers(0, 10_000, (*size, 6), dtype=np.uint16)
+    ground = Ground(
+        south=Degrees(50),
+        west=Degrees(7),
+        row_spacing=Degrees(down),
+        column_spacing=Degrees(across),
+        shares=shares,
+        zenith=Degrees(30),
+    )
+    around = surroundings(ground)
+    rows, columns = (
+        round(float(wide) / narrow)
+        for wide, narrow in ((around.row_spacing, down), (around.column_spacing, across))
+    )
+    assert rows == max(1, round(500 / down / 111_320))
+    assert columns == max(1, round(500 / across / 111_320 / math.cos(math.radians(50))))
+    inner = shares[: min(rows, size[0]), : min(columns, size[1])]
+    if inner.shape[:2] == (rows, columns):
+        assert around.shares[1, 1] == pytest.approx(inner.mean(axis=(0, 1)), abs=0.51)
+    assert around.shares[0, 0].tolist() == shares[0, 0].tolist()
+    assert around.shares[-1, -1].tolist() == shares[-1, -1].tolist()
+    middles = float(around.south) + rows * down, float(around.west) + columns * across
+    assert middles[0] == pytest.approx(50 + (rows - 1) / 2 * down)
+    assert middles[1] == pytest.approx(7 + (columns - 1) / 2 * across)
+    for count, block, points in zip(around.shares.shape[:2], (rows, columns), size, strict=True):
+        assert (count - 1.5) * block - 0.5 >= points - 1
+        assert (count - 3) * block <= points
 
 
 @given(st.integers(0, 3))

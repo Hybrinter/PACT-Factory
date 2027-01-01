@@ -10,10 +10,13 @@ from pact.bench.world.terrain import (
     FallingLines,
     Terrain,
     UnpreparedGroundError,
+    between_points,
     first_hits,
     heights_on,
     meeting_layer,
     places_on,
+    read_grid,
+    read_terrain,
     steepest_rise,
 )
 from pact.common.contracts.units import Degrees, Meters
@@ -77,6 +80,38 @@ def test_outside_the_grid_nothing_is_known(row: float, column: float) -> None:
     """No height is made up."""
     with pytest.raises(UnpreparedGroundError, match="leave"):
         heights_on(terrain(np.zeros((4, 5))), np.array([row]), np.array([column]))
+
+
+@given(st.integers(0, 999), st.lists(st.tuples(SHARES, SHARES), min_size=1, max_size=5))
+def test_every_value_is_read_like_a_height(seed: int, shares: list[tuple[float, float]]) -> None:
+    """Points outside the grid are refused in the same way."""
+    grid = np.random.default_rng(seed).uniform(-9, 9, (4, 6, 3))
+    rows, columns = (np.array(shares) * (3, 5)).T.astype(np.float32)
+    found = between_points(grid, rows, columns)
+    for value in range(3):
+        alone = heights_on(
+            terrain(grid[..., value]), rows.astype(np.float64), columns.astype(np.float64)
+        )
+        assert found[:, value] == pytest.approx(alone, abs=1e-4)
+    with pytest.raises(UnpreparedGroundError, match="1 lines"):
+        between_points(grid, np.append(rows, np.float32(3.1)), np.append(columns, np.float32(0)))
+
+
+@given(st.integers(2, 5), st.integers(2, 5), st.integers(1, 4))
+def test_a_file_has_to_fill_its_grid(rows: int, columns: int, layers: int) -> None:
+    """Each layer has as many rows as the file says."""
+    numbers = np.arange(layers * rows * columns).reshape(-1, columns)
+    head = "south,west,row_spacing,column_spacing,rows"
+    lines = [head, f"1,2,3,4,{rows}", *(",".join(map(str, row)) for row in numbers.tolist())]
+    names, found = read_grid("\n".join(lines))
+    assert names == {"south": 1, "west": 2, "row_spacing": 3, "column_spacing": 4, "rows": rows}
+    assert found.tolist() == numbers.reshape(layers, rows, columns).tolist()
+    land = read_terrain("\n".join(lines))
+    assert land.heights.tolist() == found[0].tolist()
+    assert [float(one) for one in (land.south, land.west, *land.spacings)] == [1, 2, 3, 4]
+    for damaged in ([*lines[:-1], "1"], lines[:-1], [f"{head},zenith", *lines[1:]]):
+        with pytest.raises(ValueError, match=r"reshape|inhomogeneous|zip"):
+            read_terrain("\n".join(damaged))
 
 
 @given(SHARES, SLOPES, SLOPES, SLOPES)

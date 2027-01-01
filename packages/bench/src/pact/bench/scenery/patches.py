@@ -57,17 +57,13 @@ def _placed(area: Area) -> Affine:
     return from_origin(float(area.west) - across / 2, north, across, down)
 
 
-def sampled(
-    address: str, area: Area, read: Callable[[Values], Values] = np.asarray, *, spread: bool = True
-) -> Values:
-    """Read a map at the points of a grid.
+def sampled(address: str, area: Area, read: Callable[[Values], Values] = np.asarray) -> Values:
+    """Read a map at the points of a grid, as the mean of its cells around each point.
 
     Args:
         address: Of a file that GDAL can open, also `/vsicurl/https://...`.
         area: The grid.
         read: Turns the numbers of the map into others before they are mixed.
-        spread: Whether to average over the cell of a point, for maps that are finer than the grid,
-            or to draw a straight line between the points of the map.
 
     Returns:
         One value for each point, the south first.
@@ -82,7 +78,7 @@ def sampled(
         edge = 2 * max(source.res)
         west, south, east, north = corners
         window = from_bounds(west - edge, south - edge, east + edge, north + edge, source.transform)
-        window = window.round_offsets().round_lengths(op="ceil")
+        window = window.round_offsets().round_lengths()
         part = source.read(1, window=window, boundless=True, masked=True)
         reproject(
             read(np.ma.filled(part.astype(np.float64), np.nan)),
@@ -93,7 +89,7 @@ def sampled(
             dst_transform=_placed(area),
             dst_crs=WGS84,
             dst_nodata=np.nan,
-            resampling=Resampling.average if spread else Resampling.bilinear,
+            resampling=Resampling.bilinear,
         )
     if np.isnan(found).any():
         raise ValueError(f"{address} does not reach over the whole grid")
@@ -128,11 +124,8 @@ def photographed(folder: str, taken_at: Seconds, area: Area) -> Ground:
     open_water = water[..., 0] == WHITE
     if open_water.any():
         shares -= np.median(shares[open_water, -1]) * water / WHITE
-    middle = (
-        np.array([float(area.south) + area.rows / 2 * float(area.row_spacing)]),
-        np.array([float(area.west) + area.columns / 2 * float(area.column_spacing)]),
-    )
-    up = compass(*middle)[0, 2] @ sun_at(taken_at).direction
+    corner = np.array([float(area.south)]), np.array([float(area.west)])
+    up = compass(*corner)[0, 2] @ sun_at(taken_at).direction
     return Ground(
         south=area.south,
         west=area.west,
@@ -158,7 +151,7 @@ def measured_heights(model: str, geoid: str, area: Area) -> Terrain:
         OSError: If a file cannot be read.
         ValueError: If a file does not reach over the whole piece.
     """
-    heights = sampled(model, area, spread=False) + sampled(geoid, area, spread=False)
+    heights = sampled(model, area) + sampled(geoid, area)
     return Terrain(
         south=area.south,
         west=area.west,

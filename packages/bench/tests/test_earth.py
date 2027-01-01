@@ -1,8 +1,11 @@
 """Tests of the clear Earth, against the same light put together by hand and against a satellite."""
 
+import itertools
 import math
+import re
 from functools import cache
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -10,6 +13,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
+from pact.bench.world import earth as earth_module
 from pact.bench.world.air import AirCondition, SkyAngles, air_above, air_tables, sun_at
 from pact.bench.world.earth import PIXELS_AT_ONCE, ClearEarth
 from pact.bench.world.ground import Ground, glare, glitter, narrow_shares, read_ground
@@ -162,7 +166,7 @@ def test_light_adds_up(
     view = looking(when[0], 50, 7, when[1])
     found = ClearEarth(terrain, even(color), CLEAR, WIND).light(view, band, *pixels())
     expected = by_hand(view, band, terrain, color, slopes)
-    close = 0.005 if band is Band.VISIBLE else 0.03
+    close = 0.0015 if band is Band.VISIBLE else 0.015
     assert found.reshape(expected.shape) == pytest.approx(expected, rel=close, abs=1e-3)
 
 
@@ -200,6 +204,21 @@ def test_bright_land_brightens_dark_land_nearby(band: Band, hour: float) -> None
 
 
 @settings(max_examples=10, deadline=None)
+@given(st.lists(st.sampled_from([0, 1]), min_size=1, max_size=5))
+def test_a_view_is_traced_once(hours: list[int]) -> None:
+    """Cameras ask for an image in parts, and tracing takes longer than the light of a part."""
+    traced = Mock(wraps=trace)
+    earth = ClearEarth(plane(100), even([500] * 6), CLEAR, WIND)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(earth_module, "trace", traced)
+        for hour in hours:
+            earth.light(looking(90, 50, 7, hour), Band.SWIR, *pixels())
+            earth.light(looking(90, 50, 7, hour), Band.SWIR, *pixels())
+    changes = sum(one != other for one, other in itertools.pairwise(hours))
+    assert traced.call_count == 1 + changes
+
+
+@settings(max_examples=10, deadline=None)
 @given(st.sampled_from(list(Band)), st.integers(1, 9))
 def test_every_direction_has_its_own_light(band: Band, step: int) -> None:
     """It does not matter which others are asked for, in which order, or what was asked before."""
@@ -217,12 +236,14 @@ def test_every_direction_has_its_own_light(band: Band, step: int) -> None:
     assert evening.mean() < 0.8 * whole.mean()
 
 
-def test_a_clear_earth_has_no_plumes() -> None:
+@settings(deadline=None)
+@given(st.text())
+def test_a_clear_earth_has_no_plumes(name: str) -> None:
     """So none can be taken out of view."""
     earth = ClearEarth(plane(100), even([500] * 6), CLEAR, WIND)
     assert earth.truth(looking(90, 50, 7), Band.VISIBLE, *pixels()) == ()
-    with pytest.raises(KeyError, match="stack"):
-        earth.without("stack")
+    with pytest.raises(KeyError, match=re.escape(repr(name))):
+        earth.without(name)
 
 
 @given(st.floats(50.1, 51), st.sampled_from(list(Band)))

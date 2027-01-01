@@ -86,10 +86,9 @@ def grid(area: Area) -> tuple[Values, Values]:
     north=st.floats(0, 0.004),
     east=st.floats(0, 0.004),
     factor=st.floats(1, 5),
-    spread=st.booleans(),
 )
 def test_every_point_gets_the_number_of_its_place(
-    cell: int, north: float, east: float, factor: float, *, spread: bool
+    cell: int, north: float, east: float, factor: float
 ) -> None:
     """The map lies askew to the grid, and its first row is in the north."""
     area = dataclasses.replace(AREA, south=Degrees(50.645 + north), west=Degrees(7.177 + east))
@@ -102,7 +101,7 @@ def test_every_point_gets_the_number_of_its_place(
             cell,
             "EPSG:32632",
         )
-        found = sampled(str(address), area, lambda values: factor * values, spread=spread)
+        found = sampled(str(address), area, lambda values: factor * values)
     assert found == pytest.approx(factor * slanted(*grid(area)), abs=2.5 * factor)
 
 
@@ -150,8 +149,14 @@ def test_a_map_that_ends_too_early_is_refused(tmp_path: Path) -> None:
     draw(tmp_path / "small.tif", np.ones((50, 50)), (370_500, 5_614_500), 20, "EPSG:32632")
     with pytest.raises(ValueError, match="does not reach over the whole grid"):
         sampled(str(tmp_path / "small.tif"), AREA)
-    with pytest.raises(OSError, match=r"B02\.tif"):
+    for name in (*PHOTO_BANDS, "SCL"):
+        draw(tmp_path / f"{name}.tif", np.ones((50, 50)), (370_500, 5_614_500), 20, "EPSG:32632")
+    with pytest.raises(ValueError, match="does not reach"):
         photographed(str(tmp_path), NOON, AREA)
+    with pytest.raises(ValueError, match="does not reach"):
+        measured_heights(str(tmp_path / "small.tif"), str(tmp_path / "small.tif"), AREA)
+    with pytest.raises(OSError, match=r"B02\.tif"):
+        photographed(str(tmp_path / "missing"), NOON, AREA)
     with pytest.raises(OSError, match=r"model\.tif"):
         measured_heights(str(tmp_path / "model.tif"), str(tmp_path / "geoid.tif"), AREA)
 
