@@ -14,8 +14,10 @@ LONG     No text is longer than its limit. If one is, keep what matters most.
 VALUE    A fact has one value or a range, with a known unit. One that is open or withheld has none.
 SOURCE   The source says what kind it is and where to find it. Files and decisions named here exist.
 CODE     A constant that a fact names in `code` is written there as the same number.
-LIMIT    What names a limit of the carrier in `within` keeps to it, or names in `conflict` an open
-         decision about that. A `conflict` that is over has to go.
+LIMIT    A payload fact that names a carrier or facility limit in `within` (as
+         `hardware/carrier.toml#section.fact` or `hardware/facility.toml#section.fact`) keeps to it,
+         or names in `conflict` an open decision about that. `within` is for what we must not
+         exceed, never for what a part must survive. A `conflict` that is over has to go.
 RETIRED  The model names that a part retired are used nowhere else, except in old documents.
 
 It cannot tell whether a value is right, or whether a source really says so. Settings that name a
@@ -48,6 +50,7 @@ PAYLOAD = "hardware/payload.toml"
 CARRIER = "hardware/carrier.toml"
 FACILITY = "hardware/facility.toml"
 RECORDS = (PAYLOAD, CARRIER, FACILITY)
+LIMIT_RECORDS = (CARRIER, FACILITY)
 LINE = 100
 STATUSES = ("open", "provisional", "settled")  # from the least certain to the most
 INHERITED = ("status", "source", "date")
@@ -260,44 +263,59 @@ def copies(root: Path, entry: Fields) -> Iterator[str]:
 
 
 def is_beyond(entry: Fields, limit: Fields) -> bool:
-    """Tell whether a value or a range leaves what the carrier allows. A single limit is the most.
+    """Tell whether a value or range leaves what the carrier or facility allows.
 
-    Raises `ValueError` if the two cannot be compared.
+    A single limit is the most. Raises `ValueError` if the two cannot be compared.
     """
     low, high = (entry.get(key, entry.get("value")) for key in ("min", "max"))
+    has_min = "min" in limit
     least, most = limit.get("min", -math.inf), limit.get("max", limit.get("value"))
-    if not (is_number(low) and is_number(high) and is_number(most)):
+    if not (is_number(low) and is_number(high) and is_number(most)) or (
+        has_min and not is_number(least)
+    ):
         raise ValueError("only numbers can be compared")
+    if has_min and cast("float", least) > cast("float", most):
+        raise ValueError("the limit has `min` above `max`")
     if entry.get("unit") != limit.get("unit"):
         raise ValueError(f"the limit is in `{limit.get('unit')}`")
     bounds = [cast("float", number) for number in (least, low, high, most)]
     return bounds != sorted(bounds)
 
 
-def limits(entry: Fields, carrier: dict[str, Fields], undecided: set[str]) -> Iterator[str]:
+def limits(
+    path: str, entry: Fields, allowed: dict[str, Fields], undecided: set[str]
+) -> Iterator[str]:
     """Say if a fact exceeds its limit without a conflict, or has a conflict without need."""
+    if path != PAYLOAD:
+        if "within" in entry or "conflict" in entry:
+            yield f"`within` and `conflict` belong only in {PAYLOAD}"
+        return
     conflict = entry.get("conflict")
     if "within" not in entry:
         yield from ["`conflict` needs the limit in `within`"] * (conflict is not None)
         return
     name = str(entry["within"])
+    if name not in allowed:
+        sources = " or ".join(LIMIT_RECORDS)
+        yield f"`within` has to name a fact of {sources}, as `path#section.fact`"
+        return
     try:
-        beyond = is_beyond(entry, carrier.get(name, {}))
+        beyond = is_beyond(entry, allowed[name])
     except ValueError as error:
-        yield f"`within` cannot use `{name}` of carrier.toml: {error}"
+        yield f"`within` cannot use `{name}`: {error}"
         return
     if beyond and conflict is None:
-        yield f"this exceeds `{name}` of carrier.toml; change it, or name an open decision"
-    elif beyond and conflict not in undecided:
-        yield f"{conflict} is not open, so this has to keep to `{name}` of carrier.toml"
+        yield f"this exceeds `{name}`; change it, or name an open decision"
+    elif beyond and not (isinstance(conflict, str) and conflict in undecided):
+        yield f"{conflict} is not open, so this has to keep to `{name}`"
     elif conflict is not None and not beyond:
-        yield f"this keeps to `{name}` of carrier.toml, so remove `conflict`"
+        yield f"this keeps to `{name}`, so remove `conflict`"
 
 
 def conflicts(record: Record) -> list[str]:
-    """List what exceeds a limit of the carrier for now, with the decision about it."""
+    """List what exceeds a carrier or facility limit for now, with the decision about it."""
     return [
-        f"{name} exceeds {entry.get('within')} of the carrier: {entry['conflict']}"
+        f"{name} exceeds {entry.get('within')}: {entry['conflict']}"
         for name, entry in entries(record).items()
         if "conflict" in entry
     ]
@@ -370,7 +388,12 @@ def check(root: Path) -> list[Finding]:
             records[name] = read(path.read_text(encoding="utf-8"))
         except ValueError as error:
             found.append(Finding(name, 1, "READ", f"cannot be read: {error}"))
-    carrier = entries(records.get(CARRIER, {}))
+    allowed = {
+        f"{source}#{fact}": entry
+        for source in LIMIT_RECORDS
+        for fact, entry in entries(records.get(source, {})).items()
+        if "." in fact
+    }
     for path, record in records.items():
         lines = (root / path).read_text(encoding="utf-8").splitlines()
         found += [
@@ -386,7 +409,7 @@ def check(root: Path) -> list[Finding]:
                 "VALUE": [*values(entry, about.get("status"))] if is_fact else [],
                 "SOURCE": [*sources(root, entry, known)],
                 "CODE": [*copies(root, entry)],
-                "LIMIT": [*limits(entry, carrier, still_open)],
+                "LIMIT": [*limits(path, entry, allowed, still_open)],
             }
             line = next((n for n, text in enumerate(lines, 1) if text.startswith(f"[{name}]")), 1)
             found += [

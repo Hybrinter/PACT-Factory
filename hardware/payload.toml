@@ -2,8 +2,9 @@
 # number anywhere else. The check `hardware` compares code, settings and limits with it.
 #
 # A part is a table, and each fact is a table below it. A fact has the status, source and date of
-# its part unless it states its own. `date` is when it was last checked. `within` names the fact of
-# carrier.toml that limits it. `other` holds values that lost, and why.
+# its part unless it states its own. `date` is when it was last checked. `within` names a limit of
+# carrier.toml or facility.toml as `hardware/<file>#section.fact` (for what we must not exceed,
+# never for what a part must survive). `other` holds values that lost, and why.
 
 [assembly]
 what = "The whole payload, as mounted on the carrier"
@@ -15,21 +16,21 @@ revisit = "The new designs are ready (HAR-031), or the finished payload is measu
 [assembly.mass]
 value = 8.607
 unit = "kg"
-within = "volume.mass"
+within = "hardware/carrier.toml#volume.mass"
 reason = "One sum over the model. The power board, cables and small parts in it are estimates."
 revisit = "The payload is weighed."
 
 [assembly.length]
 value = 381
 unit = "mm"
-within = "volume.length"
+within = "hardware/carrier.toml#volume.length"
 reason = "The base plate, across the direction of flight. Nothing is left for cables or tolerances."
 revisit = "The payload is measured with its cables."
 
 [assembly.width]
 value = 228.6
 unit = "mm"
-within = "volume.width"
+within = "hardware/carrier.toml#volume.width"
 date = 2026-12-29
 reason = """
 The base plate, along the direction of flight. It leaves about 6 mm on each side for cables and
@@ -42,7 +43,7 @@ other = [
 [assembly.height]
 value = 178
 unit = "mm"
-within = "volume.height"
+within = "hardware/carrier.toml#volume.height"
 reason = "The highest point of the visible lens while the gimbal turns. Cables are missing."
 revisit = "The payload is measured with its cables, at every angle."
 
@@ -802,7 +803,7 @@ revisit = "The owner approves the design, or the built board is measured."
 [power_board.requested_voltage]
 value = 28
 unit = "V"
-within = "power.highest_voltage"
+within = "hardware/carrier.toml#power.highest_voltage"
 reason = "For both lines."
 revisit = "Aegis confirms it, with its tolerance."
 other = [
@@ -823,14 +824,14 @@ revisit = "The built board is measured."
 min = 1.54
 max = 1.93
 unit = "A"
-within = "power.current_per_line"
+within = "hardware/carrier.toml#power.current_per_line"
 reason = "Where the switch of each line trips, from its lowest to its highest tolerance."
 revisit = "Both switches are measured, hot and cold."
 
 [power_board.usual_power]
 value = 45.5
 unit = "W"
-within = "power.total"
+within = "hardware/carrier.toml#power.total"
 reason = """
 Drawn from the carrier with the computer at 25 W. On one line that is 1.63 A and may trip its
 switch. With the computer at 15 W it is about 1.25 A, which one line can carry."""
@@ -839,7 +840,7 @@ revisit = "The real devices are measured together."
 [power_board.highest_power]
 value = 56.7
 unit = "W"
-within = "power.total"
+within = "hardware/carrier.toml#power.total"
 date = 2026-12-29
 reason = """
 Drawn from the carrier with every device at its most (52.8 W delivered plus 3.9 W board loss).
