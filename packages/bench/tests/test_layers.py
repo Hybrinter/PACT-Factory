@@ -269,3 +269,25 @@ def test_new_tables_hold_every_case(folder: Path, depth: float, which: int, size
     damaged = "\n".join(layers.splitlines()[:-1])
     with pytest.raises(ValueError, match="reshape"):
         read_layers(damaged, spheres)
+
+
+def test_one_layer_of_clear_spheres(folder: Path) -> None:
+    """Keep a single row of the full calculation as a check on both tables and their units."""
+    grid = LayerNodes(
+        depths=(0.3,), zeniths=(Degrees(40),), views=(Degrees(50),), azimuths=(Degrees(90),)
+    )
+    layers, spheres = layer_table((BANDS[1],), grid, {Particles.DUST: CLEAN}, folder)
+    header, row = layers.splitlines()
+    assert header == "particles,band,depth,zenith,total,return,50/90"
+    assert row.startswith("dust,0,0.3,40,")
+    assert list(map(float, row.split(",")[4:])) == pytest.approx(
+        [0.9492, 0.09433, 0.0198], rel=0.01
+    )
+    names, values = spheres.splitlines()
+    assert names.startswith("particles,band,strength,0,0.5,1,")
+    assert names.endswith(",179.5,180")
+    assert values.startswith("dust,0,")
+    strength, *turned = map(float, values.split(",")[2:])
+    assert strength == pytest.approx(1.0003, rel=0.001)
+    assert len(turned) == 361
+    assert turned[::180] == pytest.approx([2.8798, 0.06274, 0.06314], rel=0.01)

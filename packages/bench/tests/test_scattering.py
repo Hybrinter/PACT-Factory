@@ -2,12 +2,14 @@
 
 import math
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from pact.bench.scenery import scattering
 from pact.bench.scenery.scattering import (
     HAZE,
     LAYER_THICKNESS,
@@ -31,6 +33,26 @@ def folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def case(haze: float = 0, height: float = 0, zenith: float = 40) -> AirCase:
     """Describe the air over one surface."""
     return AirCase(haze=haze, height=Meters(height), zenith=Degrees(zenith))
+
+
+def test_layers_clear_the_surface(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A repeated or descending height can hang the solver. Inspect its input first."""
+    geometry, haze = Mock(), Mock()
+    monkeypatch.setattr(scattering.sasktran2, "Geometry1D", geometry)
+    monkeypatch.setattr(scattering.sasktran2.constituent, "ExtinctionScatterer", haze)
+    monkeypatch.setattr(scattering, "_solved", Mock())
+    for height in (0, 950, 975, 1000):
+        scattered(WAVES, Mock(), case(haze=0.4, height=height), np.zeros(1), np.zeros(1))
+        levels = geometry.call_args.kwargs["altitude_grid_m"]
+        assert levels[0] == height
+        assert levels[1] == (1250 if height else 250)
+        assert (np.diff(levels) > 50).all()
+        assert geometry.call_args.kwargs["solar_azimuth"] == 0
+        _, heights, thickness, _ = haze.call_args.args
+        assert np.array_equal(heights, levels)
+        assert thickness[0] == pytest.approx(0.4 / 2000 * math.exp(-height / 2000))
+        assert thickness[levels == 20_000] == pytest.approx(0.4 / 2000 * math.exp(-10))
+        assert (thickness[levels > 20_000] == 0).all()
 
 
 @settings(max_examples=10, deadline=None)

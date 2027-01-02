@@ -39,7 +39,7 @@ def load_address(address: str) -> bytes:
     host, _, path = address.removeprefix("https://").partition("/")
     connection = HTTPSConnection(host, timeout=TIMEOUT)
     try:
-        connection.request("GET", f"/{path}", headers={"User-Agent": "pact-replay"})
+        connection.request("GET", f"/{path}", headers={"User-Agent": "python"})
         answer = connection.getresponse()
         content = answer.read()
     finally:

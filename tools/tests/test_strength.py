@@ -438,3 +438,52 @@ def test_watcher_bounds_ordinary_inputs_and_preserves_finite_exhaustion(tmp_path
 
 def test_no_functions_is_an_error(tmp_path: Path) -> None:
     assert judge(tmp_path, "LIMIT = 3\n", "")[0] == 2
+
+
+def test_a_free_worker_takes_the_next_fault() -> None:
+    job = worker.Job(Path(), [], [], [0, 1, 2], Path(), 1.0)
+    outcome = strength.Outcome(pending=[2, 1, 0])
+    first, second = Mock(), Mock()
+    ready = worker.Baseline([], set(), 1.0)
+    first.recv.side_effect = [ready, worker.Result(0)]
+    second.recv.side_effect = [ready, worker.Result(1), worker.Result(2)]
+    slow = strength.Runner(job, strength.SPAWN.Process(), first)
+    fast = strength.Runner(job, strength.SPAWN.Process(), second)
+    for runner in (slow, fast, fast, fast, slow):
+        strength.listen(runner, outcome)
+    assert [message.args for message in first.send.call_args_list] == [(0,), (None,)]
+    assert [message.args for message in second.send.call_args_list] == [(1,), (2,), (None,)]
+    assert set(outcome.results) == {0, 1, 2}
+
+
+def test_a_shard_ignores_the_other_functions_in_the_same_file() -> None:
+    def another() -> None:
+        pass
+
+    code = another.__code__
+    path = Path(code.co_filename)
+    line = code.co_firstlineno
+    targets = [
+        faults.Target(path.name, "outer", line - 1, line + 2, 0),
+        faults.Target(path.name, "another", line, line + 1, 1),
+    ]
+    assert worker.Watcher(path.parent, targets, {0}).owner(code) is None
+    assert worker.Watcher(path.parent, targets, {1}).owner(code) == 1
+
+
+def test_functions_without_faults_still_need_tests(tmp_path: Path) -> None:
+    module = "def empty(value: int) -> tuple[()]:\n    return ()\n"
+    tests = (
+        IMPORTS
+        + """
+@given(st.integers())
+def test_empty(value: int) -> None:
+    assert module.empty(value) == ()
+"""
+    )
+    code, printed = judge(tmp_path, module, tests, "--shard", "1/2")
+    assert "0 of 0 faults" in printed
+    assert code == 0, printed
+    code, printed = judge(tmp_path, module, IMPORTS + "def test_other(): pass\n", "--shard", "1/2")
+    assert code == 1
+    assert "no test reaches `empty`" in printed

@@ -587,6 +587,21 @@ wheels = [
 ]
 
 [[package]]
+name = "numcodecs"
+version = "0.18.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "packaging" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7c/7d/661df06738878622e0a6c97462496f8d698d45bfc4db599d6e0849986cc8/numcodecs-0.18.0.tar.gz", hash = "sha256:bcb219b6adf54bfe01040bdcd80005c002070cc250e851e0e5e5a8640c468ab5", size = 6838153, upload-time = "2026-12-23T20:27:42.074Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0b/e4/0948dd69c7668810a47ebc05defcdfb8f44511f3c2fe80b6afacfc19f541/numcodecs-0.18.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:e1f40560e728782b08f7a03d1004b6f8ccd3db957acc9bbe2459be96e6311741", size = 1429524, upload-time = "2026-12-23T20:27:07.379Z" },
+    { url = "https://files.pythonhosted.org/packages/d1/42/8bd166db98dcda0d657cd7ffc0463171eeb593486ef7c9c7e18c3edf65fc/numcodecs-0.18.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:fd96dace7439aa96d85728af6101ff42069189d9d1b3670e258e30d96d2f814c", size = 1480893, upload-time = "2026-12-23T20:27:08.537Z" },
+]
+
+[[package]]
 name = "numpy"
 version = "2.5.5"
 source = { registry = "https://pypi.org/simple" }
@@ -970,6 +985,7 @@ dependencies = [
 [package.optional-dependencies]
 scenery = [
     { name = "hitran-api" },
+    { name = "numcodecs" },
     { name = "rasterio" },
     { name = "sasktran2" },
     { name = "xarray" },
@@ -978,6 +994,7 @@ scenery = [
 [package.metadata]
 requires-dist = [
     { name = "hitran-api", marker = "extra == 'scenery'", specifier = ">=1.3" },
+    { name = "numcodecs", marker = "extra == 'scenery'", specifier = ">=0.16" },
     { name = "numpy", specifier = ">=2.4" },
     { name = "pact-common", editable = "packages/common" },
     { name = "pact-flight", editable = "packages/flight" },
