@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Self
 from unittest.mock import Mock
+from unittest.mock import call as mock_call
 
 import numpy as np
 import pytest
@@ -206,6 +207,23 @@ def records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     command._sun.cache_clear()
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "air", str(tmp_path), "--jobs", "3"])
     return folder
+
+
+def test_each_command_calls_only_its_own_writer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Catch a wrong turn before a writer tries to download data or build a full table."""
+    writers = Mock()
+    for name in ("air", "land", "layers", "weather"):
+        monkeypatch.setattr(command, f"_write_{name}", getattr(writers, name))
+    folder = Path("output")
+    for name in ("air", "land", "layers", "weather"):
+        monkeypatch.setattr(sys, "argv", ["pact-scenery", name, str(folder)])
+        command.main()
+    assert writers.mock_calls == [
+        mock_call.air(folder, 2),
+        mock_call.land(folder),
+        mock_call.layers(folder),
+        mock_call.weather(folder),
+    ]
 
 
 def test_the_command_makes_both_tables(records: Path) -> None:

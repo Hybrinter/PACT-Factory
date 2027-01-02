@@ -2,12 +2,14 @@
 
 import math
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from pact.bench.scenery import scattering
 from pact.bench.scenery.scattering import (
     HAZE,
     LAYER_THICKNESS,
@@ -31,6 +33,19 @@ def folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def case(haze: float = 0, height: float = 0, zenith: float = 40) -> AirCase:
     """Describe the air over one surface."""
     return AirCase(haze=haze, height=Meters(height), zenith=Degrees(zenith))
+
+
+def test_layers_clear_the_surface(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A repeated or descending height can hang the solver. Inspect its input first."""
+    geometry = Mock(side_effect=StopIteration)
+    monkeypatch.setattr(scattering.sasktran2, "Geometry1D", geometry)
+    for height in (0, 950, 975, 1000):
+        with pytest.raises(StopIteration):
+            scattered(WAVES, Mock(), case(height=height), np.zeros(1), np.zeros(1))
+        levels = geometry.call_args.kwargs["altitude_grid_m"]
+        assert levels[0] == height
+        assert levels[1] == (1250 if height else 250)
+        assert (np.diff(levels) > 50).all()
 
 
 @settings(max_examples=10, deadline=None)
