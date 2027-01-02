@@ -116,6 +116,18 @@ def test_the_later_one_of_two_for_the_same_moment_counts() -> None:
         published_orbit_data(few, Seconds(9.0))
 
 
+def test_a_short_plan_keeps_only_the_turn_inside_it() -> None:
+    """The station turns and returns between two records outside the requested interval."""
+    moments = float(FIRST) + np.arange(5, dtype=np.float64)
+    turns = np.zeros((5, 4))
+    turns[:, 0] = 1
+    turns[2] = [math.cos(0.1), math.sin(0.1), 0, 0]
+    record = RecordedAttitude(moments=moments, turns=turns, is_unseen=np.zeros(5, dtype=np.bool_))
+    start, stop = FIRST + Seconds(1), FIRST + Seconds(3)
+    plan = planned_attitudes(replace(orbit(), attitude=record), start, stop)
+    assert [point.valid_at for point in plan.points] == [start, FIRST + Seconds(2), stop]
+
+
 @settings(deadline=None, max_examples=30)
 @example(moment=Seconds(1781403925.0), days=16.921875)
 @given(moment=PERIOD, days=st.floats(7, 20))
