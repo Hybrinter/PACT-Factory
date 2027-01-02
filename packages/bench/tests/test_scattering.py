@@ -37,15 +37,22 @@ def case(haze: float = 0, height: float = 0, zenith: float = 40) -> AirCase:
 
 def test_layers_clear_the_surface(monkeypatch: pytest.MonkeyPatch) -> None:
     """A repeated or descending height can hang the solver. Inspect its input first."""
-    geometry = Mock(side_effect=StopIteration)
+    geometry, haze = Mock(), Mock()
     monkeypatch.setattr(scattering.sasktran2, "Geometry1D", geometry)
+    monkeypatch.setattr(scattering.sasktran2.constituent, "ExtinctionScatterer", haze)
+    monkeypatch.setattr(scattering, "_solved", Mock())
     for height in (0, 950, 975, 1000):
-        with pytest.raises(StopIteration):
-            scattered(WAVES, Mock(), case(height=height), np.zeros(1), np.zeros(1))
+        scattered(WAVES, Mock(), case(haze=0.4, height=height), np.zeros(1), np.zeros(1))
         levels = geometry.call_args.kwargs["altitude_grid_m"]
         assert levels[0] == height
         assert levels[1] == (1250 if height else 250)
         assert (np.diff(levels) > 50).all()
+        assert geometry.call_args.kwargs["solar_azimuth"] == 0
+        _, heights, thickness, _ = haze.call_args.args
+        assert np.array_equal(heights, levels)
+        assert thickness[0] == pytest.approx(0.4 / 2000 * math.exp(-height / 2000))
+        assert thickness[levels == 20_000] == pytest.approx(0.4 / 2000 * math.exp(-10))
+        assert (thickness[levels > 20_000] == 0).all()
 
 
 @settings(max_examples=10, deadline=None)
