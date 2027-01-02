@@ -244,8 +244,13 @@ def test_a_fault_that_hangs_counts_as_noticed(tmp_path: Path) -> None:
     code, printed = judge(tmp_path, CLIMB, IMPORTS + CLIMB_TEST, "--jobs", "4")
     assert (code, rules_by_function(printed)) == (0, {})
     notes = [line for line in printed.splitlines() if line.startswith(check.NOTE)]
-    assert notes
-    assert all("module.py:" in note and "`climb`" in note for note in notes)
+    stuck = [line for line in notes if "hung or crashed" in line]
+    assert stuck
+    assert all("module.py:" in note and "`climb`" in note for note in stuck)
+    assert f"{len(stuck)} replacements" in printed
+    assert "strength: hang or crash" in printed
+    for label in ("worker totals", "baseline max", "fault time", "mutation tests", "shard"):
+        assert any(line.startswith(f"note: {label}") for line in notes)
 
 
 def test_a_worker_that_starts_again_does_not_hide_how_long_the_tests_take() -> None:
@@ -487,3 +492,28 @@ def test_empty(value: int) -> None:
     code, printed = judge(tmp_path, module, IMPORTS + "def test_other(): pass\n", "--shard", "1/2")
     assert code == 1
     assert "no test reaches `empty`" in printed
+
+
+def test_progress_before_the_first_fault_is_bounded(capsys: pytest.CaptureFixture[str]) -> None:
+    job = worker.Job(Path(), [], [], [], Path(), 1.0)
+    runner = strength.Runner(job, strength.SPAWN.Process(), Mock())
+    runner.phase, runner.test = "baseline", "test_slow"
+    strength.show_progress([runner] * 20, strength.Outcome())
+    line = capsys.readouterr().out
+    assert "0 faults complete" in line
+    assert line.count("test_slow") == 6
+
+
+def test_replacement_time_is_included_once(capsys: pytest.CaptureFixture[str]) -> None:
+    job = worker.Job(Path(), [], [], [], Path(), 1.0)
+    runner = strength.Runner(job, strength.SPAWN.Process(), Mock(), since=0, replacement=True)
+    outcome = strength.Outcome()
+    runner.advance(outcome, "baseline", 2)
+    runner.advance(outcome, "mutation", 13)
+    runner.advance(outcome, "STATE", 17)
+    outcome.slow["test_slow"] = 11
+    outcome.report()
+    report = capsys.readouterr().out
+    assert "preparation 2.0s, baseline 11.0s, mutation 4.0s" in report
+    assert "13.0s repeated" in report
+    assert "traced test over 10s" in report

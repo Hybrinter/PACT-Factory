@@ -41,11 +41,17 @@ def test_layers_clear_the_surface(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(scattering.sasktran2, "Geometry1D", geometry)
     monkeypatch.setattr(scattering.sasktran2.constituent, "ExtinctionScatterer", haze)
     monkeypatch.setattr(scattering, "_solved", Mock())
-    for height in (0, 950, 975, 1000):
+    for height, second in (
+        (0, 250),
+        (math.nextafter(950, 0), 1000),
+        (950, 1250),
+        (975, 1250),
+        (1000, 1250),
+    ):
         scattered(WAVES, Mock(), case(haze=0.4, height=height), np.zeros(1), np.zeros(1))
         levels = geometry.call_args.kwargs["altitude_grid_m"]
         assert levels[0] == height
-        assert levels[1] == (1250 if height else 250)
+        assert levels[1] == second
         assert (np.diff(levels) > 50).all()
         assert geometry.call_args.kwargs["solar_azimuth"] == 0
         _, heights, thickness, _ = haze.call_args.args

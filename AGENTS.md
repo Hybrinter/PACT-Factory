@@ -31,6 +31,11 @@ callers, run `pact-graph callers NAME`. To list what a Python file or folder def
 | `tests` | Behavior, with at least 90% of branches covered |
 | `strength` | Tests notice when a function is broken |
 
+- Start with a fast known answer and boundary cases. Generate small, diverse inputs and check an
+  independent result. Keep realistic physics comparisons. Test rejection before expensive work at
+  input boundaries. Count observed outcomes, not guard clauses. See [test guidance](docs/checks/tests.md).
+- Read the strength timings. Investigate slow tests and hangs before adding shards. Never shorten a
+  timeout to make a fault count as caught.
 - `fix` cannot shorten long strings or docstrings. Wrap those yourself.
 - Read known lines, docs, decisions, hardware records and settings directly.
 - Use the names in `docs/vocabulary.toml`. Rename only with `uv run tools/rename.py OLD NEW`.
