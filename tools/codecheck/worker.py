@@ -58,6 +58,7 @@ class Job:
     faults: list[int]
     log: Path
     patience: float  # seconds that a fault may add before it counts as a hang
+    watched: set[int] | None = None  # includes functions for which no fault can be made
 
 
 @dataclass
@@ -269,7 +270,7 @@ class Plugin:
         self.caches: list[functools._lru_cache_wrapper[object]] = []
         self.targets = [target for target, _ in plan]
         self.every = [(n, fault) for n, (_, found) in enumerate(plan) for fault in found]
-        self.watched = {self.every[number][0] for number in job.faults}
+        self.watched = job.watched
         self.parent = parent
         self.why = ""
         self.collected: set[str] = set()

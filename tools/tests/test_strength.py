@@ -469,3 +469,21 @@ def test_a_shard_ignores_the_other_functions_in_the_same_file() -> None:
     ]
     assert worker.Watcher(path.parent, targets, {0}).owner(code) is None
     assert worker.Watcher(path.parent, targets, {1}).owner(code) == 1
+
+
+def test_functions_without_faults_still_need_tests(tmp_path: Path) -> None:
+    module = "def empty(value: int) -> tuple[()]:\n    return ()\n"
+    tests = (
+        IMPORTS
+        + """
+@given(st.integers())
+def test_empty(value: int) -> None:
+    assert module.empty(value) == ()
+"""
+    )
+    code, printed = judge(tmp_path, module, tests, "--shard", "1/2")
+    assert "0 of 0 faults" in printed
+    assert code == 0, printed
+    code, printed = judge(tmp_path, module, IMPORTS + "def test_other(): pass\n", "--shard", "1/2")
+    assert code == 1
+    assert "no test reaches `empty`" in printed

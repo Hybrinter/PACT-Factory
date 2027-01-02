@@ -336,7 +336,9 @@ def check(root: Path, given: argparse.Namespace) -> list[Finding]:
     owners = [place for place, (_, planned) in enumerate(plan) for _ in planned]
     numbers = [number for number, place in enumerate(owners) if place in mine]
     if chosen.tests:
-        job = worker.Job(root, chosen.sources, chosen.tests, numbers, Path(), given.patience)
+        job = worker.Job(
+            root, chosen.sources, chosen.tests, numbers, Path(), given.patience, watched=mine
+        )
         outcome = run(job, max(1, min(given.jobs, len(numbers))))
     else:
         outcome = Outcome(facts=[worker.Fact() for _ in plan])
