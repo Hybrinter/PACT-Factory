@@ -64,9 +64,9 @@ def _curves(blots: Blots) -> _Curves:
     area = first * second - both**2
     return _Curves(
         centers=blots.centers,
-        bends=np.stack([second, -2 * both, first], axis=-1) / (2 * area[:, None]),
+        bends=np.column_stack([second, -2 * both, first]) / (2 * area[:, None]),
         peaks=blots.amounts / (2 * np.pi * np.sqrt(area))[:, None],
-        reaches=REACH * np.sqrt(np.stack([first, second], axis=-1)),
+        reaches=REACH * np.sqrt(np.column_stack([first, second])),
     )
 
 
@@ -104,9 +104,9 @@ def _tiles(points: Values, low: Values, high: Values) -> list[NDArray[np.int64]]
     side = np.sqrt(max(float(np.prod(end - corner)), longest**2 / len(some)))
     steps = (some - corner) / max(side * np.sqrt(POINTS_IN_TILE / len(some)), LEAST_TILE)
     first, second = steps.astype(np.int64).T
-    keys = first * (second.max() + 1) + second
-    order = np.argsort(keys, kind="stable")
-    return np.split(inside[order], np.flatnonzero(np.diff(keys[order])) + 1)
+    order = np.lexsort((second, first))
+    splits = np.flatnonzero((np.diff(first[order]) != 0) | (np.diff(second[order]) != 0)) + 1
+    return np.split(inside[order], splits)
 
 
 def heights_of(blots: Blots, points: Values) -> NDArray[np.float32]:

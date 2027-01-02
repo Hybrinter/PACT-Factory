@@ -100,7 +100,9 @@ class _Air:
 def _by_height(nodes: Values, levels: Values, values: Values) -> Smooth:
     """Draw polynomials through values at nodes of the image, height after height."""
     places = [np.append(node, level) for level in levels for node in nodes.T]
-    return smoothed(np.array(places, dtype=np.float64), values.reshape(len(places), -1))
+    return smoothed(
+        np.array(places, dtype=np.float64), values.reshape(len(places), values.size // len(places))
+    )
 
 
 def _blocks(shape: tuple[int, ...]) -> list[tuple[slice, ...]]:
@@ -171,7 +173,7 @@ def _placed(puffs: Puffs, plume: SimulatedPlume, view: TrueView, terrain: Terrai
     station = view.experiment.station.position
     eye = np.array([float(station.x), float(station.y), float(station.z)])
     sights = (eye - places) @ axes.T
-    ways = np.stack([sights[:, 1] / METERS_PER_DEGREE, sights[:, 0] / shrink], axis=-1)
+    ways = np.column_stack([sights[:, 1] / METERS_PER_DEGREE, sights[:, 0] / shrink])
     return _Placed(
         up=axes[2],
         places=places,
@@ -181,7 +183,7 @@ def _placed(puffs: Puffs, plume: SimulatedPlume, view: TrueView, terrain: Terrai
         above=lifted - ground,
         seen=_seen(
             terrain,
-            np.stack([north, east, lifted], axis=-1),
+            np.column_stack([north, east, lifted]),
             ways / sights[:, 2:],
             np.sqrt(puffs.shapes[:, 2, 2]),
         ),
@@ -193,7 +195,7 @@ def _is_near(plume: SimulatedPlume, view: TrueView) -> bool:
     source, station = plume.truth.source, view.experiment.station.position
     place = np.array([float(source.x), float(source.y), float(source.z)])
     sight = np.array([float(station.x), float(station.y), float(station.z)]) - place
-    if float(sight @ place) <= 0:
+    if float(np.dot(sight, place)) <= 0:
         return False
     pixels, changes = pixels_of(view, place[None])
     size = np.array([view.optics.height, view.optics.width])
@@ -239,7 +241,7 @@ def _frame(view: TrueView) -> tuple[Values, Values]:
     first /= np.linalg.norm(first)
     north, east = (np.array([float(one)]) for one in below)
     origin = earth_places(north, east, np.zeros(1))[0]
-    return origin, np.stack([first, np.cross(sun, first)], axis=-1)
+    return origin, np.column_stack([first, np.cross(sun, first)])
 
 
 def _glow(plumes: tuple[_ViewedPlume, ...], dark: Blots, veils: Veils) -> Blots:
@@ -387,7 +389,7 @@ class PlumedEarth(Scene):
     def truth(
         self, view: TrueView, band: Band, rows: ImagePlaces, columns: ImagePlaces
     ) -> tuple[PlumeTruth, ...]:
-        pixels = np.stack([rows.ravel(), columns.ravel()], axis=-1).astype(np.float64)
+        pixels = np.column_stack([rows.ravel(), columns.ravel()]).astype(np.float64)
         bands = NARROW_BANDS[band]
         middle = len(bands) // 2 + (0 if band is Band.VISIBLE else len(NARROW_BANDS[Band.VISIBLE]))
         counts = [layer_tables()[kind].strengths[middle] for kind in Particles]
@@ -408,4 +410,6 @@ class PlumedEarth(Scene):
     def without(self, plume: str) -> Scene:
         if plume not in {one.truth.name for one in self._plumes}:
             raise KeyError(plume)
-        return PlumedEarth(self._earth, self._plumes, self._unseen | {plume})
+        other = PlumedEarth(self._earth, self._plumes, self._unseen | {plume})
+        other._views, other._airs = self._views, self._airs
+        return other

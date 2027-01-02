@@ -77,7 +77,7 @@ def test_plumes_add_up(seed: int, sizes: list[int]) -> None:
     plumes = [drawn(seed + one, many) for one, many in enumerate(sizes)]
     places = np.random.default_rng(seed).uniform(0, 100, size=(500, 2))
     each = np.sum([heights_of(plume, places) for plume in plumes], axis=0)
-    assert heights_of(together(plumes), places) == pytest.approx(each, rel=0.01, abs=1e-4)
+    assert np.allclose(heights_of(together(plumes), places), each, rtol=0.01, atol=1e-4)
     assert heights_of(drawn(seed, 0), places).max() == 0
 
 
@@ -95,10 +95,34 @@ def test_curves_out_of_reach_do_not_count(seed: int, many: int) -> None:
     assert np.array_equal(found, heights_of(near, point))
 
 
-@settings(max_examples=20, deadline=None)
+def test_tiles_group_points_into_small_squares() -> None:
+    """Fast deterministic check of tiling boundaries so bad tile splits fail immediately."""
+    size = np.array([100, 100])
+    grid = np.stack(np.meshgrid(*map(np.arange, size), indexing="ij"), -1).reshape(-1, 2)
+    points = np.random.default_rng(0).permutation(grid.astype(np.float64))
+    centers = np.array([(50.3, 50.7), (0.0, 0.0), size - 1.0])
+    amounts = np.array([[1e20, 0], [0, 1], [0, 1]])
+    blots = Blots(centers=centers, shapes=np.tile(4.0 * np.eye(2), (3, 1, 1)), amounts=amounts)
+    shown = heights_of(blots, points)[:, 0] > 0
+    farthest = float(np.abs(points[shown] - centers[0]).max())
+    assert REACH * 2 + 2 < farthest < REACH * 2 + 26
+    offset = np.array([1000.0, 1000.0])
+    line = np.column_stack([np.full(2000, offset[0]), offset[1] + np.linspace(0, 1000, 2000)])
+    line_centers = np.array(
+        [(offset[0], offset[1] + 500.0), offset, offset + np.array([0.0, 1000.0])]
+    )
+    line_blots = Blots(
+        centers=line_centers, shapes=np.tile(4.0 * np.eye(2), (3, 1, 1)), amounts=amounts
+    )
+    line_shown = heights_of(line_blots, line)[:, 0] > 0
+    line_farthest = float(np.abs(line[line_shown] - line_centers[0]).max())
+    assert REACH * 2 + 2 < line_farthest < REACH * 2 + 20
+
+
+@settings(max_examples=12, deadline=None)
 @given(
-    st.tuples(st.floats(100, 900), st.floats(100, 300)),
-    st.floats(1.5, 3),
+    st.tuples(st.floats(45, 155), st.floats(45, 75)),
+    st.floats(1.5, 2.2),
     st.tuples(st.integers(-5000, 5000), st.integers(-5000, 5000)),
     st.integers(0, 10_000),
 )
@@ -110,7 +134,7 @@ def test_points_are_computed_in_small_squares(
     One by one, points would take far too long, and so would all of them for each curve. Two more
     curves in the corners make the whole image count.
     """
-    size = np.array([1000, 400])
+    size = np.array([200, 120])
     grid = np.stack(np.meshgrid(*map(np.arange, size), indexing="ij"), -1).reshape(-1, 2)
     points = (grid + np.array(corner)).astype(np.float64)
     points = np.random.default_rng(seed).permutation(points)

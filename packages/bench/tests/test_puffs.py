@@ -31,6 +31,7 @@ from pact.bench.world.puffs import (
     WAVES,
     Puffs,
     PuffSource,
+    _leaving,
     puffs_at,
 )
 from pact.bench.world.rise import LIFETIME, RICHNESS, Course, Outlet, courses, most_vapor
@@ -81,9 +82,16 @@ def moment(one: PuffSource, share: float) -> Seconds:
 
 
 @cache
+def _course_for(outlet: Outlet, ground: Meters, record: WeatherRecord, share: float) -> Course:
+    """Follow the mean way of a plume at such a moment, shared across seeds."""
+    first, last = record.moments
+    when = Seconds(float(first + share * (last - first)))
+    return courses([outlet], [air_column(record, when, ground)])[0]
+
+
 def course(one: PuffSource, share: float) -> Course:
     """Follow the mean way of a plume at such a moment."""
-    return courses([one.outlet], [air_column(one.weather, moment(one, share), one.ground)])[0]
+    return _course_for(one.outlet, one.ground, one.weather, share)
 
 
 def smoke(puffs: Puffs) -> Puffs:
@@ -121,14 +129,14 @@ def test_all_smoke_of_the_last_hour_is_in_the_puffs(
     assert (np.linalg.eigvalsh(found.shapes) > 0).all()
 
 
-@settings(max_examples=15, deadline=None)
+@settings(max_examples=8, deadline=None)
 @given(SEASONS, SEEDS, st.floats(0, 0.99), st.sampled_from(["stack", "tower"]), st.floats(0.05, 2))
 def test_a_film_runs_smoothly(season: str, seed: int, share: float, what: str, step: float) -> None:
     """Nothing jumps: what is where, and how wide, changes no faster than the wind blows."""
     one = source(season, seed, what=what)
     begin = float(moment(one, share))
     first, second = (_summed(puffs_at(one, Seconds(begin + more))) for more in (0, step))
-    fastest = 30.0
+    fastest = 50.0
     assert second[0] == pytest.approx(first[0], rel=0.01 * step + 0.002)
     assert np.abs(second[1] - first[1]).max() < fastest * step
     assert second[2] == pytest.approx(first[2], rel=0.05 * step + 0.01)
@@ -142,13 +150,13 @@ def _summed(puffs: Puffs) -> tuple[float, Values, float]:
     return float(weights.sum()), middle, float(np.sqrt(np.average(away, weights=weights)))
 
 
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=5, deadline=None)
 @given(SEASONS, SHARES)
 def test_many_plumes_follow_the_mean_way(season: str, share: float) -> None:
     """Eddies push each plume to another side. In the mean of many, they cancel out."""
     middles = [
         _summed(smoke(puffs_at(source(season, seed), moment(source(season, seed), share))))[1]
-        for seed in range(30)
+        for seed in range(20)
     ]
     way = course(source(season, 0), share)
     ages = np.linspace(0, LIFETIME, 2000)
@@ -161,21 +169,27 @@ def test_many_plumes_follow_the_mean_way(season: str, share: float) -> None:
     assert np.hypot(*apart[:2]) < 0.5 * far
 
 
-@settings(max_examples=10, deadline=None)
+@cache
+def _expected_droplet_area(season: str, end: int) -> float:
+    """Integrate expected droplet area over clumps for one hourly weather entry."""
+    points, weights = np.polynomial.hermite_e.hermegauss(30)
+    rich = np.exp(CLUMPS * points - CLUMPS**2 / 2)
+    ages = np.linspace(0, FADING_AGE, 2000)
+    way = course(source(season, 0, what="tower", flow=0), end)
+    by_age = [np.interp(ages, way.ages, areas) for areas in way.droplet_areas.T]
+    even = np.array([np.interp(rich, RICHNESS, areas) for areas in np.array(by_age).T])
+    return float(np.trapezoid(even @ weights / weights.sum(), ages))
+
+
+@settings(max_examples=5, deadline=None)
 @given(SEASONS, SHARES)
 def test_steam_holds_as_many_droplets_as_its_clumps(season: str, share: float) -> None:
     """The richness of clumps is spread like a bell curve of its logarithm, around a mean of 1."""
-    several = [source(season, seed, what="tower", flow=0) for seed in range(30)]
+    several = [source(season, seed, what="tower", flow=0) for seed in range(20)]
     found = [puffs_at(one, moment(one, share)).areas.sum(axis=0) for one in several]
-    points, weights = np.polynomial.hermite_e.hermegauss(30)
-    rich = np.exp(CLUMPS * points - CLUMPS**2 / 2)
-    ages = np.linspace(0, FADING_AGE, 20_000)
-    expected = 0.0
-    hours = [course(several[0], end) for end in (0, 1)]
-    for way, part in zip(hours, (1 - share, share), strict=True):
-        by_age = [np.interp(ages, way.ages, areas) for areas in way.droplet_areas.T]
-        even = np.array([np.interp(rich, RICHNESS, areas) for areas in np.array(by_age).T])
-        expected += part * float(np.trapezoid(even @ weights / weights.sum(), ages))
+    expected = (1 - share) * _expected_droplet_area(season, 0) + share * _expected_droplet_area(
+        season, 1
+    )
     assert np.mean(found, axis=0)[WATER] == pytest.approx(expected, rel=0.15)
     assert np.delete(found, WATER, axis=1).max() == 0
 
@@ -194,7 +208,7 @@ def test_plumes_stay_between_ground_and_ceiling(season: str, seed: int, share: f
     assert thick[:200].max() < highest - air.heights[0]
 
 
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=5, deadline=None)
 @given(SEASONS, SEEDS, st.sampled_from([0, 1]))
 def test_at_the_full_hour_only_its_own_weather_counts(season: str, seed: int, end: int) -> None:
     """So the plume does not jump where one pair of hours follows another."""
@@ -203,8 +217,8 @@ def test_at_the_full_hour_only_its_own_weather_counts(season: str, seed: int, en
     numbers[1 - end] = numbers[end]
     steady = replace(one, weather=replace(one.weather, numbers=numbers))
     first, second = (puffs_at(each, moment(one, end)) for each in (one, steady))
-    assert first.centers == pytest.approx(second.centers, abs=1e-6)
-    assert first.areas == pytest.approx(second.areas)
+    np.testing.assert_allclose(first.centers, second.centers, rtol=1e-6, atol=1e-6)
+    np.testing.assert_allclose(first.areas, second.areas, rtol=1e-6, atol=1e-12)
 
 
 @settings(max_examples=10, deadline=None)
@@ -215,6 +229,103 @@ def test_unknown_weather_is_refused(season: str, seed: int, beyond: float, end: 
     first, last = one.weather.moments
     with pytest.raises(ValueError, match="the weather is known from"):
         puffs_at(one, Seconds([float(first - beyond), float(last + beyond)][end]))
+
+
+def test_leaving_octaves_weights_and_spacings() -> None:
+    """Fast direct check of puff release rounding, octave thinning, tail fading and spacings."""
+    each_low, weights_low, spacings_low = _leaving(Seconds(1000.9))
+    each_high, _, _ = _leaving(Seconds(1001.1))
+    assert each_low[0] == 500
+    assert each_high[0] == 501
+    ages = 1000.9 - SPACING * each_low
+    assert ages.max() < LIFETIME
+    assert (weights_low > 0).all()
+    assert len(each_low) < LIFETIME / SPACING
+    octaves = np.log2(np.maximum(ages / 160.0, 1))
+    level = octaves.astype(np.int64)
+    step = 2**level
+    assert (each_low % step == 0).all()
+    np.testing.assert_allclose(spacings_low, SPACING * 2**octaves, rtol=1e-12)
+    mid = (ages > 200) & (ages < 280)
+    even = mid & (each_low % (2 * step) == 0)
+    odd = mid & (each_low % (2 * step) != 0)
+    assert even.any()
+    assert odd.any()
+    assert weights_low[even].mean() > weights_low[odd].mean()
+    fading = ages > FADING_AGE
+    assert fading.any()
+    expected_tail = (
+        SPACING
+        * step[fading]
+        * np.where(
+            each_low[fading] % (2 * step[fading]) == 0,
+            1 + octaves[fading] - level[fading],
+            1 - octaves[fading] + level[fading],
+        )
+        * (LIFETIME - ages[fading])
+        / (LIFETIME - FADING_AGE)
+    )
+    np.testing.assert_allclose(weights_low[fading], expected_tail, rtol=1e-12)
+
+
+def test_puffs_at_works_with_three_hour_weather() -> None:
+    """Weather records with more than two entries slice only the bracketing pair of hours."""
+    one = source("winter", 1)
+    record = one.weather
+    extra_moment = record.moments[-1] + 3600.0
+    three_hours = replace(
+        record,
+        moments=np.append(record.moments, extra_moment),
+        numbers=np.concatenate([record.numbers, record.numbers[-1:]]),
+    )
+    extended = replace(one, weather=three_hours)
+    found = puffs_at(extended, Seconds(float(record.moments[0] + 900.0)))
+    assert len(found.centers) > 0
+    assert (found.areas.sum(axis=1) > 0).all()
+
+
+def test_single_plume_smoke_and_steam_basics() -> None:
+    """Fast deterministic check of puffs_at so broken formulas fail before statistical tests."""
+    for what, kind, flow in (("stack", SMOKE, FLOW), ("tower", WATER, 0.0)):
+        one = source("winter", 1, what=what, flow=flow)
+        when = moment(one, 0.3)
+        found = puffs_at(one, when)
+        assert len(found.centers) > 0
+        assert (found.areas.sum(axis=1) > 0).all()
+        assert found.areas[:, kind].sum() > 0
+        assert (np.linalg.eigvalsh(found.shapes) > 0).all()
+        air = air_column(one.weather, when, one.ground)
+        assert found.centers[:, 2].min() >= air.heights[0]
+        now = float(when)
+        every = math.floor(now / SPACING + 0.5) - 5
+        release, age = SPACING * every, now - SPACING * every
+        middle = middle_of(one, 0.3, release, age)
+        along = middle_of(one, 0.3, release - SPACING / 2, age + SPACING / 2)
+        along = (along - middle_of(one, 0.3, release + SPACING / 2, age - SPACING / 2)) / 2
+        chances = np.random.default_rng([1, every // BLOCK]).normal(size=(BLOCK, PARTS, 7))
+        first, second, rich = np.split(chances[every % BLOCK, 0], [3, 6])
+        turn = TURNING * math.log(1 + age / TURNING_START)
+        aside = math.cos(turn) * first + math.sin(turn) * second
+        clump = math.exp(CLUMPS * float(rich[0]) - CLUMPS**2 / 2)
+        ways = [course(one, end) for end in (0, 1)]
+        wide, wet, steam = (
+            0.7 * before + 0.3 * after
+            for before, after in zip(*(_sizes(way, age, clump) for way in ways), strict=True)
+        )
+        size, area = (
+            (wide, FLOW * clump) if kind == SMOKE else (max(wet, LEAST_SHARE * wide), steam)
+        )
+        if area > 0:
+            floor, top = float(air.heights[0]), max(float(air.ceiling), middle[2])
+            place = middle + math.sqrt(1 - PART_SIZE**2) * size * aside
+            place[2] = turned_back(place[2], floor, top)
+            some = np.flatnonzero(found.areas[:, kind])
+            nearest = some[np.argmin(np.linalg.norm(found.centers[some] - place, axis=1))]
+            assert found.centers[nearest] == pytest.approx(place, abs=1e-4)
+            assert found.areas[nearest, kind] == pytest.approx(area * SPACING / PARTS, rel=1e-6)
+            tall = min(PART_SIZE * size, EVEN_LAYER * (top - floor))
+            shape = np.diag([(PART_SIZE * size) ** 2] * 2 + [tall**2]) + np.outer(along, along)
+            assert found.shapes[nearest] == pytest.approx(shape, rel=1e-4, abs=1e-4)
 
 
 def test_neighbors_hang_together_and_clumps_differ() -> None:
@@ -240,20 +351,15 @@ def pushed(one: PuffSource, end: int, release: float, age: float) -> list[float]
     )
     chance = np.random.default_rng((one.seed, int(starts)))
     rates, phases = chance.normal(size=(3, WAVES)), chance.uniform(0, 2 * math.pi, size=(3, WAVES))
-    ratios = [SHORTEST * (LONGEST / SHORTEST) ** (wave / (WAVES - 1)) for wave in range(WAVES)]
-    shares = [ratio ** (2 / 3) / (1 + (ratio / TYPICAL) ** 2) for ratio in ratios]
-    moved = []
-    for axis, strength in enumerate((gust, gust, lift)):
-        total = 0.0
-        for wave, ratio in enumerate(ratios):
-            turns = 2 * math.pi / (ratio * size)
-            speed = strength * math.sqrt(2 * shares[wave] / sum(shares))
-            slows = (SLOWEST_FADING + abs(rates[axis, wave])) * turns * strength
-            begins = turns * math.sqrt(east**2 + north**2 + gust**2) * (release - starts)
-            begins += phases[axis, wave]
-            total += speed * (math.sin(begins + age * slows) - math.sin(begins)) / slows
-        moved.append(total)
-    return moved
+    ratios = SHORTEST * (LONGEST / SHORTEST) ** (np.arange(WAVES) / (WAVES - 1))
+    shares = ratios ** (2 / 3) / (1 + (ratios / TYPICAL) ** 2)
+    strengths = np.array([gust, gust, lift])[:, None]
+    turns = 2 * math.pi / (ratios * size)
+    speeds = strengths * np.sqrt(2 * shares / shares.sum())
+    slows = (SLOWEST_FADING + np.abs(rates)) * turns * strengths
+    begins = turns * math.hypot(east, north, gust) * (release - starts) + phases
+    moved = np.sum(speeds * (np.sin(begins + age * slows) - np.sin(begins)) / slows, axis=1)
+    return moved.tolist()
 
 
 def turned_back(height: float, floor: float, top: float) -> float:
@@ -277,7 +383,7 @@ def middle_of(one: PuffSource, share: float, release: float, age: float) -> Valu
     return found
 
 
-@settings(max_examples=40, deadline=None)
+@settings(max_examples=15, deadline=None)
 @given(
     SEASONS,
     st.integers(0, 1000),

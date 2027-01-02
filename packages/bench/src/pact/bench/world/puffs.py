@@ -122,7 +122,7 @@ class _Flow:
     def centers(self, releases: Values, ages: Values) -> Values:
         """Find the middle of some puffs."""
         ways = [np.interp(ages, self.course.ages, one) for one in self.course.places.T]
-        mean = np.stack(ways, axis=-1)
+        mean = np.column_stack(ways)
         here = mean.copy()
         turn = float(self.share) * np.pi / 2
         for hour, weight in zip(self.hours, (np.cos(turn), np.sin(turn)), strict=True):
@@ -269,7 +269,7 @@ def puffs_at(source: PuffSource, moment: Seconds) -> Puffs:
     dry = np.array([[float(source.flows.get(kind, 0))] for kind in KINDS])
     wet = np.array([[float(kind is Particles.DROPLETS)] for kind in KINDS])
     thick = np.maximum(float(air.ceiling), centers[:, 2]) - float(air.heights[0])
-    whole = np.interp(ages, course.ages, course.spreads)[:, None] * np.ones(PARTS)
+    whole = np.repeat(np.interp(ages, course.ages, course.spreads)[:, None], PARTS, axis=1)
     found = []
     for wide, areas in (
         (

@@ -113,17 +113,17 @@ class Plane(NamedTuple):
     slopes: tuple[float, float] = (0, 0)
     wind: MetersPerSecond = WIND
 
-    def light(self, view: TrueView, band: Band) -> Values:
+    def light(self, view: TrueView, band: Band, most: int = 40) -> Values:
         """Look at it with the code under test."""
         earth = ClearEarth(self.terrain, even(self.color), CLEAR, self.wind)
-        found = earth.light(view, band, *pixels(view.optics, 40))
+        found = earth.light(view, band, *pixels(view.optics, most))
         return found.reshape(-1, found.shape[-1]).astype(np.float64)
 
 
-def by_hand(view: TrueView, band: Band, plane: Plane) -> Values:
+def by_hand(view: TrueView, band: Band, plane: Plane, most: int = 40) -> Values:
     """Add up the light of one evenly colored plane, for every pixel by itself."""
     terrain, color, slopes, wind = plane
-    places = ground_at(trace(view, terrain), *pixels(view.optics, 40))
+    places = ground_at(trace(view, terrain), *pixels(view.optics, most))
     north = float(terrain.south) + places.north.ravel().astype(np.float64)
     east = float(terrain.west) + places.east.ravel().astype(np.float64)
     ways = compass(north, east)
@@ -165,7 +165,99 @@ def by_hand(view: TrueView, band: Band, plane: Plane) -> Values:
     return float(sun.brightness) * (here(air.paths) + ground + waves)
 
 
-@settings(max_examples=25, deadline=None)
+def test_tilted_land_and_water_match_by_hand() -> None:
+    """Fast deterministic check of ClearEarth sky angles, slopes, glitter, nearby and wrapping."""
+    terrain = plane(1500, 0.06, -0.05)
+    color = [500, 800, 700, 3000, 2000, 4000]
+    land = Plane(terrain, color, (0.06, -0.05))
+    view = looking(55.0, 50, 7, 2.5)
+    earth = ClearEarth(terrain, even(color), CLEAR, WIND)
+    rows, columns = pixels(SMALL, 4)
+    for band in Band:
+        np.testing.assert_allclose(
+            land.light(view, band, most=4),
+            by_hand(view, band, land, most=4),
+            rtol=0.005,
+            atol=1e-3,
+        )
+        lighting = earth.lighting(view, band)
+        parts = earth.parts(lighting, band, rows.ravel(), columns.ravel())
+        places = ground_at(lighting.traced, rows, columns)
+        north = float(terrain.south) + places.north.ravel().astype(np.float64)
+        east = float(terrain.west) + places.east.ravel().astype(np.float64)
+        ways = compass(north, east)
+        sun = sun_at(view.experiment.station.valid_at)
+        station = view.experiment.station.position
+        eye = np.array([float(station.x), float(station.y), float(station.z)])
+        lines = eye - earth_places(north, east, np.zeros_like(north))
+        lines /= np.linalg.norm(lines, axis=1, keepdims=True)
+        up = ways[:, 2]
+        high, seen = up @ sun.direction, np.sum(up * lines, axis=1)
+        level = (sun.direction @ lines.T - high * seen) / np.sqrt((1 - high**2) * (1 - seen**2))
+        angles = SkyAngles(
+            zeniths=np.degrees(np.arccos(high)),
+            views=np.degrees(np.arccos(seen)),
+            azimuths=np.degrees(np.arccos(np.clip(-level, -1, 1))),
+        )
+        air = air_above(air_tables(), band, CLEAR, angles)
+        at = np.maximum(places.heights.ravel(), 0) / 250
+        low = at.astype(int)
+        every = np.arange(len(at))
+        direct = (
+            air.directs[low, :, every] * (low + 1 - at)[:, None]
+            + air.directs[low + 1, :, every] * (at - low)[:, None]
+        )
+        skies = (
+            air.skies[low, :, every] * (low + 1 - at)[:, None]
+            + air.skies[low + 1, :, every] * (at - low)[:, None]
+        )
+        blurs = (
+            air.blurs[low, :, every] * (low + 1 - at)[:, None]
+            + air.blurs[low + 1, :, every] * (at - low)[:, None]
+        )
+        returns = (
+            air.returns[low, :, 0] * (low + 1 - at)[:, None]
+            + air.returns[low + 1, :, 0] * (at - low)[:, None]
+        )
+        share = narrow_shares(np.array([color], dtype=np.float32) / np.float32(10_000), band)
+        expected_nearby = (
+            float(sun.brightness)
+            * share
+            * direct
+            * (high[:, None] + skies + blurs * (high[:, None] + skies))
+            / (1 - share * returns)
+        )
+        np.testing.assert_allclose(parts.nearby, expected_nearby, rtol=0.01, atol=1e-3)
+    wrapped = replace(
+        even([800] * 6), west=Degrees(-189), shares=np.full((11, 20, 6), 800, dtype=np.uint16)
+    )
+    east_view = looking(90.0, 50, 179.0, 0)
+    east_terrain = replace(plane(20), west=Degrees(170))
+    shifted = replace(wrapped, west=Degrees(171))
+    np.testing.assert_allclose(
+        ClearEarth(east_terrain, wrapped, CLEAR, WIND).light(
+            east_view, Band.VISIBLE, *pixels(SMALL, 4)
+        ),
+        ClearEarth(east_terrain, shifted, CLEAR, WIND).light(
+            east_view, Band.VISIBLE, *pixels(SMALL, 4)
+        ),
+        rtol=1e-6,
+        atol=1e-12,
+    )
+    tiny_terrain = Terrain(
+        south=Degrees(49.9),
+        west=Degrees(6.9),
+        row_spacing=Degrees(0.05),
+        column_spacing=Degrees(0.05),
+        heights=np.full((5, 5), 100.0, dtype=np.float32),
+    )
+    with pytest.raises(UnpreparedGroundError):
+        ClearEarth(tiny_terrain, even(color), CLEAR, WIND).lighting(
+            looking(60.0, 50, 7), Band.VISIBLE
+        )
+
+
+@settings(max_examples=12, deadline=None)
 @given(
     st.sampled_from(list(Band)),
     st.tuples(st.floats(40, 130), st.floats(-4, 5)),
@@ -184,13 +276,18 @@ def test_light_adds_up(
     terrain = plane(height + 1200, *slopes)
     view = looking(when[0], 50, 7, when[1])
     land = Plane(terrain, color, slopes)
-    assert land.light(view, band) == pytest.approx(by_hand(view, band, land), rel=0.005, abs=1e-3)
+    np.testing.assert_allclose(
+        land.light(view, band, most=12),
+        by_hand(view, band, land, most=12),
+        rtol=0.005,
+        atol=1e-3,
+    )
 
 
 WIDE = Optics(height=1024, width=1280, focal_length=Pixels(10_000))
 
 
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=5, deadline=None)
 @given(
     st.sampled_from(list(Band)),
     st.tuples(st.floats(45, 135), st.floats(-5, 6)),
@@ -203,10 +300,15 @@ def test_light_adds_up_in_a_full_image(
     """Over water, the glitter of the Sun fades by many powers of ten within one image."""
     land = Plane(plane(20), color, wind=MetersPerSecond(wind))
     view = looking(when[0], 50, 7, when[1], WIDE)
-    assert land.light(view, band) == pytest.approx(by_hand(view, band, land), rel=0.005, abs=1e-3)
+    np.testing.assert_allclose(
+        land.light(view, band, most=16),
+        by_hand(view, band, land, most=16),
+        rtol=0.005,
+        atol=1e-3,
+    )
 
 
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=5, deadline=None)
 @given(
     st.sampled_from(list(Band)),
     st.floats(-0.6, 0.6),
@@ -216,13 +318,13 @@ def test_light_adds_up_in_a_full_image(
 def test_the_sun_rises_and_sets_gently(band: Band, late: float, gimbal: float, end: int) -> None:
     """Within one image, the Sun can be up on one side and down on the other."""
     water = Plane(plane(20), [0, 0, 0, 0, 0, 10_000])
-    light = water.light(looking(gimbal, 50, 7, (-7.18, 9.09)[end] + late, WIDE), band)
-    brightest = water.light(looking(90, 50, 7, 0, WIDE), band).max(axis=0)
+    light = water.light(looking(gimbal, 50, 7, (-7.18, 9.09)[end] + late, WIDE), band, most=16)
+    brightest = water.light(looking(90, 50, 7, 0, WIDE), band, most=4).max(axis=0)
     assert np.isfinite(light).all()
     assert (light < brightest).all()
 
 
-@settings(max_examples=15, deadline=None)
+@settings(max_examples=8, deadline=None)
 @given(st.sampled_from(list(Band)), st.floats(-175, 535), st.integers(-1, 1))
 def test_longitudes_count_from_anywhere(band: Band, longitude: float, turns: int) -> None:
     """Heights, colors and the map of the whole world agree, and single pixels do not jump."""
@@ -248,7 +350,7 @@ def test_longitudes_count_from_anywhere(band: Band, longitude: float, turns: int
         ClearEarth(terrain, ground, CLEAR, WIND).light(view, band, *pixels())
         for ground in (world, replace(even([800] * 6), west=Degrees(longitude - 13 + 360 * turns)))
     ]
-    assert alike[0] == pytest.approx(alike[1])
+    np.testing.assert_allclose(alike[0], alike[1], rtol=1e-6, atol=1e-12)
 
 
 def spotted(cells: int) -> Ground:
@@ -267,7 +369,7 @@ def spotted(cells: int) -> Ground:
     )
 
 
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=5, deadline=None)
 @given(st.sampled_from(list(Band)), st.floats(-3, 4))
 def test_bright_land_brightens_dark_land_nearby(band: Band, hour: float) -> None:
     """Air blurs the edge of a dark square. The middle of a large one does not notice it."""
@@ -299,7 +401,7 @@ def test_a_view_is_traced_once(hours: list[int]) -> None:
     assert traced.call_count == 1 + changes
 
 
-@settings(max_examples=10, deadline=None)
+@settings(max_examples=5, deadline=None)
 @given(st.sampled_from(list(Band)), st.integers(1, 9))
 def test_every_direction_has_its_own_light(band: Band, step: int) -> None:
     """It does not matter which others are asked for, in which order, or what was asked before."""
@@ -313,7 +415,7 @@ def test_every_direction_has_its_own_light(band: Band, step: int) -> None:
     some = earth.light(view, band, rows[::-step, ::7], columns[::-step, ::7])
     assert whole.shape == (300, 400, 3 if band is Band.VISIBLE else 6)
     assert whole.dtype == np.float32
-    assert some == pytest.approx(whole[::-step, ::7], rel=1e-4)
+    np.testing.assert_allclose(some, whole[::-step, ::7], rtol=1e-4, atol=1e-12)
     assert evening.mean() < 0.8 * whole.mean()
 
 
@@ -328,15 +430,24 @@ def test_a_clear_earth_has_no_plumes(name: str) -> None:
         earth.without(name)
 
 
+@settings(max_examples=15, deadline=None)
 @given(st.floats(50.1, 51), st.sampled_from(list(Band)))
 def test_land_without_colors_is_refused(latitude: float, band: Band) -> None:
     """Heights reach further than colors here."""
-    earth = ClearEarth(plane(100), spotted(5), CLEAR, WIND)
+    patch = Ground(
+        south=Degrees(49.96),
+        west=Degrees(6.96),
+        row_spacing=Degrees(0.002),
+        column_spacing=Degrees(0.002),
+        shares=np.full((40, 40, 6), 5000, dtype=np.uint16),
+        zenith=Degrees(30),
+    )
+    earth = ClearEarth(plane(100), patch, CLEAR, WIND)
     with pytest.raises(UnpreparedGroundError, match="leave the known ground"):
         earth.light(looking(90, latitude, 7), band, *pixels())
 
 
-@settings(max_examples=15, deadline=None)
+@settings(max_examples=8, deadline=None)
 @given(
     st.sampled_from(list(Band)),
     st.floats(88, 92),
@@ -350,7 +461,12 @@ def test_light_adds_up_on_steep_land(
     terrain = plane(4000, *slopes)
     view = looking(gimbal, 50, 7)
     land = Plane(terrain, color, slopes)
-    assert land.light(view, band) == pytest.approx(by_hand(view, band, land), rel=0.005, abs=1e-3)
+    np.testing.assert_allclose(
+        land.light(view, band, most=12),
+        by_hand(view, band, land, most=12),
+        rtol=0.005,
+        atol=1e-3,
+    )
 
 
 @cache

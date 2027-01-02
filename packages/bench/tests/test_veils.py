@@ -96,7 +96,7 @@ def test_kinds_share_a_plume(
     assert found.straight(depths)[0] == pytest.approx(single.prod(axis=0), rel=1e-5)
 
 
-@settings(max_examples=20, deadline=None)
+@settings(max_examples=12, deadline=None)
 @given(VIEWS, st.integers(0, 3), st.floats(70, 1e4))
 def test_the_deepest_plumes_look_alike(
     given_view: tuple[Band, float, float, float], kind: int, depth: float

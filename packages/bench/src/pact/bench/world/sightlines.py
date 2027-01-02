@@ -81,7 +81,7 @@ def _axes(experiment: ExperimentState) -> Vectors:
     turn = experiment.attitude
     w, v = turn.w, np.array([turn.x, turn.y, turn.z])
     cross = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
-    turned: Vectors = level @ (np.eye(3) + 2 * w * cross + 2 * cross @ cross)
+    turned: Vectors = level @ (np.eye(3) + 2 * w * cross + 2 * np.matmul(cross, cross))
     return turned
 
 
@@ -160,7 +160,7 @@ def _at_height(eye: Vectors, directions: Vectors, height: Meters) -> Vectors:
     start, course = eye / radii, directions / radii
     square = np.sum(course**2, axis=-1)
     approach = course @ start
-    room = approach**2 - square * (float(start @ start) - 1)
+    room = approach**2 - square * (float(np.dot(start, start)) - 1)
     if (room < 0).any() or (approach >= 0).any():
         raise UnpreparedGroundError("a line of sight passes the Earth by")
     places: Vectors = eye + ((-approach - np.sqrt(room)) / square)[..., None] * directions
@@ -352,7 +352,7 @@ def pixels_of(view: TrueView, places: Vectors) -> tuple[Vectors, Vectors]:
     focal_length, optics = float(view.optics.focal_length), view.optics
     middle = (optics.height - 1) / 2, (optics.width - 1) / 2
     down, aside = -focal_length * above / distance, focal_length * right / distance
-    pixels = np.concatenate([middle[0] + down, middle[1] + aside], axis=-1)
+    pixels = np.concatenate([middle[0] + down, middle[1] + aside], axis=1)
     changes = np.stack(
         [
             (-focal_length * camera[0] - down * camera[2]) / distance,
@@ -382,7 +382,7 @@ def places_at(view: TrueView, rows: Vectors, columns: Vectors, height: Meters) -
     optics = view.optics
     down, aside = rows - (optics.height - 1) / 2, columns - (optics.width - 1) / 2
     ahead = np.full_like(down, float(optics.focal_length))
-    return _at_height(eye, np.stack([-down, aside, ahead], axis=-1) @ camera, height)
+    return _at_height(eye, np.column_stack([-down, aside, ahead]) @ camera, height)
 
 
 def appears_at(place: Position, view: TrueView) -> tuple[Pixels, Pixels] | None:

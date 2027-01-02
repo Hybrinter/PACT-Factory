@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 
 from pact.bench.world.air import (
     LEVEL_STEP,
+    NARROW_BANDS,
     AirCondition,
     SkyAngles,
     Sun,
@@ -107,7 +108,7 @@ def nodes_of(view: TrueView) -> NDArray[np.float32]:
     """
     height, width = view.optics.height, view.optics.width
     nodes = np.mgrid[: height : NODES[0], : width : NODES[1]]
-    return nodes.reshape(2, -1).astype(np.float32)
+    return nodes.reshape(2, nodes.size // 2).astype(np.float32)
 
 
 def _shares_at(ground: Ground, terrain: Terrain, places: GroundPlaces) -> NDArray[np.float32]:
@@ -250,13 +251,16 @@ class ClearEarth(Scene):
 
         Returns:
             The sum of all but `nearby` is what the camera sees.
+
+        Raises:
+            UnpreparedGroundError: If a direction leaves the known ground.
         """
         places = ground_at(lighting.traced, rows, columns)
-        at = np.stack([rows, columns, np.maximum(places.heights, 0)], axis=-1).reshape(-1, 3)
+        at = np.column_stack([rows, columns, np.maximum(places.heights, 0)])
         known = lighting.factors.at(at)
         east, north, up = known[:, -3:].T
         path, sunlit, skylit, around, level, waves, back = np.moveaxis(
-            known[:, :-3].reshape(len(known), FACTORS, -1), 1, 0
+            known[:, :-3].reshape(len(known), FACTORS, len(NARROW_BANDS[band])), 1, 0
         )
         slopes = between_points(
             self._slopes,
@@ -290,7 +294,7 @@ class ClearEarth(Scene):
             )
             light = some.paths + some.sunny + some.others + some.waves
             strips.append(np.maximum(light, 0).astype(np.float32))
-        return np.concatenate(strips).reshape(*rows.shape, -1)
+        return np.concatenate(strips).reshape(*rows.shape, len(NARROW_BANDS[band]))
 
     @override
     def truth(
