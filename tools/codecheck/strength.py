@@ -77,6 +77,7 @@ class Runner:
     phase: str = "preparation"
     since: float = field(default_factory=time.monotonic)
     test: str = ""
+    test_since: float = 0.0
     replacement: bool = False
 
     def advance(self, outcome: Outcome, phase: str, now: float) -> None:
@@ -91,7 +92,8 @@ class Runner:
         """Identify work still in flight when a job is interrupted."""
         if self.running:
             return f"fault {self.running.number} {self.running.function} {now - self.begun:.1f}s"
-        return f"{self.phase} {now - self.since:.1f}s {self.test}"
+        phase = f"{self.phase} {now - self.since:.1f}s"
+        return f"{phase}, current {now - self.test_since:.1f}s {self.test}" if self.test else phase
 
 
 @dataclass
@@ -153,7 +155,7 @@ def listen(runner: Runner, outcome: Outcome) -> None:
         case worker.Testing():
             if runner.phase == "preparation":
                 runner.advance(outcome, "baseline", now)
-            runner.test = message.name
+            runner.test, runner.test_since = message.name, now
         case worker.Broken():
             raise CannotJudgeError(f"{message.test} fails before anything is broken\n{message.why}")
         case worker.Baseline():
@@ -163,7 +165,7 @@ def listen(runner: Runner, outcome: Outcome) -> None:
             outcome.facts, outcome.ran = message.facts, message.ran
             outcome.seconds = max(outcome.seconds, message.seconds)
         case worker.Begun():
-            runner.running, runner.begun = message, time.monotonic()
+            runner.running, runner.begun = message, now
         case worker.Result():
             if runner.running:
                 function = runner.running.function
@@ -186,6 +188,7 @@ def restart(runner: Runner, outcome: Outcome) -> Runner:
     """Replace a worker that hangs or died on a fault, which counts as noticing the fault."""
     runner.process.kill()
     runner.process.join()
+    runner.pipe.close()
     if runner.running is None:
         log = runner.job.log.read_text(encoding="utf-8", errors="replace")
         reason = "the tests ended early, as if one of them stops the program"
@@ -227,6 +230,7 @@ def run(job: worker.Job, jobs: int) -> Outcome:
             for runner in runners:
                 runner.process.kill()
                 runner.process.join()
+                runner.pipe.close()
     return outcome
 
 
@@ -250,6 +254,7 @@ def follow(runner: Runner, outcome: Outcome, *, readable: bool) -> Runner | None
             return restart(runner, outcome)
         if runner.done:
             runner.process.join()
+            runner.pipe.close()
             return None
     elif runner.running and time.monotonic() - runner.begun > runner.running.seconds:
         return restart(runner, outcome)

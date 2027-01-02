@@ -498,6 +498,8 @@ def test_progress_before_the_first_fault_is_bounded(capsys: pytest.CaptureFixtur
     job = worker.Job(Path(), [], [], [], Path(), 1.0)
     runner = strength.Runner(job, strength.SPAWN.Process(), Mock())
     runner.phase, runner.test = "baseline", "test_slow"
+    runner.since, runner.test_since = 1, 6
+    assert runner.status(8) == "baseline 7.0s, current 2.0s test_slow"
     strength.show_progress([runner] * 20, strength.Outcome())
     line = capsys.readouterr().out
     assert "0 faults complete" in line
