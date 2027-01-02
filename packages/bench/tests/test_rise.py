@@ -235,9 +235,26 @@ def test_fog_from_a_stack_stays_in_moist_air(extra: float, speed: float) -> None
 
 
 @settings(max_examples=10, deadline=None)
+@given(st.floats(25, 45), st.floats(0, 0.08), st.floats(1, 2))
+def test_vapor_lifts_and_droplets_weigh(celsius: float, water: float, speed: float) -> None:
+    """At first, moist air moves like dry air that weighs as much."""
+    warmth = celsius + 273.15
+    vapor = min(water, float(most_vapor(np.array([warmth]), np.array([99_500.0]))[0]))
+    alike = warmth * (1 + (1 / 0.622 - 1) * vapor - (water - vapor)) - 273.15
+    slow = replace(STACK, speed=MetersPerSecond(speed))
+    moist, dry = (
+        follow(replace(slow, temperature=Celsius(warm), water=wet), air((0, 0)))
+        for warm, wet in ((celsius, water), (alike, 0.0))
+    )
+    early = moist.ages < 1
+    risen = moist.places[early, 2] - float(STACK.height)
+    assert risen == pytest.approx(dry.places[early, 2] - float(STACK.height), rel=0.01)
+
+
+@settings(max_examples=10, deadline=None)
 @given(st.floats(20, 60), st.floats(3, 12), st.floats(0.1, 0.9))
 def test_steam_vanishes_sooner_in_drier_air(celsius: float, speed: float, moist: float) -> None:
-    """The last droplets float in the middle, and in clumps that hold more. Dry smoke from the same stack never has any."""
+    """The last droplets float in the middle, and in rich clumps. Dry smoke never has any."""
     push = np.array([99_500.0])
     water = float(most_vapor(np.array([celsius + 273.15]), push)[0])
     steam = replace(STACK, temperature=Celsius(celsius), water=water)
