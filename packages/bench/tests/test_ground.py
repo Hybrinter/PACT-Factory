@@ -155,13 +155,15 @@ def test_surroundings_are_means_of_blocks(
         assert (count - 3) * block <= points
 
 
-@given(st.integers(0, 3))
-def test_a_damaged_file_is_refused(missing: int) -> None:
+@given(st.integers(0, 3), st.integers(0, 8000), st.floats(-80, 80))
+def test_a_damaged_file_is_refused(missing: int, share: int, south: float) -> None:
     """Without one of its lines, the layers do not fill the grid."""
-    lines = ["south,west,row_spacing,column_spacing,zenith,rows", "1,2,3,4,5,2", *["1,2,3"] * 12]
+    names = "south,west,row_spacing,column_spacing,zenith,rows"
+    lines = [names, f"{south},2,3,4,5,2", *[f"1,2,{share}"] * 12]
     ground = read_ground("\n".join(lines))
     assert ground.shares.shape == (2, 3, 6)
-    assert [float(one) for one in (ground.south, ground.west, ground.zenith)] == [1, 2, 5]
+    assert (ground.shares[:, 2] == share).all()
+    assert [float(one) for one in (ground.south, ground.west, ground.zenith)] == [south, 2, 5]
     assert [float(one) for one in (ground.row_spacing, ground.column_spacing)] == [3, 4]
     with pytest.raises(ValueError, match=r"reshape|zip|unpack"):
         read_ground("\n".join(lines[: missing and -missing] if missing % 2 else lines[:1]))

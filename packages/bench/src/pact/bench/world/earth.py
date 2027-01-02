@@ -39,7 +39,7 @@ from pact.common.contracts.units import MetersPerSecond
 
 NODES = (5j, 9j)
 LEAST_LEVELS = 4
-FACTORS = 6
+FACTORS = 7
 FAINTEST = 1e-300
 PIXELS_AT_ONCE = 50_000
 
@@ -51,9 +51,9 @@ class _Lighting:
     """The light over one view.
 
     Within a view, the directions of Sun and station change so little that polynomials are exact to
-    0.3%, and much faster than looking up every pixel. `factors` gives `FACTORS` values for each
-    narrow band, and then east, north and up of the Sun. Of the light of waves it gives the
-    logarithm, because that fades by many powers of ten within one view.
+    0.5%, and much faster than looking up every pixel. `factors` gives `FACTORS` values for each
+    narrow band, and then east, north and up of the Sun. Of the glitter of waves it gives
+    the logarithm, because that fades by many powers of ten within one view.
     """
 
     view: TrueView
@@ -64,7 +64,10 @@ class _Lighting:
 def _shares_at(ground: Ground, terrain: Terrain, places: GroundPlaces) -> NDArray[np.float32]:
     """Read what the ground reflects, as shares of 1. Places count from the corner of `terrain`."""
     north = places.north.ravel() + float(terrain.south - ground.south)
-    east = places.east.ravel() + (float(terrain.west - ground.west) + 180) % 360 - 180
+    away = float(terrain.west - ground.west)
+    middle = float(ground.column_spacing) * (ground.shares.shape[1] - 1) / 2
+    turns = round((float(places.east.mean()) + away - middle) / 360)
+    east = places.east.ravel() + (away - 360 * turns)
     found = between_points(
         ground.shares, north / float(ground.row_spacing), east / float(ground.column_spacing)
     )
@@ -129,7 +132,8 @@ class ClearEarth(Scene):
                 * narrow_shares(glare(angles, self._ground.zenith).astype(np.float32), band).T,
                 light * air.skies,
                 light * air.blurs * (rising + air.skies),
-                np.log(np.maximum(light * rising * glitter(angles, self._wind), FAINTEST)),
+                light * rising,
+                np.log(np.maximum(glitter(angles, self._wind), FAINTEST)) * np.ones_like(light),
                 np.broadcast_to(air.returns, light.shape),
             ]
         ).swapaxes(2, 3)
@@ -169,7 +173,7 @@ class ClearEarth(Scene):
         at = np.stack([rows, columns, np.maximum(places.heights, 0)], axis=-1).reshape(-1, 3)
         known = lighting.factors.at(at)
         east, north, up = known[:, -3:].T
-        path, sunlit, skylit, around, waves, back = np.moveaxis(
+        path, sunlit, skylit, around, level, waves, back = np.moveaxis(
             known[:, :-3].reshape(len(known), FACTORS, -1), 1, 0
         )
         slopes = between_points(
@@ -183,15 +187,18 @@ class ClearEarth(Scene):
         nearby = _shares_at(self._surroundings, self._terrain, places)
         here, there = narrow_shares(shares, band), narrow_shares(nearby, band)
         surface = here * (sunlit * facing[:, None] + skylit) + there * around
-        light = path + surface / (1 - back * there) + shares[:, -1:] * np.exp(waves)
-        return np.maximum(light, 0).astype(np.float32).reshape(*rows.shape, -1)
+        light = path + surface / (1 - back * there) + shares[:, -1:] * level * np.exp(waves)
+        return np.maximum(light, 0).astype(np.float32)
 
     @override
     def light(self, view: TrueView, band: Band, rows: ImagePlaces, columns: ImagePlaces) -> Light:
         lighting = self._lighting(view, band)
-        strips = rows.size // PIXELS_AT_ONCE + 1
-        pieces = zip(np.array_split(rows, strips), np.array_split(columns, strips), strict=True)
-        return np.concatenate([self._strip(lighting, band, *piece) for piece in pieces])
+        flat = rows.ravel(), columns.ravel()
+        strips = [
+            self._strip(lighting, band, *(one[start : start + PIXELS_AT_ONCE] for one in flat))
+            for start in range(0, rows.size, PIXELS_AT_ONCE)
+        ]
+        return np.concatenate(strips).reshape(*rows.shape, -1)
 
     @override
     def truth(
