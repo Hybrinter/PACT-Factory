@@ -166,6 +166,10 @@ class SameProcess:
 @pytest.fixture
 def records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Run the command in miniature, with made-up gases and sunlight."""
+    monkeypatch.setattr(
+        command, "layer_table", Mock(side_effect=AssertionError("unexpected layers"))
+    )
+    monkeypatch.setattr(command, "_write_land", Mock(side_effect=AssertionError("unexpected land")))
     folder = tmp_path / "records"
     folder.mkdir()
     fetched: list[str] = []
@@ -286,6 +290,10 @@ def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         asked.append(address)
         return np.full((area.rows, area.columns), 46.6)
 
+    monkeypatch.setattr(
+        command, "_write_layers", Mock(side_effect=AssertionError("unexpected layers"))
+    )
+    monkeypatch.setattr(command, "_write_air", Mock(side_effect=AssertionError("unexpected air")))
     monkeypatch.setattr(patches, "sampled", sampled)
     folder = tmp_path / "new" / "land"
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "land", str(folder)])
