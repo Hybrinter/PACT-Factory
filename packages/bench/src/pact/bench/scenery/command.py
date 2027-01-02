@@ -6,7 +6,8 @@ cases it computes side by side. `pact-scenery land FOLDER` cuts the small piece 
 the tests look at, and writes it to the folder. `pact-scenery layers FOLDER` makes the tables of
 droplets, smoke and dust, and keeps in the folder how a single particle scatters light.
 `pact-scenery weather FOLDER` writes the weather over the small piece of land to the folder, for a
-summer and a winter morning.
+summer and a winter morning. `pact-scenery cameras FOLDER` makes the table of how the sensors of
+both cameras answer to light, and keeps nothing in the folder.
 """
 
 import argparse
@@ -27,9 +28,11 @@ from pact.bench.replay.download import load_address
 from pact.bench.scenery.gases import SHARES, WATER, fetch_lines, line_thickness, standard_column
 from pact.bench.scenery.layers import KINDS, LayerNodes, layer_table
 from pact.bench.scenery.patches import Area, grid_text, measured_heights, photographed, sampled
+from pact.bench.scenery.responses import read_efficiencies, response_table
 from pact.bench.scenery.tables import Nodes, gas_table, scattering_table
 from pact.bench.scenery.weather import weather_texts
 from pact.bench.world.air import NARROW_BANDS
+from pact.common.contracts.images import Band
 from pact.common.contracts.units import Degrees, Meters, Seconds
 
 RECORDS = Path("packages/bench/src/pact/bench/world/records")
@@ -159,6 +162,14 @@ def _write_weather(folder: Path) -> None:
         (folder / name).write_bytes(text.encode())
 
 
+def _write_cameras() -> None:
+    """Compute how the sensors answer to light, and replace the record."""
+    efficiencies = read_efficiencies((RECORDS / "efficiencies.csv").read_text(encoding="utf-8"))
+    colors, infrared = NARROW_BANDS[Band.VISIBLE], NARROW_BANDS[Band.SWIR]
+    table = response_table(efficiencies, colors, infrared, _sunlight)
+    (RECORDS / "responses.csv").write_bytes(table.encode())
+
+
 def main() -> None:
     """Run `pact-scenery`.
 
@@ -166,13 +177,15 @@ def main() -> None:
         SystemExit: If a file cannot be downloaded or written.
     """
     parser = argparse.ArgumentParser(prog="pact-scenery", description=__doc__)
-    parser.add_argument("what", choices=["air", "land", "layers", "weather"])
+    parser.add_argument("what", choices=["air", "cameras", "land", "layers", "weather"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--jobs", type=int, default=2)
     given = parser.parse_args()
     try:
         if given.what == "air":
             _write_air(given.folder, given.jobs)
+        elif given.what == "cameras":
+            _write_cameras()
         elif given.what == "land":
             _write_land(given.folder)
         elif given.what == "layers":

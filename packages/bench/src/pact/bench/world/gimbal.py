@@ -125,6 +125,21 @@ class SimulatedGimbal(Gimbal):
         self._catch_up()
         return self._angle
 
+    def true_rate(self) -> RadiansPerSecond:
+        """Look at how fast the stage turns, which flight software cannot know.
+
+        Returns:
+            Its present speed; positive turns away from the stow.
+        """
+        self._catch_up()
+        course = self._course
+        if course is None or _are_equal(self._angle, course.end):
+            return RadiansPerSecond(0.0)
+        turned = course.rate * (self._clock.elapsed() - course.began_at)
+        back = _reflect(course.start + turned * course.direction + Radians(1e-6), self._mechanics)
+        way = 1.0 if back > self._angle else -1.0
+        return course.rate * course.direction * way
+
     def stop_contacts(self) -> int:
         """Count how often the stage ran into a hard stop, except while searching for its reference.
 

@@ -529,3 +529,28 @@ def test_a_stage_without_abilities_is_refused(mechanics: Mechanics) -> None:
 def test_a_stage_rests_between_two_separate_stops(resting: float, mechanics: Mechanics) -> None:
     with pytest.raises(ValueError, match="cannot rest"):
         Bench(resting, mechanics)
+
+
+@given(st.floats(-4, 94), st.floats(-4, 94), st.floats(0.1, 2), st.floats(0.01, 60))
+def test_the_true_rate_is_how_fast_the_angle_changes(
+    start: float, target: float, speed: float, seconds: float
+) -> None:
+    """Also during a search that turns round at a stop. A stage at rest does not turn."""
+    for search in (False, True):
+        bench = referenced(start)
+        bench.wait(2)
+        if search:
+            bench.gimbal.cut_power()
+            bench.gimbal.find_reference(rate(math.copysign(speed, target - start)))
+        else:
+            bench.gimbal.move(angle(target), rate(speed))
+        bench.wait(seconds)
+        before, turning = bench.degrees(), math.degrees(bench.gimbal.true_rate())
+        bench.wait(1e-4)
+        turned = (bench.degrees() - before) / 1e-4
+        ends = (-5, 95, target, 3)
+        if min(abs(before - end) for end in ends) > 1e-3:
+            assert turning == pytest.approx(turned, abs=1e-3)
+        assert abs(turning) <= 2
+    bench = referenced(start)
+    assert bench.gimbal.true_rate() == RadiansPerSecond(0.0)
