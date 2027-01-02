@@ -289,6 +289,8 @@ def test_the_command_writes_down_the_weather(
     command.main()
     assert (folder / "summer.csv").read_text(encoding="utf-8") == "warm"
     assert (folder / "winter.csv").read_text(encoding="utf-8") == "cold"
+    around = sea.call_args.args[1]
+    assert (around.rows, around.columns) == (2, 2)
     for call in asked.call_args_list:
         moments, places, geoids, _ = call.args
         assert [float(one) % 3600 for one in moments] == [0, 0]
