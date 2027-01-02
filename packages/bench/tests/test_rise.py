@@ -16,6 +16,7 @@ from pact.bench.world.rise import (
     GRAVITY,
     LATENT,
     LIFETIME,
+    RICHNESS,
     STEPS,
     WARMTH,
     Course,
@@ -29,6 +30,7 @@ from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Second
 
 GROUND = 200.0
 LAPSE = GRAVITY / WARMTH
+EVEN = RICHNESS.index(1)
 STACK = Outlet(
     height=Meters(GROUND + 150),
     radius=Meters(3),
@@ -105,7 +107,7 @@ def test_plumes_in_mixed_air_follow_the_two_thirds_law(
     assert risen == pytest.approx(
         1.6 * buoyancy(outlet) ** (1 / 3) * away[far] ** (2 / 3) / speed, rel=0.15
     )
-    assert 2 * course.spreads[far] == pytest.approx(0.64 * risen, rel=0.15)
+    assert 2 * course.spreads[far] == pytest.approx(0.49 * risen, rel=0.15)
     ways = course.places[far, :2] / away[far, None]
     assert ways == pytest.approx(np.array([wind]) / speed * np.ones_like(ways), abs=1e-6)
     assert np.diff(away[far]) / np.diff(course.ages[far]) == pytest.approx(speed, rel=0.05)
@@ -127,12 +129,12 @@ def test_plumes_in_calm_air_stop_where_it_is_as_light(outlet: Outlet, holding: f
 @settings(max_examples=10, deadline=None)
 @given(OUTLETS, st.floats(4, 12), st.floats(0.005, 0.03))
 def test_wind_keeps_plumes_lower(outlet: Outlet, speed: float, holding: float) -> None:
-    """Briggs: 2.6 (F / u s)^(1/3) in air that holds them down. Ours stay somewhat lower."""
+    """Briggs: 2.6 (F / u s)^(1/3) in air that holds them down. Ours stay a little lower."""
     course = follow(outlet, air((speed, 0), holding))
     steadiness = GRAVITY / (288 - LAPSE * 150) * holding
     expected = 2.6 * (buoyancy(outlet) / speed / steadiness) ** (1 / 3)
     late = course.ages > 1500
-    assert 0.6 < (course.places[late, 2].mean() - float(outlet.height)) / expected < 1.05
+    assert 0.75 < (course.places[late, 2].mean() - float(outlet.height)) / expected < 1.05
 
 
 @settings(max_examples=10, deadline=None)
@@ -224,7 +226,11 @@ def test_fog_from_a_stack_stays_in_moist_air(extra: float, speed: float) -> None
     flow = math.pi * 9 * 15 * float(push[0]) / 287.05 / float(warmth[0])
     out = DROPLET_AREA * flow * extra / 1000
     assert course.droplet_areas[0] == pytest.approx(out, rel=0.02)
-    assert (course.droplet_areas[course.ages < 3] > 0.98 * out).all()
+    early = (course.ages > 1) & (course.ages < 3)
+    assert (course.droplet_areas[early, EVEN] > 0.98 * out).all()
+    assert course.droplet_areas[early] / course.droplet_areas[early, EVEN, None] == pytest.approx(
+        np.tile(RICHNESS, (int(early.sum()), 1)), rel=0.1
+    )
     assert course.droplet_spreads[0] == pytest.approx(1.5, rel=0.02)
 
 
@@ -238,10 +244,13 @@ def test_steam_vanishes_sooner_in_drier_air(celsius: float, speed: float, moist:
     wetter, drier = courses(
         [steam, steam], [air((speed, 0), 0.006, moist=share) for share in (moist, moist / 2)]
     )
-    assert (wetter.droplet_areas >= drier.droplet_areas - 1e-9).all()
+    even = wetter.droplet_areas[:, EVEN]
+    assert (even >= drier.droplet_areas[:, EVEN] - 1e-9).all()
     assert wetter.droplet_areas.max() > 0
-    last = np.flatnonzero(wetter.droplet_areas > 0)[-1]
-    assert 0 < wetter.droplet_spreads[last] < wetter.spreads[last]
+    last = np.flatnonzero(even > 0)[-1]
+    assert 0 < wetter.droplet_spreads[last, EVEN] < wetter.spreads[last]
+    assert (np.diff(wetter.droplet_areas[last:], axis=1) >= 0).all()
+    assert np.flatnonzero(wetter.droplet_areas[:, -1] > 0)[-1] > last
     assert wetter.droplet_areas[-1] == pytest.approx(0, abs=1e-6)
     assert follow(replace(steam, water=0.0), air((speed, 0))).droplet_areas.max() == 0
 
@@ -266,6 +275,6 @@ def test_real_steam_is_seen_in_winter(passed: float, celsius: float) -> None:
         )
         course = follow(steam, outside)
         away = np.hypot(course.places[:, 0], course.places[:, 1])
-        lengths.append(away[course.droplet_areas > 50].max(initial=0))
+        lengths.append(away[course.droplet_areas[:, EVEN] > 50].max(initial=0))
     assert lengths[0] > 200
     assert lengths[1] < 60

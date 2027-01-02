@@ -7,7 +7,9 @@ the air around it is as light. Water that the mixed air cannot hold becomes drop
 see. With more air from outside they vanish again.
 
 The rise agrees with the formulas that Briggs fitted to real stacks: within 5% in evenly mixed air
-and in calm air, and about 25% lower where a strong wind meets air that holds it down.
+and in calm air, and about 10% lower where a strong wind meets air that holds the plume down. A
+plume that lies across the wind also has to push air aside that it does not take in, which slows its
+rise.
 """
 
 from collections.abc import Sequence
@@ -36,12 +38,14 @@ ICE_POINT = 273.15
 MAGNUS = (611.2, 17.67, 243.5)
 ROUNDS = 4
 ALONG = 0.11
-ACROSS = 0.6
+ACROSS = 0.45
+PUSHED = 0.78
 SLOWEST = 0.5
 DROPLET_AREA = 226.0
 PEAK = 2.0
 RINGS = np.arange(0.05, 3.5, 0.1)
 RING_WIDTH = 0.1
+RICHNESS = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0)
 LEAST = 1e-30
 
 type Values = NDArray[np.float64]
@@ -75,9 +79,11 @@ class Course:
         places: How far it has come: meters to the east, to the north and above the ellipsoid. One
             row for each age.
         spreads: How wide it is, as the standard deviation to every side, in meters.
-        droplet_spreads: The same for the droplets, which vanish first at the edge.
+        droplet_spreads: The same for the droplets, which vanish first at the edge. One column for
+            each of `RICHNESS`: clumps of the plume that hold so many times as much of what came
+            out of the outlet as the mean. Young plumes have no clumps.
         droplet_areas: How much light droplets stop: square meters for each second in which the
-            slice left the outlet.
+            slice left the outlet, if all of it were as rich. The same axes.
     """
 
     ages: Values
@@ -216,6 +222,7 @@ def _changes(state: Values, air: _Surroundings) -> Values:
     inwards = ALONG * np.abs(here.speeds - ahead) + ACROSS * aside + torn
     taken = 2 * np.pi * here.radii * density * inwards * here.speeds
     lift = np.pi * here.radii**2 * GRAVITY * (density - here.densities) * here.speeds
+    lift /= 1 + PUSHED * np.maximum(1 - (motion[2] / here.speeds) ** 2, 0)
     energy = WARMTH * warmth + GRAVITY * state[8]
     return np.stack(
         [taken, wind[0] * taken, wind[1] * taken, lift, energy * taken, vapor * taken, *motion]
@@ -241,16 +248,17 @@ def _droplets(ways: Values, air: _Surroundings) -> tuple[Values, Values, Values]
     """Find how wide the plumes are, and how wide their droplets and how much light those stop.
 
     Plumes are mixed most at their edge. So every ring of them is mixed by itself, as if what came
-    out of the outlet were spread like a bell curve. All have the axes age and plume; `ways` has one
-    more before them, in the order that `_changes` uses.
+    out of the outlet were spread like a bell curve. `ways` has the axes of `_changes`, with the age
+    before the plume. All results have the axes age and plume, those for droplets `RICHNESS` before
+    them. Clouds that were there before do not count.
     """
     outside = air.at(ways[8])
     here = _slices(ways, outside)
     pressure, warmth, vapor = outside[:3]
     spreads = here.radii / 2
-    radii = RINGS[:, None, None]
     peaks = np.minimum(PEAK, ways[0] / ways[0, 0])
-    shares = peaks * np.exp(-(radii**2) / 2)
+    radii, rich = RINGS[:, None, None, None], np.array(RICHNESS)[:, None, None]
+    shares = (1 + (rich - 1) * (peaks - 1)) * peaks * np.exp(-(radii**2) / 2)
     extra = ways[4] / ways[0] - GRAVITY * ways[8] - WARMTH * warmth
     waters = vapor + shares * (ways[5] / ways[0] - vapor)
     found = condensed(WARMTH * warmth + shares * extra, waters, pressure)[1]
@@ -297,8 +305,8 @@ def courses(outlets: Sequence[Outlet], columns: Sequence[AirColumn]) -> tuple[Co
             ages=ages[:, one],
             places=ways[6:9, :, one].T,
             spreads=spreads[:, one],
-            droplet_spreads=widths[:, one],
-            droplet_areas=areas[:, one],
+            droplet_spreads=widths[..., one].T,
+            droplet_areas=areas[..., one].T,
         )
         for one in range(len(outlets))
     )
