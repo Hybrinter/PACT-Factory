@@ -35,7 +35,7 @@ from pact.bench.world.sightlines import (
     places_at,
 )
 from pact.bench.world.terrain import METERS_PER_DEGREE, Terrain
-from pact.bench.world.weather import read_weather
+from pact.bench.world.weather import WeatherRecord, read_weather
 from pact.common.contracts.images import Band
 from pact.common.contracts.orbit import Attitude, Position, StationState, Velocity
 from pact.common.contracts.units import (
@@ -86,11 +86,16 @@ def flat() -> ClearEarth:
 
 
 @cache
+def weather(season: str) -> WeatherRecord:
+    """Read two hours of real weather."""
+    return read_weather((LAND / f"{season}.csv").read_text(encoding="utf-8"))
+
+
+@cache
 def plume(
     name: str, season: str, seed: int = 1, north: float = 0, east: float = 0
 ) -> SimulatedPlume:
     """Let a stack or a cooling tower stand some meters from the middle of the land."""
-    weather = read_weather((LAND / f"{season}.csv").read_text(encoding="utf-8"))
     wet = name == "steam"
     latitude = NORTH + north / METERS_PER_DEGREE
     longitude = EAST + east / METERS_PER_DEGREE / math.cos(math.radians(latitude))
@@ -119,7 +124,7 @@ def plume(
             outlet=outlet,
             ground=Meters(FLOOR),
             flows={Particles.SMOKE: 2000.0} if name == "smoke" else flows,
-            weather=weather,
+            weather=weather(season),
             seed=seed,
         ),
     )
@@ -386,8 +391,8 @@ def test_light_adds_up(name: str, flight: tuple[float, str, float], band: Band, 
     found = PlumedEarth(flat(), plumes).light(view, band, *pixels()).reshape(exact.shape)
     assert stopped.max() > 0.3
     off = np.abs(found / exact - 1)
-    assert np.percentile(off, 99) < 0.015
-    assert found.mean(axis=0) == pytest.approx(exact.mean(axis=0), rel=0.001)
+    assert np.percentile(off, 99) < 0.003
+    assert found.mean(axis=0) == pytest.approx(exact.mean(axis=0), rel=0.0005)
 
 
 @settings(max_examples=10, deadline=None)

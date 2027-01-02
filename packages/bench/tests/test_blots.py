@@ -8,7 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from pact.bench.world.blots import REACH, Blots, heights_of, merged, together
+from pact.bench.world.blots import REACH, Blots, heights_of, together
 
 type Values = NDArray[np.float64]
 
@@ -70,25 +70,6 @@ def test_a_curve_adds_up_to_its_amount(seed: int, down: float, across: float, ti
     assert (heights_of(blot, near) > 0).all()
 
 
-@settings(max_examples=30, deadline=None)
-@given(st.integers(0, 10_000), st.integers(1, 30), st.integers(1, 8))
-def test_merged_curves_hold_as_much_and_are_as_wide(seed: int, many: int, several: int) -> None:
-    """Amount, middle and width of every group stay, and so does the sum seen from far away."""
-    blots = drawn(seed, many)
-    fewer = merged(blots, several)
-    assert len(fewer.centers) == math.ceil(many / several)
-    assert fewer.amounts.sum(axis=0) == pytest.approx(blots.amounts.sum(axis=0))
-    for group in range(len(fewer.centers)):
-        some = slice(group * several, (group + 1) * several)
-        weights = blots.amounts[some].sum(axis=1)
-        assert fewer.amounts[group] == pytest.approx(blots.amounts[some].sum(axis=0))
-        middle = np.average(blots.centers[some], axis=0, weights=weights)
-        assert fewer.centers[group] == pytest.approx(middle)
-        away = blots.centers[some] - middle
-        shapes = blots.shapes[some] + np.einsum("ni,nj->nij", away, away)
-        assert fewer.shapes[group] == pytest.approx(np.average(shapes, axis=0, weights=weights))
-
-
 @settings(max_examples=20, deadline=None)
 @given(st.integers(0, 10_000), st.lists(st.integers(0, 20), min_size=1, max_size=4))
 def test_plumes_add_up(seed: int, sizes: list[int]) -> None:
@@ -97,7 +78,7 @@ def test_plumes_add_up(seed: int, sizes: list[int]) -> None:
     places = np.random.default_rng(seed).uniform(0, 100, size=(500, 2))
     each = np.sum([heights_of(plume, places) for plume in plumes], axis=0)
     assert heights_of(together(plumes), places) == pytest.approx(each, rel=0.01, abs=1e-4)
-    assert heights_of(merged(drawn(seed, 0), 4), places).max() == 0
+    assert heights_of(drawn(seed, 0), places).max() == 0
 
 
 @settings(max_examples=20, deadline=None)

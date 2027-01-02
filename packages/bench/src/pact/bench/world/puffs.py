@@ -116,7 +116,7 @@ class _Flow:
 
     course: Course
     air: WeatherColumn
-    hours: tuple[_Hour, _Hour]
+    hours: tuple[_Hour, ...]
     share: Unitless
 
     def centers(self, releases: Values, ages: Values) -> Values:
@@ -159,14 +159,30 @@ def _eddies(course: Course, air: WeatherColumn, seed: tuple[int, int]) -> _Eddie
     )
 
 
+@lru_cache(maxsize=64)
+def _ways(
+    outlet: Outlet, ground: Meters, weather: WeatherRecord, after: int
+) -> tuple[tuple[Seconds, WeatherColumn, Course], ...]:
+    """Follow a plume in the weather of one entry of its record and of the one before.
+
+    Each comes with its moment and its air. Equal stacks in the same weather share them.
+    """
+    moments = [Seconds(float(one)) for one in weather.moments[after - 1 : after + 1]]
+    columns = [air_column(weather, one, ground) for one in moments]
+    return tuple(zip(moments, columns, courses([outlet, outlet], columns), strict=True))
+
+
 @lru_cache(maxsize=256)
-def _hour(source: PuffSource, entry: int) -> _Hour:
-    """Follow the plume in the weather of one entry of its record."""
-    starts = float(source.weather.moments[entry])
-    air = air_column(source.weather, Seconds(starts), source.ground)
-    course = courses([source.outlet], [air])[0]
-    eddies = _eddies(course, air, (source.seed, int(starts)))
-    return _Hour(starts=starts, course=course, eddies=eddies)
+def _hours(source: PuffSource, after: int) -> tuple[_Hour, ...]:
+    """Draw the eddies around a plume in the weather of one entry and of the one before."""
+    return tuple(
+        _Hour(
+            starts=float(starts),
+            course=course,
+            eddies=_eddies(course, air, (source.seed, int(float(starts)))),
+        )
+        for starts, air, course in _ways(source.outlet, source.ground, source.weather, after)
+    )
 
 
 @lru_cache(maxsize=1024)
@@ -198,7 +214,7 @@ def _flow(source: PuffSource, moment: Seconds) -> _Flow:
     air, moments = air_column(source.weather, moment, source.ground), source.weather.moments
     after = max(int(np.searchsorted(moments, float(moment))), 1)
     share = (float(moment) - moments[after - 1]) / (moments[after] - moments[after - 1])
-    hours = _hour(source, after - 1), _hour(source, after)
+    hours = _hours(source, after)
     first, last = (hour.course for hour in hours)
     course = Course(
         ages=first.ages,

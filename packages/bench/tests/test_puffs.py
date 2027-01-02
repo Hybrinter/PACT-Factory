@@ -35,7 +35,7 @@ from pact.bench.world.puffs import (
 )
 from pact.bench.world.rise import LIFETIME, RICHNESS, Course, Outlet, courses, most_vapor
 from pact.bench.world.smooth import blended
-from pact.bench.world.weather import air_column, read_weather
+from pact.bench.world.weather import WeatherRecord, air_column, read_weather
 from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds
 
 LAND = Path(__file__).parent / "land"
@@ -48,10 +48,15 @@ type Values = NDArray[np.float64]
 
 
 @cache
+def weather(season: str) -> WeatherRecord:
+    """Read two hours of real weather."""
+    return read_weather((LAND / f"{season}.csv").read_text(encoding="utf-8"))
+
+
+@cache
 def source(season: str, seed: int, what: str = "stack", flow: float = FLOW) -> PuffSource:
     """Put a stack or a cooling tower into real weather."""
     wet = what == "tower"
-    weather = read_weather((LAND / f"{season}.csv").read_text(encoding="utf-8"))
     water = float(most_vapor(np.array([305.0]), np.array([99_000.0]))[0])
     outlet = Outlet(
         height=Meters(GROUND + (115 if wet else 150)),
@@ -64,7 +69,7 @@ def source(season: str, seed: int, what: str = "stack", flow: float = FLOW) -> P
         outlet=outlet,
         ground=Meters(GROUND),
         flows={Particles.SMOKE: flow} if flow else {},
-        weather=weather,
+        weather=weather(season),
         seed=seed,
     )
 
@@ -97,11 +102,15 @@ SHARES = st.floats(0, 1)
 def test_all_smoke_of_the_last_hour_is_in_the_puffs(
     season: str, seed: int, share: float, flow: float
 ) -> None:
-    """The oldest of it fades out. Clumps hold more or less, but the same in the mean."""
+    """The oldest of it fades out. Clumps hold more or less, but the same in the mean.
+
+    Old puffs stand for many seconds each, so that the sum varies as if there were 180 even ones.
+    """
     one = source(season, seed, flow=flow)
     found = puffs_at(one, moment(one, share))
     lasts = (LIFETIME + FADING_AGE) / 2
-    doubt = 4 * CLUMPS / math.sqrt(PARTS * 400)
+    independent = 180
+    doubt = 5 * math.sqrt(math.expm1(CLUMPS**2) / (PARTS * independent))
     assert found.areas[:, SMOKE].sum() == pytest.approx(flow * lasts, rel=doubt)
     assert (
         found.areas[

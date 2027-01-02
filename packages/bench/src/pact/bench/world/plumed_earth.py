@@ -15,10 +15,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pact.bench.world.air import LEVEL_STEP, NARROW_BANDS, sun_at
-from pact.bench.world.blots import Blots, heights_of, merged, together
+from pact.bench.world.blots import Blots, heights_of, together
 from pact.bench.world.earth import PIXELS_AT_ONCE, ClearEarth, EarthLight, Lighting, nodes_of
 from pact.bench.world.layers import LOWEST, Particles, layer_tables
-from pact.bench.world.puffs import PARTS, Puffs, PuffSource, puffs_at
+from pact.bench.world.puffs import Puffs, PuffSource, puffs_at
 from pact.bench.world.scene import (
     ImagePlaces,
     Light,
@@ -258,7 +258,7 @@ def _glow(plumes: tuple[_ViewedPlume, ...], dark: Blots, veils: Veils) -> Blots:
         shares += weight * other * veils.read(veils.shades, pixels, depths) / total[:, None]
     amounts = dark.amounts.sum(axis=1)[:, None] * shares
     shapes = np.concatenate([plume.blurs for plume in plumes])
-    return merged(Blots(centers=dark.centers, shapes=shapes, amounts=amounts), PARTS)
+    return Blots(centers=dark.centers, shapes=shapes, amounts=amounts)
 
 
 class PlumedEarth(Scene):

@@ -32,30 +32,6 @@ class Blots:
     amounts: Values
 
 
-def merged(blots: Blots, several: int) -> Blots:
-    """Replace neighbors in the list by one curve that holds as much and is as wide as they are.
-
-    Args:
-        blots: The curves. Those that follow each other should lie close together.
-        several: How many become one.
-
-    Returns:
-        Fewer curves. Curves without any amount leave no trace.
-    """
-    starts = np.arange(0, len(blots.centers), several)
-    total = blots.amounts.sum(axis=1)
-    sums = np.maximum(np.add.reduceat(total, starts), np.finfo(np.float64).tiny)
-    shares = total / np.repeat(sums, several)[: len(total)]
-    centers = np.add.reduceat(shares[:, None] * blots.centers, starts)
-    away = blots.centers - np.repeat(centers, several, axis=0)[: len(total)]
-    shapes = blots.shapes + away[:, :, None] * away[:, None, :]
-    return Blots(
-        centers=centers,
-        shapes=np.add.reduceat(shares[:, None, None] * shapes, starts),
-        amounts=np.add.reduceat(blots.amounts, starts),
-    )
-
-
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class _Curves:
     """The same curves, ready to be computed: half their inverse shapes, their heights and reach."""
