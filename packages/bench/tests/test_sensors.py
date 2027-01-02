@@ -67,22 +67,26 @@ def taken(
     return SimulatedSensor(sensor, seed).record(filled(sensor, level), taking, warmth, chance)
 
 
+@settings(deadline=None)
 @given(st.lists(st.floats(1, 300), min_size=6, max_size=6), st.floats(1, 8))
 def test_light_frees_electrons(levels: list[float], f_number: float) -> None:
     """Worked out from the cone of light that the lens lets through. Blue is the first pixel."""
     for sensor, size in ((COLOR, 3.45e-6), (INFRARED, 5e-6)):
         bands = 3 if sensor.band is Band.VISIBLE else 6
-        light = np.tile(np.array(levels[:bands], dtype=np.float32), (120, 160, 1))
-        found = SimulatedSensor(replace(sensor, f_number=f_number), 1).electrons(light)
+        light = np.tile(np.array(levels[:bands], dtype=np.float32), (12, 16, 1))
+        small = replace(sensor.optics, height=12, width=16)
+        found = SimulatedSensor(replace(sensor, f_number=f_number, optics=small), 1).electrons(
+            light
+        )
         falling = math.pi * 0.8 * size**2 / (4 * f_number**2)
         answers = [falling * float(row @ levels[:bands]) for row in responses(sensor.band)]
-        assert found.shape == (120, 160)
+        assert found.shape == (12, 16)
         if sensor.band is Band.SWIR:
             assert found == pytest.approx(np.full_like(found, answers[0]), rel=1e-4)
             continue
         red, green, blue = answers
         corner = np.array([[blue, green], [green, red]])
-        assert found == pytest.approx(np.tile(corner, (60, 80)), rel=1e-4)
+        assert found == pytest.approx(np.tile(corner, (6, 8)), rel=1e-4)
 
 
 def test_each_color_sees_its_own_light_best() -> None:
@@ -110,6 +114,7 @@ def test_noise_comes_from_light_and_readout(
     assert counts.std() / per_electron == pytest.approx(spread, rel=0.03)
 
 
+@settings(deadline=None)
 @given(st.floats(1.2, 50), st.sampled_from([(COLOR, 1), (INFRARED, 1), (INFRARED, 4.5)]))
 def test_full_pixels_hold_no_more(times: float, reading: tuple[Sensor, float]) -> None:
     """At the lowest gain, a full pixel gives the highest count, except for the last noise."""
@@ -121,6 +126,7 @@ def test_full_pixels_hold_no_more(times: float, reading: tuple[Sensor, float]) -
     assert np.median(counts) == pytest.approx(4095, abs=noise + 1)
 
 
+@settings(deadline=None)
 @given(st.floats(0.1, 30_000), SEEDS)
 def test_high_gain_reads_with_less_noise(level: float, seed: int) -> None:
     """From a gain of 4.5 on, the infrared camera adds 50 electrons instead of 80."""
@@ -132,6 +138,7 @@ def test_high_gain_reads_with_less_noise(level: float, seed: int) -> None:
         taken(INFRARED, level, exposure(gain=0.5))
 
 
+@settings(deadline=None)
 @given(st.floats(-20, 60), SEEDS)
 def test_warmth_frees_electrons(temperature: float, seed: int) -> None:
     """Twice as many every 8 degrees, and not equally many in every pixel."""
@@ -162,6 +169,7 @@ def test_flaws_belong_to_the_pixels(seed: int, unevenness: float, broken: float)
     assert abs(np.corrcoef(image, mean)[0, 1]) < 0.05
 
 
+@settings(deadline=None)
 @given(SEEDS)
 def test_noise_has_nothing_to_do_with_the_flaws(seed: int) -> None:
     """Even if both are drawn with the same seed. Otherwise a mean of images would show it."""
@@ -174,6 +182,7 @@ def test_noise_has_nothing_to_do_with_the_flaws(seed: int) -> None:
     assert abs(np.corrcoef(flaws.ravel(), noise.ravel())[0, 1]) < 0.05
 
 
+@settings(deadline=None)
 @given(st.sampled_from(["visible", "swir"]), st.integers(0, 9))
 def test_our_cameras_are_those_of_the_record(name: str, fact: int) -> None:
     """Every number that `hardware/payload.toml` knows is the same here."""

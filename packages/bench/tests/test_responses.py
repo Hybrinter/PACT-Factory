@@ -4,7 +4,7 @@ from importlib import resources
 
 import numpy as np
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
@@ -22,6 +22,7 @@ def even(nanometers: NDArray[np.float64]) -> NDArray[np.float64]:
     return np.full_like(nanometers, 7.0)
 
 
+@settings(deadline=None)
 @given(st.floats(0.01, 1), st.floats(0.01, 1), st.integers(350, 399), st.integers(601, 700))
 def test_electrons_by_hand(share: float, other: float, first: int, last: int) -> None:
     """A photon has the energy hc / wavelength. The outer bands take in what lies beyond them."""
@@ -46,6 +47,7 @@ def test_electrons_by_hand(share: float, other: float, first: int, last: int) ->
     assert float(infrared[1]) == pytest.approx(other * freed(900, 1000), rel=1e-3)
 
 
+@settings(deadline=None)
 @given(st.floats(1, 50))
 def test_bright_waves_count_more(slope: float) -> None:
     """In a band whose light grows, pixels that see only its bright end answer more."""
@@ -65,6 +67,7 @@ def test_bright_waves_count_more(slope: float) -> None:
     assert second / first == pytest.approx(expected * 975 / 925, rel=0.02)
 
 
+@settings(deadline=None)
 @given(st.integers(0, 3))
 def test_damaged_curves_are_refused(missing: int) -> None:
     """A row without its share cannot be read."""

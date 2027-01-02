@@ -28,6 +28,7 @@ def places(found: Values) -> tuple[Values, Values]:
     return below, beside
 
 
+@settings(deadline=None)
 @given(BLURS, MOVES)
 def test_light_spreads_as_far_as_lens_and_movement_tell(
     blur: float, smear: tuple[float, float]

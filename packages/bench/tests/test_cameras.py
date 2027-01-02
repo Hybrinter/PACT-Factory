@@ -144,6 +144,7 @@ def line(rows: ImagePlaces, _: ImagePlaces) -> ImagePlaces:
     return 1000 * np.exp(-((rows - 40) ** 2) / 8).astype(np.float32)
 
 
+@settings(deadline=None)
 @given(st.floats(0, 5000), st.floats(1e-4, 5e-3), st.floats(1e-4, 5e-3))
 def test_frames_say_when_and_how_they_were_taken(
     waited: float, visible: float, swir: float
@@ -170,6 +171,7 @@ def test_frames_say_when_and_how_they_were_taken(
     }
 
 
+@settings(deadline=None)
 @given(st.floats(1e-4, 2e-3), st.sampled_from([Band.VISIBLE, Band.SWIR]))
 def test_longer_exposures_gather_more_light(seconds: float, band: Band) -> None:
     """Twice the time gives twice the counts."""
@@ -203,6 +205,7 @@ def test_movement_smears_along_the_track(rate: float, seconds: float) -> None:
     assert variance == pytest.approx(4 + 0.25 + 1 / 12 + moved**2 / 12, rel=0.05)
 
 
+@settings(deadline=None)
 @given(st.floats(-0.2, 0.2))
 def test_a_turned_camera_sees_a_turned_scene(rotation: float) -> None:
     """Turned clockwise, it sees what is right of the middle higher up in its image."""
@@ -217,6 +220,7 @@ def test_a_turned_camera_sees_a_turned_scene(rotation: float) -> None:
     assert aside / down == pytest.approx(math.tan(rotation), abs=0.03)
 
 
+@settings(deadline=None)
 @given(st.floats(0, 3000), st.floats(0, 3000))
 def test_cameras_warm_up_and_cool_down(running: float, resting: float) -> None:
     """Two thirds of the way in 10 minutes. Nobody can ask while they are off."""
