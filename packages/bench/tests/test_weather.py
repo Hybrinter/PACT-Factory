@@ -2,6 +2,7 @@
 
 import math
 from functools import partial
+from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
@@ -13,12 +14,14 @@ from numpy.typing import NDArray
 
 from pact.bench.scenery import weather as weather_module
 from pact.bench.scenery.weather import PRESSURES, PROFILES, era5_numbers, weather_texts
-from pact.bench.world.rise import GRAVITY, WARMTH
-from pact.bench.world.weather import air_column, read_weather
-from pact.common.contracts.units import Seconds
+from pact.bench.world.rise import WARMTH
+from pact.bench.world.weather import GRAVITY, air_column, read_weather
+from pact.common.contracts.units import Meters, Seconds
 
 NAMES = "moment,ceiling,height,pressure,temperature,vapor,east,north,gust,lift,eddy"
 MIDNIGHT = 1_767_225_600
+
+LAND = Path(__file__).parent / "land"
 
 type Values = NDArray[np.float64]
 
@@ -28,6 +31,7 @@ def test_weather_changes_evenly_between_hours(
     numbers: list[float], share: float, hours: int
 ) -> None:
     """A record comes back from its text, and the numbers between two moments lie between theirs."""
+    numbers[3] = 200 + abs(numbers[3])
     rows = [
         [0, *numbers],
         [0, *(2 * one for one in numbers)],
@@ -36,7 +40,7 @@ def test_weather_changes_evenly_between_hours(
     ]
     text = "\n".join([NAMES, *(",".join(map(repr, row)) for row in rows), ""])
     record = read_weather(text)
-    found = air_column(record, Seconds(share * 3600 * hours))
+    found = air_column(record, Seconds(share * 3600 * hours), Meters(numbers[1] + share))
     arrays = (
         found.heights,
         found.pressures,
@@ -53,9 +57,43 @@ def test_weather_changes_evenly_between_hours(
         assert known == pytest.approx([one + share, 2 * one + share], abs=1e-9)
     for outside in (-1.0, 3600 * hours + 1.0):
         with pytest.raises(ValueError, match="the weather is known from"):
-            air_column(record, Seconds(outside))
+            air_column(record, Seconds(outside), Meters(numbers[1]))
     with pytest.raises(ValueError, match="reshape"):
         read_weather("\n".join([NAMES, *(",".join(map(repr, row)) for row in rows[:-1])]))
+
+
+@given(st.floats(-2900, 2900), st.floats(0, 1), st.sampled_from(["summer", "winter"]))
+def test_air_follows_the_real_ground(shift: float, share: float, season: str) -> None:
+    """Near the ground, all but warmth and pressure stays. High up, nothing changes."""
+    record = read_weather((LAND / f"{season}.csv").read_text(encoding="utf-8"))
+    first, last = record.moments
+    moment, smooth = Seconds(float(first + share * (last - first))), float(record.numbers[0, 0, 1])
+    flat, moved = (air_column(record, moment, Meters(smooth + one)) for one in (0, shift))
+    assert moved.heights[0] == pytest.approx(smooth + shift)
+    assert (np.diff(moved.heights) > 0).all()
+    high = flat.heights > smooth + 5000
+    assert moved.heights[high] == pytest.approx(flat.heights[high])
+    assert moved.temperatures[high] == pytest.approx(flat.temperatures[high])
+    left = 1 - (float(flat.ceiling) - smooth) / 5000
+    assert float(moved.ceiling) == pytest.approx(float(flat.ceiling) + shift * left)
+    for one, other in ((moved.easts, flat.easts), (moved.vapors, flat.vapors)):
+        assert np.array_equal(one, other)
+    first_warmth, second_warmth = (
+        air.temperatures * (100_000 / air.pressures) ** (2 / 7) for air in (flat, moved)
+    )
+    assert second_warmth == pytest.approx(first_warmth, rel=1e-6)
+    weight = -np.diff(np.log(moved.pressures)) * 287.05 / 9.80665
+    thick = np.diff(moved.heights) / (moved.temperatures[1:] + moved.temperatures[:-1]) * 2
+    assert weight.sum() == pytest.approx(thick.sum(), rel=0.04)
+
+
+@given(st.floats(3001, 9000), st.sampled_from([-1, 1]))
+def test_ground_far_from_that_of_the_weather_is_refused(away: float, side: int) -> None:
+    """Then the record belongs to another place."""
+    record = read_weather((LAND / "summer.csv").read_text(encoding="utf-8"))
+    ground = float(record.numbers[0, 0, 1]) + side * away
+    with pytest.raises(ValueError, match="away from that of the weather"):
+        air_column(record, Seconds(float(record.moments[0])), Meters(ground))
 
 
 def coarse_world(north: float, east: float) -> Values:
@@ -153,7 +191,10 @@ def test_weather_comes_out_of_era5(
             np.array([47.0, -30]),
             partial(era5, surface, 0.0065),
         )
-    first, second = (air_column(read_weather(text), moments[0]) for text in texts)
+    first, second = (
+        air_column(read_weather(text), moments[0], Meters(ground))
+        for text, ground in zip(texts, (447.03, 370.03), strict=True)
+    )
     above = first.heights - first.heights[0]
     assert first.heights - 77 == pytest.approx(second.heights, abs=0.11)
     assert first.heights[0] == pytest.approx(447.03, abs=0.1)

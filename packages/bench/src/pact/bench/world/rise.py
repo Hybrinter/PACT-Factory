@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from pact.bench.world.weather import AirColumn
+from pact.bench.world.weather import DRY_AIR, GRAVITY, AirColumn
 from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds, Unitless
 
 LIFETIME = 3600.0
@@ -28,10 +28,8 @@ LONGEST_STEP = 60.0
 FINE_STEPS = 3000
 GRID_STEP = 25.0
 GRID_LEVELS = 320
-GRAVITY = 9.80665
 WARMTH = 1005.0
 LATENT = 2.5e6
-DRY_AIR = 287.05
 LIGHTER_VAPOR = 0.61
 VAPOR_MASS = 0.622
 ICE_POINT = 273.15
@@ -248,9 +246,9 @@ def _droplets(ways: Values, air: _Surroundings) -> tuple[Values, Values, Values]
     """Find how wide the plumes are, and how wide their droplets and how much light those stop.
 
     Plumes are mixed most at their edge. So every ring of them is mixed by itself, as if what came
-    out of the outlet were spread like a bell curve. `ways` has the axes of `_changes`, with the age
-    before the plume. All results have the axes age and plume, those for droplets `RICHNESS` before
-    them. Clouds that were there before do not count.
+    out of the outlet were spread like a bell curve, but nowhere richer than it came out. `ways` has
+    the axes of `_changes`, with the age before the plume. All results have the axes age and plume,
+    those for droplets `RICHNESS` before them. Clouds that were there before do not count.
     """
     outside = air.at(ways[8])
     here = _slices(ways, outside)
@@ -259,6 +257,7 @@ def _droplets(ways: Values, air: _Surroundings) -> tuple[Values, Values, Values]
     peaks = np.minimum(PEAK, ways[0] / ways[0, 0])
     radii, rich = RINGS[:, None, None, None], np.array(RICHNESS)[:, None, None]
     shares = (1 + (rich - 1) * (peaks - 1)) * peaks * np.exp(-(radii**2) / 2)
+    shares = np.minimum(shares, ways[0] / ways[0, 0])
     extra = ways[4] / ways[0] - GRAVITY * ways[8] - WARMTH * warmth
     waters = vapor + shares * (ways[5] / ways[0] - vapor)
     found = condensed(WARMTH * warmth + shares * extra, waters, pressure)[1]

@@ -15,7 +15,8 @@ import numpy as np
 from numcodecs import Blosc
 from numpy.typing import NDArray
 
-from pact.bench.world.rise import GRAVITY, WARMTH, most_vapor
+from pact.bench.world.rise import WARMTH, most_vapor
+from pact.bench.world.weather import GRAVITY
 from pact.common.contracts.units import Meters, Seconds, Unitless
 
 STORE = (

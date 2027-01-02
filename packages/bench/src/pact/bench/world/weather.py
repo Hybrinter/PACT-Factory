@@ -11,6 +11,11 @@ from numpy.typing import NDArray
 from pact.common.contracts.units import Meters, Seconds
 
 COLUMNS = 11
+GRAVITY = 9.80665
+DRY_AIR = 287.05
+MIXED_POWER = 2 / 7
+SHIFTED_UP_TO = 5000.0
+LARGEST_SHIFT = 3000.0
 
 type Values = NDArray[np.float64]
 
@@ -77,18 +82,24 @@ def read_weather(text: str) -> WeatherRecord:
     )
 
 
-def air_column(record: WeatherRecord, moment: Seconds) -> AirColumn:
+def air_column(record: WeatherRecord, moment: Seconds, ground: Meters) -> AirColumn:
     """Find the air at one moment. Between two moments of the record, it changes evenly.
+
+    The ground of a weather model is smooth: it lies above real valleys and below real hills. So the
+    air is moved up or down with the ground, and warms or cools as air does that changes its height.
+    The higher it is, the less it moves, and from `SHIFTED_UP_TO` above the ground not at all.
 
     Args:
         record: Of this place.
         moment: In true UTC.
+        ground: The real height of the ground there, above the ellipsoid.
 
     Returns:
         The air from the ground up.
 
     Raises:
-        ValueError: If the record does not reach that far.
+        ValueError: If the record does not reach that far, or the real ground is more than 3 km
+            above or below that of the model.
     """
     moments, at = record.moments, float(moment)
     if not moments[0] <= at <= moments[-1]:
@@ -97,11 +108,18 @@ def air_column(record: WeatherRecord, moment: Seconds) -> AirColumn:
     share = (at - moments[after - 1]) / (moments[after] - moments[after - 1])
     now = (1 - share) * record.numbers[after - 1] + share * record.numbers[after]
     ceilings, heights, pressures, temperatures, vapors, easts, norths, gusts, lifts, eddies = now.T
+    shift = float(ground) - float(heights[0])
+    if abs(shift) > LARGEST_SHIFT:
+        raise ValueError(f"the ground at {ground} m is {shift:.0f} m away from that of the weather")
+    moved, lid = (
+        shift * np.clip(1 - (one - heights[0]) / SHIFTED_UP_TO, 0, 1) for one in (heights, ceilings)
+    )
+    thinner = np.exp(-GRAVITY * moved / (DRY_AIR * temperatures))
     return AirColumn(
-        ceiling=Meters(float(ceilings[0])),
-        heights=heights,
-        pressures=pressures,
-        temperatures=temperatures,
+        ceiling=Meters(float(ceilings[0] + lid[0])),
+        heights=heights + moved,
+        pressures=pressures * thinner,
+        temperatures=temperatures * thinner**MIXED_POWER,
         vapors=vapors,
         easts=easts,
         norths=norths,

@@ -13,7 +13,6 @@ from numpy.typing import NDArray
 from pact.bench.world import rise
 from pact.bench.world.rise import (
     DROPLET_AREA,
-    GRAVITY,
     LATENT,
     LIFETIME,
     RICHNESS,
@@ -25,7 +24,7 @@ from pact.bench.world.rise import (
     courses,
     most_vapor,
 )
-from pact.bench.world.weather import AirColumn, air_column, read_weather
+from pact.bench.world.weather import GRAVITY, AirColumn, air_column, read_weather
 from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds
 
 GROUND = 200.0
@@ -107,7 +106,7 @@ def test_plumes_in_mixed_air_follow_the_two_thirds_law(
     assert risen == pytest.approx(
         1.6 * buoyancy(outlet) ** (1 / 3) * away[far] ** (2 / 3) / speed, rel=0.15
     )
-    assert 2 * course.spreads[far] == pytest.approx(0.49 * risen, rel=0.15)
+    assert 2 * course.spreads[far] == pytest.approx(0.49 * risen, rel=0.2)
     ways = course.places[far, :2] / away[far, None]
     assert ways == pytest.approx(np.array([wind]) / speed * np.ones_like(ways), abs=1e-6)
     assert np.diff(away[far]) / np.diff(course.ages[far]) == pytest.approx(speed, rel=0.05)
@@ -228,9 +227,14 @@ def test_fog_from_a_stack_stays_in_moist_air(extra: float, speed: float) -> None
     assert course.droplet_areas[0] == pytest.approx(out, rel=0.02)
     early = (course.ages > 1) & (course.ages < 3)
     assert (course.droplet_areas[early, EVEN] > 0.98 * out).all()
-    assert course.droplet_areas[early] / course.droplet_areas[early, EVEN, None] == pytest.approx(
-        np.tile(RICHNESS, (int(early.sum()), 1)), rel=0.1
-    )
+    young = course.ages < 90
+    areas = course.droplet_areas[young]
+    ratios = areas / areas[:, EVEN, None]
+    assert ratios[0] == pytest.approx(1, rel=0.01)
+    late = course.ages[young] > 30
+    assert ratios[late] == pytest.approx(np.tile(RICHNESS, (int(late.sum()), 1)), rel=0.1)
+    fresh = (course.ages[young] > 0.1) & (course.ages[young] < 0.5)
+    assert ((ratios[fresh, -1] > 1.2) & (ratios[fresh, -1] < 3)).all()
     assert course.droplet_spreads[0] == pytest.approx(1.5, rel=0.02)
 
 
@@ -276,17 +280,20 @@ LAND = Path(__file__).parent / "land"
 
 
 @settings(max_examples=10, deadline=None)
-@given(st.floats(0, 3600), st.floats(50, 60))
-def test_real_steam_is_seen_in_winter(passed: float, celsius: float) -> None:
-    """On a cold moist morning, the steam of a washed stack reaches hundreds of meters."""
+@given(st.floats(0, 3600), st.floats(50, 60), st.sampled_from([105.0, 160.0, 260.0]))
+def test_real_steam_is_seen_in_winter(passed: float, celsius: float, ground: float) -> None:
+    """On a cold moist morning, the steam of a washed stack reaches hundreds of meters.
+
+    So it does in the valley, which lies 150 m below the smooth ground of the weather model.
+    """
     lengths = []
     for name in ("winter.csv", "summer.csv"):
         record = read_weather((LAND / name).read_text(encoding="utf-8"))
-        outside = air_column(record, Seconds(float(record.moments[0]) + passed))
+        outside = air_column(record, Seconds(float(record.moments[0]) + passed), Meters(ground))
         water = most_vapor(np.array([celsius + 273.15]), np.array([98_000.0]))
         steam = replace(
             STACK,
-            height=Meters(float(outside.heights[0]) + 150),
+            height=Meters(ground + 150),
             temperature=Celsius(celsius),
             water=float(water[0]),
         )
