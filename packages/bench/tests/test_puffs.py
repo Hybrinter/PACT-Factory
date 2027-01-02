@@ -1,6 +1,7 @@
 """Tests of puffs: what comes out stays in them, and a film of them runs smoothly."""
 
 import math
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from pact.bench.world.puffs import (
     PuffSource,
     puffs_at,
 )
-from pact.bench.world.rise import LIFETIME, Course, Outlet, courses, most_vapor
+from pact.bench.world.rise import LIFETIME, RICHNESS, Course, Outlet, courses, most_vapor
 from pact.bench.world.weather import air_column, read_weather
 from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds
 
@@ -130,3 +131,71 @@ def test_many_plumes_follow_the_mean_way(season: str, share: float) -> None:
     assert np.hypot(*(np.mean(middles, axis=0) - mean)[:2]) < 0.1 * far + apart[:2].max()
     assert apart[:2].max() > 20
     assert np.hypot(*apart[:2]) < 0.5 * far
+
+
+@settings(max_examples=10, deadline=None)
+@given(SEASONS, SHARES)
+def test_steam_holds_as_many_droplets_as_its_clumps(season: str, share: float) -> None:
+    """The richness of clumps is spread like a bell curve of its logarithm, around a mean of 1."""
+    several = [source(season, seed, wet=True, flow=0) for seed in range(30)]
+    found = [puffs_at(one, moment(one, share)).areas.sum(axis=0) for one in several]
+    points, weights = np.polynomial.hermite_e.hermegauss(30)
+    rich = np.exp(CLUMPS * points - CLUMPS**2 / 2)
+    ages = np.linspace(0, FADING_AGE, 20_000)
+    expected = 0.0
+    hours = [course(several[0], end) for end in (0, 1)]
+    for way, part in zip(hours, (1 - share, share), strict=True):
+        by_age = [np.interp(ages, way.ages, areas) for areas in way.droplet_areas.T]
+        even = np.array([np.interp(rich, RICHNESS, areas) for areas in np.array(by_age).T])
+        expected += part * float(np.trapezoid(even @ weights / weights.sum(), ages))
+    assert np.mean(found, axis=0)[WATER] == pytest.approx(expected, rel=0.15)
+    assert np.delete(found, WATER, axis=1).max() == 0
+
+
+@settings(max_examples=15, deadline=None)
+@given(SEASONS, SEEDS, SHARES)
+def test_plumes_stay_between_ground_and_ceiling(season: str, seed: int, share: float) -> None:
+    """One that has risen through the ceiling may be above it."""
+    one = source(season, seed)
+    found = puffs_at(one, moment(one, share))
+    air = air_column(one.weather, moment(one, share))
+    highest = max(float(air.ceiling), *(course(one, end).places[:, 2].max() for end in (0, 1)))
+    assert found.centers[:, 2].min() >= air.heights[0]
+    assert found.centers[:, 2].max() <= highest + 1
+    thick = np.sqrt(found.shapes[:, 2, 2])
+    assert thick[:200].max() < highest - air.heights[0]
+
+
+@settings(max_examples=10, deadline=None)
+@given(SEASONS, SEEDS, st.sampled_from([0, 1]))
+def test_at_the_full_hour_only_its_own_weather_counts(season: str, seed: int, end: int) -> None:
+    """So the plume does not jump where one pair of hours follows another."""
+    one = source(season, seed)
+    numbers = one.weather.numbers.copy()
+    numbers[1 - end] = numbers[end]
+    steady = replace(one, weather=replace(one.weather, numbers=numbers))
+    first, second = (puffs_at(each, moment(one, end)) for each in (one, steady))
+    assert first.centers == pytest.approx(second.centers, abs=1e-6)
+    assert first.areas == pytest.approx(second.areas)
+
+
+@settings(max_examples=10, deadline=None)
+@given(SEASONS, SEEDS, st.floats(1, 1e6), st.booleans())
+def test_unknown_weather_is_refused(season: str, seed: int, beyond: float, early: bool) -> None:
+    """The record has to reach over the moment."""
+    one = source(season, seed)
+    first, last = one.weather.moments
+    with pytest.raises(ValueError, match="the weather is known from"):
+        puffs_at(one, Seconds(float(first - beyond if early else last + beyond)))
+
+
+def test_neighbors_hang_together_and_clumps_differ() -> None:
+    """Puffs that left one after the other overlap, and no two plumes look alike."""
+    one, other = source("winter", 1), source("winter", 2)
+    found, different = (smoke(puffs_at(each, moment(each, 0.4))) for each in (one, other))
+    middles = found.centers[: 4 * PARTS * 20].reshape(-1, PARTS, 3).mean(axis=1)
+    apart = np.linalg.norm(np.diff(middles, axis=0), axis=1)
+    lengths = np.sqrt(np.linalg.eigvalsh(found.shapes[::PARTS][: len(apart)])[:, -1])
+    assert np.median(apart / lengths) < 3
+    assert np.std(np.log(found.areas[:200, SMOKE])) == pytest.approx(CLUMPS, rel=0.25)
+    assert np.abs(found.centers[:400] - different.centers[:400]).max() > 20

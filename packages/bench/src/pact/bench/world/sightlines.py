@@ -340,15 +340,15 @@ def pixels_of(view: TrueView, places: Vectors) -> tuple[Vectors, Vectors]:
 
     Args:
         view: From where, when and in which direction.
-        places: On the axes of the Earth (ITRF), one row for each. Behind the camera, the result
-            means nothing.
+        places: On the axes of the Earth (ITRF), one row for each.
 
     Returns:
-        Row and column of each place. And how both change per meter that the place moves along each
+        Row and column of each place, not a number if it lies behind the camera. And how both change per meter that the place moves along each
         of the three axes.
     """
     eye, camera = _camera(view)
-    above, right, distance = (camera @ (places - eye).T)[:, :, None]
+    above, right, ahead = (camera @ (places - eye).T)[:, :, None]
+    distance = np.where(ahead > 0, ahead, np.nan)
     focal_length, optics = float(view.optics.focal_length), view.optics
     middle = (optics.height - 1) / 2, (optics.width - 1) / 2
     down, aside = -focal_length * above / distance, focal_length * right / distance
@@ -374,6 +374,9 @@ def places_at(view: TrueView, rows: Vectors, columns: Vectors, height: Meters) -
 
     Returns:
         Places on the axes of the Earth (ITRF), one row for each line.
+
+    Raises:
+        UnpreparedGroundError: If a line passes the Earth by.
     """
     eye, camera = _camera(view)
     optics = view.optics

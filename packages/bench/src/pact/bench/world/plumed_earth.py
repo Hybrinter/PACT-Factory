@@ -5,6 +5,7 @@ ground, and from what shines through it. All plumes in front of a pixel count as
 mean height. Hills hide plumes, and plumes rise over hills.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import product
@@ -16,7 +17,7 @@ from numpy.typing import NDArray
 from pact.bench.world.air import LEVEL_STEP, NARROW_BANDS, sun_at
 from pact.bench.world.blots import Blots, heights_of, merged, together
 from pact.bench.world.earth import PIXELS_AT_ONCE, ClearEarth, EarthLight, Lighting, nodes_of
-from pact.bench.world.layers import Particles, layer_tables
+from pact.bench.world.layers import LOWEST, Particles, layer_tables
 from pact.bench.world.puffs import PARTS, Puffs, PuffSource, puffs_at
 from pact.bench.world.scene import (
     ImagePlaces,
@@ -63,20 +64,23 @@ class _ViewedPlume:
 
     `top` is the height of its highest puff. `image` holds its puffs as the camera sees them: the
     depth of each kind of particles, and then the sum of depths times height. `shadow` holds the
-    depths on a plane across the sunlight. `glow` is the same plane for light that particles have
-    scattered, which spreads on its way down.
+    depths on a plane across the sunlight. `blurs` are the covariances that the same puffs have
+    there in scattered light, which spreads on its way to the ground.
     """
 
     name: str
     top: Meters
     image: Blots
     shadow: Blots
-    glow: Blots
+    blurs: Values
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class _Air:
     """What plumes add to the light of one view.
+
+    `dark` gives the depth of plumes between the Sun and the plane of shadows, and `glow` the share
+    of sunlight in each narrow band that arrives there scattered.
 
     `levels` gives, for row, column and height, three values for each narrow band: the light of the
     air above that height, and how bright a white surface there looks in sunlight and in the light
@@ -124,8 +128,10 @@ class _Placed:
     """Puffs on the turning Earth: their centers and shapes along its axes (ITRF), and the rest.
 
     `above` is how far each center is above the ground, and `seen` which share of it no hill hides.
+    `up` points up at the outlet.
     """
 
+    up: Values
     places: Values
     shapes: Values
     areas: Values
@@ -166,6 +172,7 @@ def _placed(puffs: Puffs, plume: SimulatedPlume, view: TrueView, terrain: Terrai
     sights = (eye - places) @ axes.T
     ways = np.stack([sights[:, 1] / METERS_PER_DEGREE, sights[:, 0] / shrink], axis=-1)
     return _Placed(
+        up=axes[2],
         places=places,
         shapes=axes.T @ puffs.shapes @ axes,
         areas=puffs.areas,
@@ -200,13 +207,15 @@ def _viewed(
 
     `frame` is the origin of that plane and, as columns, its two axes.
     """
+    sun = sun_at(view.experiment.station.valid_at).direction
+    high = float(placed.up @ sun)
     pixels, changes = pixels_of(view, placed.places)
     sizes = np.linalg.norm(np.cross(changes[:, 0], changes[:, 1]), axis=1)
     depths = placed.areas * (placed.seen * sizes)[:, None]
     origin, across = frame
     spots = (placed.places - origin) @ across
     shapes = across.T @ placed.shapes @ across
-    wider = (WIDENING * placed.above)[:, None, None] ** 2 * np.eye(2)
+    far = placed.above / max(high, math.cos(math.radians(LOWEST)))
     return _ViewedPlume(
         name=name,
         top=Meters(float(placed.heights.max(initial=0))),
@@ -216,7 +225,7 @@ def _viewed(
             amounts=np.column_stack([depths, depths.sum(axis=1) * placed.heights]),
         ),
         shadow=Blots(centers=spots, shapes=shapes, amounts=placed.areas),
-        glow=merged(Blots(centers=spots, shapes=shapes + wider, amounts=placed.areas), PARTS),
+        blurs=shapes + (WIDENING * far)[:, None, None] ** 2 * np.eye(2),
     )
 
 
@@ -230,6 +239,21 @@ def _frame(view: TrueView) -> tuple[Values, Values]:
     north, east = (np.array([float(one)]) for one in below)
     origin = earth_places(north, east, np.zeros(1))[0]
     return origin, np.stack([first, np.cross(sun, first)], axis=-1)
+
+
+def _glow(plumes: tuple[_ViewedPlume, ...], dark: Blots, veils: Veils) -> Blots:
+    """Spread the light that plumes scatter towards the ground.
+
+    Each puff scatters as much as its share of all that the sunlight crosses there. So the shadow of
+    a dense plume does not glow more than it takes away.
+    """
+    depths = heights_of(dark, dark.centers)
+    pixels = np.concatenate([plume.image.centers for plume in plumes])
+    shares = veils.read(veils.shades, pixels, depths)
+    total = np.maximum(depths @ ALL_KINDS, np.finfo(np.float32).tiny)
+    amounts = dark.amounts.sum(axis=1)[:, None] * shares / total[:, None]
+    shapes = np.concatenate([plume.blurs for plume in plumes])
+    return merged(Blots(centers=dark.centers, shapes=shapes, amounts=amounts), PARTS)
 
 
 class PlumedEarth(Scene):
@@ -295,12 +319,14 @@ class PlumedEarth(Scene):
         origin, across = _frame(view)
         rows, columns = nodes
         places = [places_at(view, rows, columns, Meters(level)) for level in levels]
+        veils = veils_over(band, lighting.angles, np.unique(rows), np.unique(columns))
+        dark = together([plume.shadow for plume in viewed])
         found = _Air(
             view=view,
             plumes=viewed,
-            dark=together([plume.shadow for plume in viewed]),
-            glow=together([plume.glow for plume in viewed]),
-            veils=veils_over(band, lighting.angles, np.unique(rows), np.unique(columns)),
+            dark=dark,
+            glow=_glow(viewed, dark, veils),
+            veils=veils,
             levels=_by_height(nodes, levels, np.transpose(white, (3, 1, 0, 2))),
             shadows=_by_height(nodes, levels, (np.array(places) - origin) @ across),
         )
@@ -313,9 +339,9 @@ class PlumedEarth(Scene):
         spots = air.shadows.at(parts.places).astype(np.float64)
         sunny, waves = parts.sunny, parts.waves
         dark, glow = heights_of(air.dark, spots), heights_of(air.glow, spots)
-        some = np.flatnonzero((dark + glow) @ ALL_KINDS)
+        some = np.flatnonzero((dark @ ALL_KINDS > 0) | (glow[:, 0] > 0))
         straight = veils.straight(dark[some])
-        sunny[some] *= straight + veils.read(veils.shades, pixels[some], glow[some])
+        sunny[some] *= straight + glow[some]
         waves[some] *= straight
         light = parts.paths + sunny + parts.others + waves
         each = {plume.name: heights_of(plume.image, pixels) for plume in air.plumes}
