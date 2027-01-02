@@ -22,7 +22,7 @@ from pact.bench.world.terrain import (
     places_on,
 )
 from pact.common.contracts.orbit import Position
-from pact.common.contracts.units import Meters, Pixels
+from pact.common.contracts.units import Degrees, Meters, Pixels
 
 EQUATOR_RADIUS = 6_378_137.0
 POLE_RADIUS = 6_356_752.314245
@@ -322,6 +322,66 @@ def ground_at(traced: TracedView, rows: ImagePlaces, columns: ImagePlaces) -> Gr
     return GroundPlaces(north=north, east=east, heights=heights)
 
 
+def geodetic(place: Position) -> tuple[Degrees, Degrees]:
+    """Find the latitude and longitude of a place.
+
+    Args:
+        place: Near the ground.
+
+    Returns:
+        Both in degrees, exact to less than a millimeter on the ground.
+    """
+    north, east = _geodetic(np.array([float(place.x), float(place.y), float(place.z)]))
+    return Degrees(float(north)), Degrees(float(east))
+
+
+def pixels_of(view: TrueView, places: Vectors) -> tuple[Vectors, Vectors]:
+    """Find where places show up in an image, also beside it. What may hide them does not count.
+
+    Args:
+        view: From where, when and in which direction.
+        places: On the axes of the Earth (ITRF), one row for each. Behind the camera, the result
+            means nothing.
+
+    Returns:
+        Row and column of each place. And how both change per meter that the place moves along each
+        of the three axes.
+    """
+    eye, camera = _camera(view)
+    above, right, distance = (camera @ (places - eye).T)[:, :, None]
+    focal_length, optics = float(view.optics.focal_length), view.optics
+    middle = (optics.height - 1) / 2, (optics.width - 1) / 2
+    down, aside = -focal_length * above / distance, focal_length * right / distance
+    pixels = np.concatenate([middle[0] + down, middle[1] + aside], axis=-1)
+    changes = np.stack(
+        [
+            (-focal_length * camera[0] - down * camera[2]) / distance,
+            (focal_length * camera[1] - aside * camera[2]) / distance,
+        ],
+        axis=1,
+    )
+    return pixels, changes
+
+
+def places_at(view: TrueView, rows: Vectors, columns: Vectors, height: Meters) -> Vectors:
+    """Find where lines of sight come down to a height.
+
+    Args:
+        view: From where, when and in which direction.
+        rows: Where in the image, in one axis.
+        columns: The same shape as `rows`.
+        height: Above the ellipsoid.
+
+    Returns:
+        Places on the axes of the Earth (ITRF), one row for each line.
+    """
+    eye, camera = _camera(view)
+    optics = view.optics
+    down, aside = rows - (optics.height - 1) / 2, columns - (optics.width - 1) / 2
+    ahead = np.full_like(down, float(optics.focal_length))
+    return _at_height(eye, np.stack([-down, aside, ahead], axis=-1) @ camera, height)
+
+
 def appears_at(place: Position, view: TrueView) -> tuple[Pixels, Pixels] | None:
     """Find where a place shows up in an image. What may hide it does not count.
 
@@ -335,11 +395,10 @@ def appears_at(place: Position, view: TrueView) -> tuple[Pixels, Pixels] | None:
     eye, camera = _camera(view)
     target = np.array([float(place.x), float(place.y), float(place.z)])
     up = target / np.array([EQUATOR_RADIUS, EQUATOR_RADIUS, POLE_RADIUS]) ** 2
-    above, right, distance = (camera @ (target - eye)).tolist()
-    if distance <= 0 or float((target - eye) @ up) >= 0:
+    if float(camera[2] @ (target - eye)) <= 0 or float((target - eye) @ up) >= 0:
         return None
-    focal_length, optics = float(view.optics.focal_length), view.optics
-    below, beside = -focal_length * above / distance, focal_length * right / distance
-    if abs(below) * 2 > optics.height or abs(beside) * 2 > optics.width:
+    row, column = pixels_of(view, target[None])[0][0].tolist()
+    height, width = view.optics.height, view.optics.width
+    if abs(2 * row - height + 1) > height or abs(2 * column - width + 1) > width:
         return None
-    return Pixels((optics.height - 1) / 2 + below), Pixels((optics.width - 1) / 2 + beside)
+    return Pixels(row), Pixels(column)

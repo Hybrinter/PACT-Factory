@@ -40,6 +40,7 @@ from pact.common.contracts.units import MetersPerSecond
 NODES = (5j, 9j)
 LEAST_LEVELS = 4
 FACTORS = 7
+OVER_WHITE = [0, 4, 2]
 FAINTEST = 1e-300
 PIXELS_AT_ONCE = 50_000
 
@@ -47,18 +48,66 @@ type Values = NDArray[np.float64]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
-class _Lighting:
+class Lighting:
     """The light over one view.
 
     Within a view, the directions of Sun and station change so little that polynomials are exact to
     0.5%, and much faster than looking up every pixel. `factors` gives `FACTORS` values for each
     narrow band, and then east, north and up of the Sun. Of the glitter of waves it gives
     the logarithm, because that fades by many powers of ten within one view.
+
+    Attributes:
+        view: This one.
+        traced: Its lines of sight.
+        factors: Takes row, column and height of the ground.
+        angles: Where Sun and station stand over the nodes of `NODES`, row after row.
+        towards: East, north and up of the Sun there, one row for each node.
+        by_level: What a white surface over each node would look like at every `LEVEL_STEP` of
+            height: the light of the air above it, its light from the Sun, and that from the sky.
+            Axes: these three, level, node, narrow band.
     """
 
     view: TrueView
     traced: TracedView
     factors: Smooth
+    angles: SkyAngles
+    towards: Values
+    by_level: Values
+
+
+@dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class EarthLight:
+    """What makes up the light from some pixels. Every array has the axes pixel and narrow band.
+
+    Attributes:
+        paths: From the air between the ground and the station.
+        sunny: Sunlight from the ground that came to it straight from the Sun.
+        waves: The glitter of the Sun on water.
+        others: From the ground, in the light of the sky, and from its surroundings through haze.
+        nearby: What the mean ground around each place looks like.
+        places: Where the pixels show the ground, one row, column and height for each.
+    """
+
+    paths: NDArray[np.float32]
+    sunny: NDArray[np.float32]
+    waves: NDArray[np.float32]
+    others: NDArray[np.float32]
+    nearby: NDArray[np.float32]
+    places: NDArray[np.float32]
+
+
+def nodes_of(view: TrueView) -> NDArray[np.float32]:
+    """Choose the few pixels for which the light of a view is worked out.
+
+    Args:
+        view: Any.
+
+    Returns:
+        Their rows and columns, as two rows of numbers.
+    """
+    height, width = view.optics.height, view.optics.width
+    nodes = np.mgrid[: height : NODES[0], : width : NODES[1]]
+    return nodes.reshape(2, -1).astype(np.float32)
 
 
 def _shares_at(ground: Ground, terrain: Terrain, places: GroundPlaces) -> NDArray[np.float32]:
@@ -118,7 +167,12 @@ class ClearEarth(Scene):
         rises = np.gradient(terrain.heights, spacings[0], spacings[1] * shrink)
         self._slopes = np.stack(rises, axis=-1).astype(np.float32)
         self._surroundings = surroundings(ground)
-        self._lightings: dict[Band, _Lighting] = {}
+        self._lightings: dict[Band, Lighting] = {}
+
+    @property
+    def terrain(self) -> Terrain:
+        """Tell the heights of the ground."""
+        return self._terrain
 
     def _factors(self, band: Band, angles: SkyAngles, sun: Sun, up: Values) -> Values:
         """Compute what `light` multiplies with the ground. Axes: factor, level, place, band."""
@@ -138,13 +192,23 @@ class ClearEarth(Scene):
             ]
         ).swapaxes(2, 3)
 
-    def _lighting(self, view: TrueView, band: Band) -> _Lighting:
-        """Work out the light over a view, or remember it from the last time."""
+    def lighting(self, view: TrueView, band: Band) -> Lighting:
+        """Work out the light over a view, or remember it from the last time.
+
+        Args:
+            view: From where, when and in which direction.
+            band: The camera in question.
+
+        Returns:
+            What `parts` needs for any pixels of this view.
+
+        Raises:
+            UnpreparedGroundError: If a direction meets land that is not prepared.
+        """
         known = self._lightings.get(band)
         if known is not None and known.view == view:
             return known
-        nodes = np.mgrid[: view.optics.height : NODES[0], : view.optics.width : NODES[1]]
-        nodes = nodes.reshape(2, -1).astype(np.float32)
+        nodes = nodes_of(view)
         traced = trace(view, self._terrain)
         places = ground_at(traced, *nodes)
         sun = sun_at(view.experiment.station.valid_at)
@@ -153,22 +217,40 @@ class ClearEarth(Scene):
         angles, towards = _sky(view, north, east, sun.direction)
         seen = np.maximum(traced.hits[2], 0) // LEVEL_STEP
         levels = np.arange(int(seen.min()), int(seen.max()) + LEAST_LEVELS)
-        factors = self._factors(band, angles, sun, towards[:, 2])[:, levels]
+        factors = self._factors(band, angles, sun, towards[:, 2])
         known_at = [np.append(node, level) for level in levels * LEVEL_STEP for node in nodes.T]
         values = [
             np.append(factors[:, level, node], towards[node])
-            for level in range(len(levels))
+            for level in levels
             for node in range(nodes.shape[1])
         ]
         smooth = smoothed(np.array(known_at, dtype=np.float64), np.array(values))
-        found = _Lighting(view=view, traced=traced, factors=smooth)
+        found = Lighting(
+            view=view,
+            traced=traced,
+            factors=smooth,
+            angles=angles,
+            towards=towards,
+            by_level=factors[OVER_WHITE],
+        )
         self._lightings[band] = found
         return found
 
-    def _strip(
-        self, lighting: _Lighting, band: Band, rows: ImagePlaces, columns: ImagePlaces
-    ) -> Light:
-        """Compute the light of so few pixels that the numbers stay in the processor's cache."""
+    def parts(
+        self, lighting: Lighting, band: Band, rows: ImagePlaces, columns: ImagePlaces
+    ) -> EarthLight:
+        """Compute the light of some pixels, in parts.
+
+        Args:
+            lighting: Of this view and band.
+            band: The camera in question.
+            rows: Where in the image, in one axis. With more than `PIXELS_AT_ONCE`, the numbers
+                do not stay in the cache of the processor.
+            columns: The same shape as `rows`.
+
+        Returns:
+            The sum of all but `nearby` is what the camera sees.
+        """
         places = ground_at(lighting.traced, rows, columns)
         at = np.stack([rows, columns, np.maximum(places.heights, 0)], axis=-1).reshape(-1, 3)
         known = lighting.factors.at(at)
@@ -186,18 +268,28 @@ class ClearEarth(Scene):
         shares = _shares_at(self._ground, self._terrain, places)
         nearby = _shares_at(self._surroundings, self._terrain, places)
         here, there = narrow_shares(shares, band), narrow_shares(nearby, band)
-        surface = here * (sunlit * facing[:, None] + skylit) + there * around
-        light = path + surface / (1 - back * there) + shares[:, -1:] * level * np.exp(waves)
-        return np.maximum(light, 0).astype(np.float32)
+        again = np.float32(1) / (np.float32(1) - back * there)
+        others = (here * skylit + there * around) * again
+        return EarthLight(
+            paths=path,
+            sunny=here * sunlit * facing[:, None] * again,
+            waves=shares[:, -1:] * level * np.exp(waves),
+            others=others.astype(np.float32),
+            nearby=(there * (level + skylit + around) * again).astype(np.float32),
+            places=at,
+        )
 
     @override
     def light(self, view: TrueView, band: Band, rows: ImagePlaces, columns: ImagePlaces) -> Light:
-        lighting = self._lighting(view, band)
+        lighting = self.lighting(view, band)
         flat = rows.ravel(), columns.ravel()
-        strips = [
-            self._strip(lighting, band, *(one[start : start + PIXELS_AT_ONCE] for one in flat))
-            for start in range(0, rows.size, PIXELS_AT_ONCE)
-        ]
+        strips = []
+        for start in range(0, rows.size, PIXELS_AT_ONCE):
+            some = self.parts(
+                lighting, band, *(one[start : start + PIXELS_AT_ONCE] for one in flat)
+            )
+            light = some.paths + some.sunny + some.others + some.waves
+            strips.append(np.maximum(light, 0).astype(np.float32))
         return np.concatenate(strips).reshape(*rows.shape, -1)
 
     @override
