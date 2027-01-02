@@ -20,7 +20,7 @@ from numpy.typing import NDArray
 from pact.bench.world.layers import Particles
 from pact.bench.world.rise import LIFETIME, RICHNESS, Course, Outlet, courses
 from pact.bench.world.smooth import blended
-from pact.bench.world.weather import AirColumn, WeatherRecord, air_column
+from pact.bench.world.weather import WeatherColumn, WeatherRecord, air_column
 from pact.common.contracts.units import Meters, Seconds, Unitless
 
 SPACING = 2.0
@@ -115,7 +115,7 @@ class _Flow:
     """A plume at one moment between two entries: its mean way, and eddies that take turns."""
 
     course: Course
-    air: AirColumn
+    air: WeatherColumn
     hours: tuple[_Hour, _Hour]
     share: Unitless
 
@@ -131,7 +131,7 @@ class _Flow:
         return here
 
 
-def _turned_back(heights: Values, mean: Values, air: AirColumn) -> Values:
+def _turned_back(heights: Values, mean: Values, air: WeatherColumn) -> Values:
     """Keep air between the ground and the ceiling, or the mean height if that is above it."""
     floor = float(air.heights[0])
     thick = np.maximum(float(air.ceiling), mean) - floor
@@ -139,7 +139,7 @@ def _turned_back(heights: Values, mean: Values, air: AirColumn) -> Values:
     return kept
 
 
-def _eddies(course: Course, air: AirColumn, seed: tuple[int, int]) -> _Eddies:
+def _eddies(course: Course, air: WeatherColumn, seed: tuple[int, int]) -> _Eddies:
     """Draw the eddies at the height where a plume travels."""
     height = course.places[len(course.ages) * 3 // 4, 2]
     gust, lift, size, east, north = (
