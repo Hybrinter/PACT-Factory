@@ -3,10 +3,12 @@
 Run `uv run tools/fix.py`, then `uv run tools/check.py`, before you finish. Every check must pass.
 
 **Before you grep for or open a Python function or class, run `pact-graph explore NAME`.** For its
-callers, run `pact-graph callers NAME`. Both read your current checkout, edits included.
+callers, run `pact-graph callers NAME`. To list what a Python file or folder defines, run
+`pact-graph outline PATH`. All three read your current checkout, edits included.
 
-- Give exact names, several at once if you like: `pact-graph explore limits open_conflicts`. Add
-  `--max-files 3` if a name is defined in several files, and `--path DIRECTORY` for another checkout.
+- Give exact names, several at once: `pact-graph explore limits open_conflicts` (covers functions,
+  classes, type aliases and constants; up to 5 files by default, widen with `--max-files 12`).
+  Add `--path DIRECTORY` only when querying another checkout.
 - `callers` matches names, so it can miss aliases and dynamic calls. Confirm what you rely on.
 - If it is not installed or finds nothing, search as usual. Never run `spannercg sync`.
 
