@@ -25,7 +25,7 @@ from pact.bench.world.rise import (
 )
 from pact.bench.world.weather import (
     GRAVITY,
-    AirColumn,
+    WeatherColumn,
     air_column,
     most_vapor,
     read_weather,
@@ -48,7 +48,7 @@ type Values = NDArray[np.float64]
 
 def air(
     wind: tuple[float, float], holding: float = 0, moist: float = 0, stir: float = 0
-) -> AirColumn:
+) -> WeatherColumn:
     """Make air that gets warmer with height by `holding`, compared with mixed air, per meter.
 
     `moist` is the share of the vapor that it could hold.
@@ -58,7 +58,7 @@ def air(
     weights = np.cumsum(np.append(0, 50 * GRAVITY / (287.05 * temperatures[1:])))
     full = np.ones_like(above)
     pressures = 101_325 * np.exp(-weights)
-    return AirColumn(
+    return WeatherColumn(
         ceiling=Meters(GROUND + 9000),
         heights=GROUND + above,
         pressures=pressures,
@@ -72,7 +72,7 @@ def air(
     )
 
 
-def follow(outlet: Outlet, outside: AirColumn) -> Course:
+def follow(outlet: Outlet, outside: WeatherColumn) -> Course:
     """Follow one plume."""
     return courses([outlet], [outside])[0]
 

@@ -24,7 +24,7 @@ from pact.bench.world.weather import (
     ICE_POINT,
     MAGNUS,
     VAPOR_MASS,
-    AirColumn,
+    WeatherColumn,
     most_vapor,
 )
 from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds, Unitless
@@ -152,7 +152,7 @@ class _Slices:
     densities: Values
 
 
-def _surroundings(columns: Sequence[AirColumn]) -> _Surroundings:
+def _surroundings(columns: Sequence[WeatherColumn]) -> _Surroundings:
     """Put the air over each outlet on even steps of height."""
     steps = GRID_STEP * np.arange(GRID_LEVELS)
     tables = []
@@ -263,7 +263,7 @@ def _ages(start: Seconds) -> Values:
     return np.interp(np.linspace(0, effort[-1], STEPS + 1), effort, fine)
 
 
-def courses(outlets: Sequence[Outlet], columns: Sequence[AirColumn]) -> tuple[Course, ...]:
+def courses(outlets: Sequence[Outlet], columns: Sequence[WeatherColumn]) -> tuple[Course, ...]:
     """Follow several plumes for an hour, as if the weather of the moment had always been there.
 
     Args:

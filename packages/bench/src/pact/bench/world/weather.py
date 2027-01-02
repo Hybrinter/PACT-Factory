@@ -24,7 +24,7 @@ type Values = NDArray[np.float64]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
-class AirColumn:
+class WeatherColumn:
     """The air over one place at one moment, from the ground up. Every array has one value a level.
 
     Attributes:
@@ -59,7 +59,7 @@ class WeatherRecord:
 
     Attributes:
         moments: In true UTC, rising.
-        numbers: For each moment and level the ceiling, and then the arrays of `AirColumn`.
+        numbers: For each moment and level the ceiling, and then the arrays of `WeatherColumn`.
     """
 
     moments: Values
@@ -102,7 +102,7 @@ def most_vapor(temperatures: Values, pressures: Values) -> Values:
     return held
 
 
-def air_column(record: WeatherRecord, moment: Seconds, ground: Meters) -> AirColumn:
+def air_column(record: WeatherRecord, moment: Seconds, ground: Meters) -> WeatherColumn:
     """Find the air at one moment. Between two moments of the record, it changes evenly.
 
     The ground of a weather model is smooth: it lies above real valleys and below real hills. So the
@@ -137,7 +137,7 @@ def air_column(record: WeatherRecord, moment: Seconds, ground: Meters) -> AirCol
     )
     thinner = np.exp(-GRAVITY * moved / (DRY_AIR * temperatures))
     pressures, temperatures = pressures * thinner, temperatures * thinner**MIXED_POWER
-    return AirColumn(
+    return WeatherColumn(
         ceiling=Meters(float(ceilings[0] + lid[0])),
         heights=heights + moved,
         pressures=pressures,

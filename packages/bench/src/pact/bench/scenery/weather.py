@@ -116,7 +116,7 @@ def _unrest(above: Values, surface: Mapping[str, Unitless]) -> tuple[Values, Val
 
 
 def _column(profile: Values, surface: Mapping[str, Unitless], geoid: Meters) -> Values:
-    """Put the air over one place together, one row for each level in the order of `AirColumn`."""
+    """Put the air over one place together, one row for each level in the order of `WeatherColumn`."""
     flat = np.append(float(surface["geopotential_at_surface"]), profile[0]) / GRAVITY
     heights = EARTH_RADIUS * flat / (EARTH_RADIUS - flat)
     push, warmth = float(surface["surface_pressure"]), float(surface["2m_temperature"])
