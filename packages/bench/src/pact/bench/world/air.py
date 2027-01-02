@@ -11,18 +11,17 @@ cases tried at sea level.
 Light is given for narrow bands, in watts per square meter, steradian and micrometer.
 """
 
-import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
-from itertools import product
 
 import numpy as np
 import satkit
 from numpy.typing import NDArray
 
 from pact.bench.world.propagation import flight_settings
+from pact.bench.world.smooth import blended
 from pact.common.contracts.images import Band
 from pact.common.contracts.units import Meters, Seconds, Unitless
 
@@ -240,24 +239,6 @@ def air_tables() -> AirTables:
     return read_air(scattering, gases)
 
 
-def _between(nodes: Values, wanted: Values) -> tuple[NDArray[np.int64], Values]:
-    """Find the node below each wanted value, and how far it is to the next. The ends hold on."""
-    first = np.clip(np.searchsorted(nodes, wanted, side="right") - 1, 0, len(nodes) - 2)
-    share = (wanted - nodes[first]) / (nodes[first + 1] - nodes[first])
-    return first, np.clip(share, 0, 1)
-
-
-def _blended(table: Values, axes: tuple[Values, ...], wanted: tuple[Values, ...]) -> Values:
-    """Read a table between its nodes. Its last axes are `axes`, and one for the points is left."""
-    shape = np.broadcast_shapes(*map(np.shape, wanted))
-    blended = np.zeros((*table.shape[: table.ndim - len(axes)], *shape))
-    sides = [((1 - share, at), (share, at + 1)) for at, share in map(_between, axes, wanted)]
-    for corner in product(*sides):
-        weight = math.prod(share for share, _ in corner)
-        blended += table[(..., *(at for _, at in corner))] * weight
-    return blended
-
-
 def _air_mass(zeniths: Values) -> Values:
     """Count how much air a slanted line crosses, as multiples of a vertical one."""
     sine = np.sin(np.radians(zeniths)) / (1 + AIR_DEPTH / EARTH_RADIUS)
@@ -279,7 +260,7 @@ def _through_gases(
         crossed = amounts[:, None] * masses
         axes = tables.heights, np.sqrt(tables.amounts[name])
         depths = np.log(np.maximum(tables.gases[name][bands], DARKEST))
-        known = _blended(depths, axes, (heights[:, None], np.sqrt(crossed)))
+        known = blended(depths, axes, (heights[:, None], np.sqrt(crossed)))
         through *= np.exp(np.moveaxis(known, 0, 1))
     return through
 
@@ -308,9 +289,9 @@ def air_above(
     haze = np.array(condition.haze)
 
     def by_level(table: Values, axes: tuple[Values, ...], wanted: tuple[Values, ...]) -> Values:
-        chosen = _blended(np.moveaxis(table[bands], 1, -1), (tables.hazes,), (haze,))
-        known = np.moveaxis(_blended(np.log(chosen), axes, wanted), 1, -1)
-        return np.moveaxis(np.exp(_blended(known, (tables.heights,), (levels,))), -1, 0)
+        chosen = blended(np.moveaxis(table[bands], 1, -1), (tables.hazes,), (haze,))
+        known = np.moveaxis(blended(np.log(chosen), axes, wanted), 1, -1)
+        return np.moveaxis(np.exp(blended(known, (tables.heights,), (levels,))), -1, 0)
 
     def crossing(table: Values, slants: Values) -> Values:
         slant = np.cos(np.radians(tables.zeniths))

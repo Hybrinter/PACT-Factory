@@ -3,7 +3,8 @@
 It is run by hand, and only if the scenes have to change. `pact-scenery air FOLDER` makes the tables
 of light in air. It keeps in the folder what the next run can use again, and `--jobs` says how many
 cases it computes side by side. `pact-scenery land FOLDER` cuts the small piece of real land that
-the tests look at, and writes it to the folder.
+the tests look at, and writes it to the folder. `pact-scenery layers FOLDER` makes the tables of
+droplets, smoke and dust, and keeps in the folder how a single particle scatters light.
 """
 
 import argparse
@@ -20,6 +21,7 @@ from sasktran2.database import StandardDatabase
 from sasktran2.solar import SolarModel
 
 from pact.bench.scenery.gases import SHARES, WATER, fetch_lines, line_thickness, standard_column
+from pact.bench.scenery.layers import KINDS, LayerNodes, layer_table
 from pact.bench.scenery.patches import Area, grid_text, measured_heights, photographed
 from pact.bench.scenery.tables import Nodes, gas_table, scattering_table
 from pact.bench.world.air import NARROW_BANDS
@@ -32,6 +34,12 @@ NODES = Nodes(
     zeniths=tuple(map(Degrees, (0, 20, 35, 50, 60, 70, 75, 80, 85))),
     views=tuple(map(Degrees, (0, 15, 30, 45, 55, 65, 72, 78))),
     azimuths=tuple(map(Degrees, (0, 20, 45, 70, 90, 115, 140, 160, 180))),
+)
+LAYER_NODES = LayerNodes(
+    depths=(0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64),
+    zeniths=tuple(map(Degrees, (0, 20, 35, 50, 60, 70, 80, 85))),
+    views=NODES.views,
+    azimuths=NODES.azimuths,
 )
 MASSES = (0, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24)
 AMOUNTS = {
@@ -114,6 +122,15 @@ def _write_air(folder: Path, jobs: int) -> None:
     (RECORDS / "air.csv").write_bytes(light.encode())
 
 
+def _write_layers(folder: Path) -> None:
+    """Compute the two tables of layers, and replace the records."""
+    bands = tuple(edges for camera in NARROW_BANDS.values() for edges in camera)
+    folder.mkdir(parents=True, exist_ok=True)
+    layers, spheres = layer_table(bands, LAYER_NODES, KINDS, folder)
+    (RECORDS / "layers.csv").write_bytes(layers.encode())
+    (RECORDS / "spheres.csv").write_bytes(spheres.encode())
+
+
 def _write_land(folder: Path) -> None:
     """Cut out the Rhine and the hills beside it near Bonn."""
     folder.mkdir(parents=True, exist_ok=True)
@@ -130,14 +147,16 @@ def main() -> None:
         SystemExit: If a file cannot be downloaded or written.
     """
     parser = argparse.ArgumentParser(prog="pact-scenery", description=__doc__)
-    parser.add_argument("what", choices=["air", "land"])
+    parser.add_argument("what", choices=["air", "land", "layers"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--jobs", type=int, default=2)
     given = parser.parse_args()
     try:
         if given.what == "air":
             _write_air(given.folder, given.jobs)
-        else:
+        elif given.what == "land":
             _write_land(given.folder)
+        else:
+            _write_layers(given.folder)
     except OSError as error:
         raise SystemExit(f"nothing prepared: {error}") from error

@@ -11,7 +11,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from pact.bench.scenery.scattering import AirCase, haze_optics, scattered
+from pact.bench.scenery.scattering import HAZE, AirCase, scattered, sphere_optics
 from pact.bench.scenery.tables import band_wavelengths
 from pact.bench.world import air
 from pact.bench.world.air import (
@@ -107,7 +107,7 @@ def test_the_tables_give_what_the_full_computation_gives(
     clear = AirCondition(haze=haze, vapor=Meters(0))
     above = air_above(tables, band, clear, angles(zenith, view, azimuth))
     waves = np.stack([band_wavelengths(edges) for edges in NARROW_BANDS[band]])
-    optics = haze_optics(waves.ravel(), folder)
+    optics = sphere_optics(HAZE, waves.ravel(), folder)
     case = AirCase(haze=haze, height=Meters(level * LEVEL_STEP), zenith=Degrees(zenith))
     light = scattered(
         waves.ravel(), optics, case, np.array([view * 1.0]), np.array([azimuth * 1.0])

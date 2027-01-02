@@ -17,10 +17,11 @@ from numpy.typing import NDArray
 
 from pact.bench.scenery import command, patches
 from pact.bench.scenery.patches import Area
-from pact.bench.scenery.scattering import AirCase, haze_optics, scattered
+from pact.bench.scenery.scattering import HAZE, AirCase, scattered, sphere_optics
 from pact.bench.scenery.tables import Edges, Nodes, band_wavelengths, gas_table, scattering_table
 from pact.bench.world.air import read_air
 from pact.bench.world.ground import read_ground
+from pact.bench.world.layers import Particles
 from pact.bench.world.terrain import read_terrain
 from pact.common.contracts.units import Degrees, Meters
 
@@ -59,7 +60,7 @@ def expected_row(edges: Edges, nodes: Nodes, case: AirCase, folder: Path) -> lis
     """Compute what a row has to hold after the case: means in which bright waves count more."""
     waves = band_wavelengths(edges)
     views, azimuths = (np.array(some, np.float64) for some in (nodes.views, nodes.azimuths))
-    light = scattered(waves, haze_optics(waves, folder), case, views, azimuths)
+    light = scattered(waves, sphere_optics(HAZE, waves, folder), case, views, azimuths)
     share = sunlight(waves) / sunlight(waves).sum()
     found = [share @ one for one in (light.directs, light.totals, light.returns)]
     paths = np.einsum("w,wva->va", share, light.paths).ravel()
@@ -232,6 +233,21 @@ def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.Monkey
     assert not list(records.iterdir())
 
 
+def test_the_command_makes_layers(records: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every kind of particles gets its tables, for all nine bands. They can be made again."""
+    asked = Mock(return_value=("layers", "spheres"))
+    monkeypatch.setattr(command, "layer_table", asked)
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "layers", str(records / "new" / "mie")])
+    command.main()
+    command.main()
+    assert (records / "layers.csv").read_text(encoding="utf-8") == "layers"
+    assert (records / "spheres.csv").read_text(encoding="utf-8") == "spheres"
+    bands, _, kinds, folder = asked.call_args.args
+    assert len(bands) == 9
+    assert set(kinds) == set(Particles)
+    assert folder.is_dir()
+
+
 def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Both files cover the same place, and the heights reach further. They can be made again."""
     asked: list[str] = []
@@ -266,4 +282,6 @@ def test_the_command_explains_itself(
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "--help"])
     with pytest.raises(SystemExit):
         command.main()
-    assert "usage: pact-scenery [-h] [--jobs JOBS] {air,land} folder" in capsys.readouterr().out
+    assert (
+        "usage: pact-scenery [-h] [--jobs JOBS] {air,land,layers} folder" in capsys.readouterr().out
+    )
