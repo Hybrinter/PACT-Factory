@@ -233,7 +233,7 @@ def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.Monkey
 
 
 def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Both files cover the same place, and the heights reach further. A second run replaces them."""
+    """Both files cover the same place, and the heights reach further. They can be made again."""
     asked: list[str] = []
 
     def sampled(address: str, area: Area, *_: object, **__: object) -> NDArray[np.float64]:
