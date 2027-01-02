@@ -8,7 +8,14 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from pact.bench.scenery.scattering import HAZE, AirCase, scattered, sphere_optics
+from pact.bench.scenery.scattering import (
+    HAZE,
+    LAYER_THICKNESS,
+    AirCase,
+    _slabs,
+    scattered,
+    sphere_optics,
+)
 from pact.common.contracts.units import Degrees, Meters
 
 WAVES = np.array([465.0, 550.0, 635.0, 1600.0])
@@ -113,3 +120,17 @@ def test_haze_thins_out_towards_the_infrared(folder: Path, nanometers: int) -> N
     thickness = (hazy - clear)[1]
     ends = [(nanometers / 550) ** -power for power in (1.2, 2.0)]
     assert min(ends) * 0.99 < thickness < max(ends) * 1.01
+
+
+@given(st.floats(0.001, 100))
+def test_layers_are_cut_thinnest_at_both_ends(depth: float) -> None:
+    """Light enters and leaves there. In the middle, slabs may be thicker."""
+    edges = _slabs(depth)
+    slabs = np.diff(edges)
+    assert len(slabs) == 40
+    assert (edges[0], edges[-1]) == (0, LAYER_THICKNESS)
+    assert slabs == pytest.approx(slabs[::-1])
+    assert slabs.min() > 0
+    assert slabs[0] * depth / LAYER_THICKNESS <= 0.0201
+    assert slabs[0] / LAYER_THICKNESS == pytest.approx(min(0.02 / max(depth, 0.02), 1 / 80))
+    assert slabs.max() < 0.2 * LAYER_THICKNESS

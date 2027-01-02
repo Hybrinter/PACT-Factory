@@ -234,10 +234,11 @@ def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.Monkey
 
 
 def test_the_command_makes_layers(records: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every kind of particles gets its tables, for all nine bands."""
+    """Every kind of particles gets its tables, for all nine bands. They can be made again."""
     asked = Mock(return_value=("layers", "spheres"))
     monkeypatch.setattr(command, "layer_table", asked)
-    monkeypatch.setattr(sys, "argv", ["pact-scenery", "layers", str(records / "new")])
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "layers", str(records / "new" / "mie")])
+    command.main()
     command.main()
     assert (records / "layers.csv").read_text(encoding="utf-8") == "layers"
     assert (records / "spheres.csv").read_text(encoding="utf-8") == "spheres"

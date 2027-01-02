@@ -2,7 +2,9 @@
 
 Tables made by `pact-scenery layers` hold the light that is scattered more than once. What is
 scattered once follows from a formula, because rainbows and glories are too narrow for a table.
-Together they are within 3% of the full computation in 95% of cases, and within 6% in all 480 tried.
+Together they are within 3% of the full computation in 95% of cases. With the Sun at least 20
+degrees up and the station at most 60 degrees from straight up, they are within 5% in all tried.
+Beyond that, very thin layers can be 12% off.
 
 Light that droplets hardly turn aside counts as not scattered: behind them, one still sees the
 ground. Every depth is the optical depth straight down at 550 nm.
