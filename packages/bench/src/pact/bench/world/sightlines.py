@@ -397,7 +397,7 @@ def appears_at(place: Position, view: TrueView) -> tuple[Pixels, Pixels] | None:
     """
     eye, camera = _camera(view)
     target = np.array([float(place.x), float(place.y), float(place.z)])
-    up = target / np.array([EQUATOR_RADIUS, EQUATOR_RADIUS, POLE_RADIUS]) ** 2
+    up = compass(*_geodetic(target))[2]
     if float(camera[2] @ (target - eye)) <= 0 or float((target - eye) @ up) >= 0:
         return None
     row, column = pixels_of(view, target[None])[0][0].tolist()

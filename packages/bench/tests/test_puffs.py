@@ -13,15 +13,28 @@ from numpy.typing import NDArray
 
 from pact.bench.world.layers import Particles
 from pact.bench.world.puffs import (
+    BLOCK,
     CLUMPS,
+    EVEN_LAYER,
     FADING_AGE,
     KINDS,
+    LEAST_SHARE,
+    LONGEST,
+    PART_SIZE,
     PARTS,
+    SHORTEST,
+    SLOWEST_FADING,
+    SPACING,
+    TURNING,
+    TURNING_START,
+    TYPICAL,
+    WAVES,
     Puffs,
     PuffSource,
     puffs_at,
 )
 from pact.bench.world.rise import LIFETIME, RICHNESS, Course, Outlet, courses, most_vapor
+from pact.bench.world.smooth import blended
 from pact.bench.world.weather import air_column, read_weather
 from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds
 
@@ -62,6 +75,7 @@ def moment(one: PuffSource, share: float) -> Seconds:
     return Seconds(float(first + share * (last - first)))
 
 
+@cache
 def course(one: PuffSource, share: float) -> Course:
     """Follow the mean way of a plume at such a moment."""
     return courses([one.outlet], [air_column(one.weather, moment(one, share), one.ground)])[0]
@@ -204,3 +218,110 @@ def test_neighbors_hang_together_and_clumps_differ() -> None:
     assert np.median(apart / lengths) < 3
     assert np.std(np.log(found.areas[:200, SMOKE])) == pytest.approx(CLUMPS, rel=0.25)
     assert np.abs(found.centers[:400] - different.centers[:400]).max() > 20
+
+
+def pushed(one: PuffSource, end: int, release: float, age: float) -> list[float]:
+    """Add up how far each large eddy of one hour has carried a puff to the east, north and up."""
+    starts = float(one.weather.moments[end])
+    air, way = air_column(one.weather, Seconds(starts), one.ground), course(one, end)
+    height = way.places[90, 2]
+    gust, lift, size, east, north = (
+        float(np.interp(height, air.heights, values))
+        for values in (air.gusts, air.lifts, air.eddies, air.easts, air.norths)
+    )
+    chance = np.random.default_rng((one.seed, int(starts)))
+    rates, phases = chance.normal(size=(3, WAVES)), chance.uniform(0, 2 * math.pi, size=(3, WAVES))
+    ratios = [SHORTEST * (LONGEST / SHORTEST) ** (wave / (WAVES - 1)) for wave in range(WAVES)]
+    shares = [ratio ** (2 / 3) / (1 + (ratio / TYPICAL) ** 2) for ratio in ratios]
+    moved = []
+    for axis, strength in enumerate((gust, gust, lift)):
+        total = 0.0
+        for wave, ratio in enumerate(ratios):
+            turns = 2 * math.pi / (ratio * size)
+            speed = strength * math.sqrt(2 * shares[wave] / sum(shares))
+            slows = (SLOWEST_FADING + abs(rates[axis, wave])) * turns * strength
+            begins = turns * math.sqrt(east**2 + north**2 + gust**2) * (release - starts)
+            begins += phases[axis, wave]
+            total += speed * (math.sin(begins + age * slows) - math.sin(begins)) / slows
+        moved.append(total)
+    return moved
+
+
+def turned_back(height: float, floor: float, top: float) -> float:
+    """Reflect a height at the ground and at the top of the mixed air."""
+    above = abs(height - floor)
+    return floor + (2 * (top - floor) - above if above > top - floor else above)
+
+
+def middle_of(one: PuffSource, share: float, release: float, age: float) -> Values:
+    """Find the middle of one puff: the mean way, and the eddies of both hours."""
+    ways = [course(one, end) for end in (0, 1)]
+    first, last = (
+        np.array([np.interp(age, way.ages, values) for values in way.places.T]) for way in ways
+    )
+    mean = (1 - share) * first + share * last
+    found = mean + math.cos(share * math.pi / 2) * np.array(pushed(one, 0, release, age))
+    found += math.sin(share * math.pi / 2) * np.array(pushed(one, 1, release, age))
+    air = air_column(one.weather, moment(one, share), one.ground)
+    top = max(float(air.ceiling), mean[2])
+    found[2] = turned_back(found[2], float(air.heights[0]), top)
+    return found
+
+
+@settings(max_examples=40, deadline=None)
+@given(
+    SEASONS,
+    st.integers(0, 1000),
+    st.sampled_from([0.0, 0.2, 0.77]),
+    st.sampled_from(["stack", "tower"]),
+    st.tuples(st.integers(1, 78), st.integers(0, PARTS - 1)),
+)
+def test_each_young_puff_is_where_it_should_be(
+    season: str, seed: int, share: float, what: str, which: tuple[int, int]
+) -> None:
+    """One part of one puff by hand: its place, how wide and long it is, and what it holds."""
+    one, (number, part) = source(season, seed, what=what), which
+    now = float(moment(one, share))
+    every = math.floor(now / SPACING + 0.5) - number
+    release, age = SPACING * every, now - SPACING * every
+    middle = middle_of(one, share, release, age)
+    along = middle_of(one, share, release - SPACING / 2, age + SPACING / 2)
+    along = (along - middle_of(one, share, release + SPACING / 2, age - SPACING / 2)) / 2
+    chances = np.random.default_rng([seed, every // BLOCK]).normal(size=(BLOCK, PARTS, 7))
+    first, second, rich = np.split(chances[every % BLOCK, part], [3, 6])
+    turn = TURNING * math.log(1 + age / TURNING_START)
+    aside = math.cos(turn) * first + math.sin(turn) * second
+    clump = math.exp(CLUMPS * float(rich[0]) - CLUMPS**2 / 2)
+    ways = [course(one, end) for end in (0, 1)]
+    wide, wet, steam = (
+        (1 - share) * before + share * after
+        for before, after in zip(*(_sizes(way, age, clump) for way in ways), strict=True)
+    )
+    air = air_column(one.weather, moment(one, share), one.ground)
+    floor, top = float(air.heights[0]), max(float(air.ceiling), middle[2])
+    found = puffs_at(one, moment(one, share))
+    for kind, size, area in (
+        (SMOKE, wide, FLOW * clump),
+        (WATER, max(wet, LEAST_SHARE * wide), steam),
+    ):
+        if area == 0:
+            continue
+        place = middle + math.sqrt(1 - PART_SIZE**2) * size * aside
+        place[2] = turned_back(place[2], floor, top)
+        some = np.flatnonzero(found.areas[:, kind])
+        nearest = some[np.argmin(np.linalg.norm(found.centers[some] - place, axis=1))]
+        assert found.centers[nearest] == pytest.approx(place, abs=1e-4)
+        assert found.areas[nearest, kind] == pytest.approx(area * SPACING / PARTS, rel=1e-6)
+        tall = min(PART_SIZE * size, EVEN_LAYER * (top - floor))
+        shape = np.diag([(PART_SIZE * size) ** 2] * 2 + [tall**2]) + np.outer(along, along)
+        assert found.shapes[nearest] == pytest.approx(shape, rel=1e-4, abs=1e-4)
+
+
+def _sizes(way: Course, age: float, clump: float) -> tuple[float, float, float]:
+    """Look up how wide smoke and droplets are at some age, and how much light the droplets stop."""
+    axes, wanted = (way.ages, np.array(RICHNESS)), (np.array(age), np.array(clump))
+    return (
+        float(np.interp(age, way.ages, way.spreads)),
+        float(blended(way.droplet_spreads, axes, wanted)),
+        float(blended(way.droplet_areas, axes, wanted)),
+    )

@@ -98,3 +98,44 @@ def test_plumes_add_up(seed: int, sizes: list[int]) -> None:
     each = np.sum([heights_of(plume, places) for plume in plumes], axis=0)
     assert heights_of(together(plumes), places) == pytest.approx(each, rel=0.01, abs=1e-4)
     assert heights_of(merged(drawn(seed, 0), 4), places).max() == 0
+
+
+@settings(max_examples=20, deadline=None)
+@given(st.integers(0, 10_000), st.integers(1, 20))
+def test_curves_out_of_reach_do_not_count(seed: int, many: int) -> None:
+    """A point between two groups has exactly the sum of the nearer one."""
+    near = drawn(seed, many)
+    away = Blots(centers=near.centers + 145, shapes=near.shapes, amounts=near.amounts * 1e9)
+    point = np.array([[50.0, 50]])
+    there = point - away.centers
+    some = (np.abs(there) > REACH * np.sqrt(np.diagonal(near.shapes, 0, 1, 2))).any(axis=1)
+    beyond = Blots(centers=away.centers[some], shapes=away.shapes[some], amounts=away.amounts[some])
+    found = heights_of(together([near, beyond]), point)
+    assert np.array_equal(found, heights_of(near, point))
+
+
+@settings(max_examples=20, deadline=None)
+@given(
+    st.tuples(st.floats(100, 900), st.floats(100, 300)),
+    st.floats(1.5, 3),
+    st.tuples(st.integers(-5000, 5000), st.integers(-5000, 5000)),
+    st.integers(0, 10_000),
+)
+def test_points_are_computed_in_small_squares(
+    middle: tuple[float, float], width: float, corner: tuple[int, int], seed: int
+) -> None:
+    """A curve ends at the edge of the square that it reaches into, and not before or far beyond.
+
+    One by one, points would take far too long, and so would all of them for each curve. Two more
+    curves in the corners make the whole image count.
+    """
+    size = np.array([1000, 400])
+    grid = np.stack(np.meshgrid(*map(np.arange, size), indexing="ij"), -1).reshape(-1, 2)
+    points = (grid + np.array(corner)).astype(np.float64)
+    points = np.random.default_rng(seed).permutation(points)
+    centers = np.array([middle, (0.0, 0.0), size - 1.0]) + np.array(corner)
+    amounts = np.array([[1e20, 0], [0, 1], [0, 1]])
+    blots = Blots(centers=centers, shapes=np.tile(width**2 * np.eye(2), (3, 1, 1)), amounts=amounts)
+    shown = heights_of(blots, points)[:, 0] > 0
+    farthest = float(np.abs(points[shown] - centers[0]).max())
+    assert REACH * width + 2 < farthest < REACH * width + 26

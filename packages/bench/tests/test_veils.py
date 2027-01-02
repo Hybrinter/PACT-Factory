@@ -102,7 +102,7 @@ def test_the_deepest_plumes_look_alike(
     given_view: tuple[Band, float, float, float], kind: int, depth: float
 ) -> None:
     """The tables end at a depth of 64."""
-    found = veils(*given_view)
+    found = veils.__wrapped__(*given_view)
     depths = np.zeros((2, 4), dtype=np.float32)
     depths[:, kind] = 64, depth
     pixels = np.array([[10.0, 10.0]] * 2)
