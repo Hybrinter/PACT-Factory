@@ -162,3 +162,14 @@ def test_layers_are_cut_thinnest_at_both_ends(depth: float) -> None:
     assert slabs[0] * depth / LAYER_THICKNESS <= 0.0201
     assert slabs[0] / LAYER_THICKNESS == pytest.approx(min(0.02 / max(depth, 0.02), 1 / 80))
     assert slabs.max() < 0.2 * LAYER_THICKNESS
+
+
+def test_light_needs_no_derivatives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Asking for unused derivatives can add minutes to a single solve."""
+    atmosphere = Mock(side_effect=RuntimeError("stop before solving"))
+    monkeypatch.setattr(scattering.sasktran2, "Engine", Mock())
+    monkeypatch.setattr(scattering.sasktran2, "Atmosphere", atmosphere)
+    monkeypatch.setattr(scattering.sasktran2.constituent, "ExtinctionScatterer", Mock())
+    with pytest.raises(RuntimeError, match="stop before solving"):
+        scattered(WAVES, Mock(), case(), np.zeros(1), np.zeros(1))
+    assert atmosphere.call_args.kwargs["calculate_derivatives"] is False
