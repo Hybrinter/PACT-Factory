@@ -69,21 +69,26 @@ def run(name: str, commands: list[list[str]] | None = None) -> tuple[bool, str]:
     passed, printed = True, ""
     for command in commands if commands is not None else CHECKS[name]:
         try:
-            done = subprocess.run(
+            with subprocess.Popen(
                 command,
                 cwd=ROOT,
-                check=False,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-            )
+            ) as done:
+                lines: list[str] = []
+                for line in done.stdout or ():
+                    if name == "strength" and line.startswith("strength: "):
+                        print(line, end="", flush=True)
+                    else:
+                        lines.append(line)
         except OSError as error:
             passed, printed = False, f"{printed}{command[0]} did not start: {error}\n"
             continue
         passed = passed and done.returncode == 0
-        printed += done.stdout
+        printed += "".join(lines)
     return passed, printed
 
 

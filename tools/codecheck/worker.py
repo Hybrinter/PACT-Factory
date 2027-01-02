@@ -86,6 +86,14 @@ class Baseline:
     facts: list[Fact]
     ran: set[str]
     seconds: float
+    durations: dict[str, float] = field(default_factory=dict[str, float])
+
+
+@dataclass(frozen=True)
+class Testing:
+    """The current test outside a fault, including the clean run."""
+
+    name: str
 
 
 @dataclass(frozen=True)
@@ -102,6 +110,7 @@ class Begun:
 
     number: int
     seconds: float
+    function: str = ""
 
 
 @dataclass(frozen=True)
@@ -114,6 +123,7 @@ class Result:
     caught: bool = False
     by_property: bool = False
     applied: bool = True
+    durations: dict[str, float] = field(default_factory=dict[str, float])
 
 
 @dataclass(frozen=True)
@@ -123,7 +133,7 @@ class Done:
     spoiled: str
 
 
-type Message = Baseline | Broken | Begun | Result | Done
+type Message = Testing | Baseline | Broken | Begun | Result | Done
 
 
 def describe(value: object) -> str:
@@ -332,7 +342,12 @@ class Plugin:
         for number in iter(self.parent.recv, None):
             owner, fault = self.every[number]
             self.parent.send(self.attempt(number, fault, watcher.facts[owner], live, items))
-        spoiled = next((item.nodeid for item in items if not self.passes(item)), "")
+        spoiled = ""
+        for item in items:
+            self.parent.send(Testing(item.nodeid))
+            if not self.passes(item):
+                spoiled = item.nodeid
+                break
         self.parent.send(Done(spoiled))
         return True
 
@@ -344,6 +359,7 @@ class Plugin:
         monitoring.register_callback(TOOL, events.PY_THROW, watcher.threw)
         monitoring.register_callback(TOOL, events.PY_UNWIND, watcher.left)
         for number, item in enumerate(items):
+            self.parent.send(Testing(item.nodeid))
             watcher.test = number
             test = getattr(item, "obj", None)
             watcher.in_property = bool(getattr(test, "is_hypothesis_test", False))
@@ -356,7 +372,14 @@ class Plugin:
                 self.parent.send(Broken(item.nodeid, self.why))
                 return False
         monitoring.free_tool_id(TOOL)
-        self.parent.send(Baseline(watcher.facts, self.collected, sum(self.seconds)))
+        self.parent.send(
+            Baseline(
+                watcher.facts,
+                self.collected,
+                sum(self.seconds),
+                {item.nodeid: self.seconds[i] for i, item in enumerate(items)},
+            )
+        )
         return True
 
     def attempt(
@@ -378,11 +401,18 @@ class Plugin:
         first = properties if fault.kind is faults.Kind.STUB else set[int]()
         tests = sorted(fact.tests, key=lambda n: (n not in first, self.seconds[n]))
         limit = self.patience + SLOWDOWN * sum(self.seconds[n] for n in tests)
-        self.parent.send(Begun(number, limit))
+        self.parent.send(Begun(number, limit, f"{fault.target.path}:{fault.target.name}"))
         with_fault = Exchange(found, fault, seeded)
         caught = None
+        durations: dict[str, float] = {}
         if with_fault.put_in():
-            caught = next((n for n in tests if not self.passes(items[n])), None)
+            for n in tests:
+                begun = time.perf_counter()
+                passed = self.passes(items[n])
+                durations[items[n].nodeid] = time.perf_counter() - begun
+                if not passed:
+                    caught = n
+                    break
         with_fault.take_out()
         return Result(
             number,
@@ -391,6 +421,7 @@ class Plugin:
             caught=caught is not None,
             by_property=caught in properties,
             applied=with_fault.applied,
+            durations=durations,
         )
 
 

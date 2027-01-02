@@ -34,6 +34,7 @@ class Scope:
 
     sources: list[str]
     tests: list[str]
+    reason: str = ""
 
 
 def imported(module: rules.Module) -> set[str]:
@@ -155,17 +156,37 @@ def scope(root: Path, changed: set[str] | None) -> Scope:
     """Choose the source files to check and the test files to check them with."""
     imports = Imports(root)
     if changed is None or any(is_any(path, SHARED) for path in changed):
-        return Scope(imports.sources, imports.tests)
+        shared = sorted(path for path in changed or () if is_any(path, SHARED))
+        return Scope(
+            imports.sources,
+            imports.tests,
+            "all files: " + (", ".join(shared[:3]) or "no change history supplied or available"),
+        )
     touched: set[str] = set()
+    reasons: list[str] = []
     for path in changed:
         if path in imports.sources:
             touched.add(path)
         elif path in imports.tests:
-            touched |= imports.behind(path)
+            behind = imports.behind(path)
+            touched |= behind
+            reasons.append(f"{path} imports {len(behind)} sources")
         elif is_any(path, TESTS) or (path.startswith("packages/") and not path.endswith(".py")):
             # A deleted test, or a data file: nothing says what used it.
             package = "/".join(path.split("/")[:2]) + "/" if path.startswith("packages/") else ""
+            reasons.append(f"{path} selects the whole package")
             touched |= {source for source in imports.sources if source.startswith(package)}
     sources = touched | imports.importers(touched, imports.sources)
     helpers = sources | imports.importers(sources, imports.sources)
-    return Scope(sorted(sources), sorted(imports.importers(helpers, imports.tests)))
+    reason = (
+        f"{len(touched)} touched or imported sources + {len(sources - touched)} direct importers"
+    )
+    if touched:
+        count, source = max(
+            (len(imports.importers({path}, imports.sources)), path) for path in touched
+        )
+        if count:
+            reason += f"; {source} has {count} direct importers"
+    if reasons:
+        reason += "; " + "; ".join(sorted(reasons)[:3])
+    return Scope(sorted(sources), sorted(imports.importers(helpers, imports.tests)), reason)

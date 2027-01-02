@@ -30,6 +30,7 @@ import argparse
 import sys
 import tempfile
 import time
+from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from multiprocessing.connection import wait
 from multiprocessing.context import SpawnContext
@@ -52,6 +53,8 @@ if TYPE_CHECKING:
 LEAST_INPUTS = worker.MOST_INPUTS
 MOST_UNNOTICED = 0.2
 LOG_TAIL = 1500
+SHARD_TARGET = 15 * 60
+SLOW_TEST = 10
 SPAWN = SpawnContext()
 
 type Plan = list[tuple[faults.Target, list[faults.Fault]]]
@@ -71,6 +74,26 @@ class Runner:
     running: worker.Begun | None = None
     begun: float = 0.0
     done: bool = False
+    phase: str = "preparation"
+    since: float = field(default_factory=time.monotonic)
+    test: str = ""
+    test_since: float = 0.0
+    replacement: bool = False
+
+    def advance(self, outcome: Outcome, phase: str, now: float) -> None:
+        """Charge elapsed worker time to the phase just finished."""
+        elapsed = now - self.since
+        outcome.phases[self.phase] += elapsed
+        if self.replacement and self.phase in {"preparation", "baseline"}:
+            outcome.overhead += elapsed
+        self.phase, self.since, self.test = phase, now, ""
+
+    def status(self, now: float) -> str:
+        """Identify work still in flight when a job is interrupted."""
+        if self.running:
+            return f"fault {self.running.number} {self.running.function} {now - self.begun:.1f}s"
+        phase = f"{self.phase} {now - self.since:.1f}s"
+        return f"{phase}, current {now - self.test_since:.1f}s {self.test}" if self.test else phase
 
 
 @dataclass
@@ -84,6 +107,32 @@ class Outcome:
     results: dict[int, worker.Result] = field(default_factory=dict[int, worker.Result])
     stuck: list[int] = field(default_factory=list[int])  # faults that hung or crashed the tests
     spoiled: str = ""
+    phases: defaultdict[str, float] = field(default_factory=lambda: defaultdict(float))
+    slow: defaultdict[str, float] = field(default_factory=lambda: defaultdict(float))
+    functions: defaultdict[str, float] = field(default_factory=lambda: defaultdict(float))
+    pairs: defaultdict[str, float] = field(default_factory=lambda: defaultdict(float))
+    overhead: float = 0.0
+
+    def report(self) -> None:
+        """Show totals across concurrent workers and the largest contributors."""
+        phases = ", ".join(
+            f"{phase} {self.phases[phase]:.1f}s"
+            for phase in ("preparation", "baseline", "mutation", "STATE")
+        )
+        print(
+            f"note: worker totals: {phases}; {len(self.stuck)} replacements "
+            f"({self.overhead:.1f}s repeated preparation and baseline included)",
+            flush=True,
+        )
+        if max(self.slow.values(), default=0) > SLOW_TEST:
+            print("note: traced test over 10s; confirm with pytest --durations=10", flush=True)
+        for label, costs in (
+            ("baseline max", self.slow),
+            ("fault time", self.functions),
+            ("mutation tests", self.pairs),
+        ):
+            for name, seconds in sorted(costs.items(), key=lambda pair: -pair[1])[:3]:
+                print(f"note: {label} {seconds:.3f}s {name}", flush=True)
 
 
 # --- Running the workers ----------------------------------------------------------------------
@@ -101,21 +150,37 @@ def start(job: worker.Job) -> Runner:
 def listen(runner: Runner, outcome: Outcome) -> None:
     """Take in one message of a worker."""
     message: worker.Message = runner.pipe.recv()
+    now = time.monotonic()
     match message:
+        case worker.Testing():
+            if runner.phase == "preparation":
+                runner.advance(outcome, "baseline", now)
+            runner.test, runner.test_since = message.name, now
         case worker.Broken():
             raise CannotJudgeError(f"{message.test} fails before anything is broken\n{message.why}")
         case worker.Baseline():
+            runner.advance(outcome, "mutation", now)
+            for name, seconds in message.durations.items():
+                outcome.slow[name] = max(outcome.slow[name], seconds)
             outcome.facts, outcome.ran = message.facts, message.ran
             outcome.seconds = max(outcome.seconds, message.seconds)
         case worker.Begun():
-            runner.running, runner.begun = message, time.monotonic()
+            runner.running, runner.begun = message, now
         case worker.Result():
+            if runner.running:
+                function = runner.running.function
+                outcome.functions[function] += now - runner.begun
+                for name, seconds in message.durations.items():
+                    outcome.pairs[f"{function} / {name}"] += seconds
             runner.running = None
-            outcome.results[message.number] = message
+            outcome.results[message.number] = replace(message, durations={})
         case worker.Done():
+            outcome.phases["STATE"] += now - runner.since
             runner.done = True
             outcome.spoiled = outcome.spoiled or message.spoiled
     if isinstance(message, worker.Baseline | worker.Result):
+        if not outcome.pending:
+            runner.advance(outcome, "STATE", now)
         runner.pipe.send(outcome.pending.pop() if outcome.pending else None)
 
 
@@ -123,15 +188,20 @@ def restart(runner: Runner, outcome: Outcome) -> Runner:
     """Replace a worker that hangs or died on a fault, which counts as noticing the fault."""
     runner.process.kill()
     runner.process.join()
+    runner.pipe.close()
     if runner.running is None:
         log = runner.job.log.read_text(encoding="utf-8", errors="replace")
         reason = "the tests ended early, as if one of them stops the program"
         raise CannotJudgeError(f"{reason}\n{log[-LOG_TAIL:]}")
     number = runner.running.number
+    now = time.monotonic()
+    outcome.functions[runner.running.function] += now - runner.begun
+    outcome.phases["mutation"] += now - runner.since
+    print(f"strength: hang or crash, replacing worker: {runner.status(now)}", flush=True)
     outcome.stuck.append(number)
     text = "made the tests hang or crash"
     outcome.results[number] = worker.Result(number, text=text, caught=True, by_property=True)
-    return start(runner.job)
+    return replace(start(runner.job), replacement=True)
 
 
 def run(job: worker.Job, jobs: int) -> Outcome:
@@ -141,8 +211,13 @@ def run(job: worker.Job, jobs: int) -> Outcome:
     outcome = Outcome(pending=list(reversed(job.faults)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         runners = [start(replace(job, log=Path(folder, f"{n}.log"))) for n in range(jobs)]
+        next_update = time.monotonic() + 30
         try:
             while runners:
+                now = time.monotonic()
+                if now >= next_update:
+                    show_progress(runners, outcome)
+                    next_update = now + 30
                 ready = set(wait([runner.pipe for runner in runners], timeout=1.0))
                 runners = [
                     kept
@@ -150,10 +225,24 @@ def run(job: worker.Job, jobs: int) -> Outcome:
                     if (kept := follow(runner, outcome, readable=runner.pipe in ready))
                 ]
         finally:
+            if runners:
+                show_progress(runners, outcome)
             for runner in runners:
                 runner.process.kill()
                 runner.process.join()
+                runner.pipe.close()
     return outcome
+
+
+def show_progress(runners: list[Runner], outcome: Outcome) -> None:
+    """Send a bounded snapshot even if no fault has finished."""
+    now = time.monotonic()
+    active = "; ".join(runner.status(now)[:240] for runner in runners[:6])
+    print(
+        f"strength: {len(outcome.results)} faults complete, "
+        f"{len(outcome.stuck)} replacements; {active}",
+        flush=True,
+    )
 
 
 def follow(runner: Runner, outcome: Outcome, *, readable: bool) -> Runner | None:
@@ -165,6 +254,7 @@ def follow(runner: Runner, outcome: Outcome, *, readable: bool) -> Runner | None
             return restart(runner, outcome)
         if runner.done:
             runner.process.join()
+            runner.pipe.close()
             return None
     elif runner.running and time.monotonic() - runner.begun > runner.running.seconds:
         return restart(runner, outcome)
@@ -335,6 +425,11 @@ def check(root: Path, given: argparse.Namespace) -> list[Finding]:
     mine = share_of(plan, *given.shard)
     owners = [place for place, (_, planned) in enumerate(plan) for _ in planned]
     numbers = [number for number, place in enumerate(owners) if place in mine]
+    print(
+        f"strength: {chosen.reason}; {len(chosen.sources)} sources, "
+        f"{len(chosen.tests)} test files; preparing {len(numbers)} faults",
+        flush=True,
+    )
     if chosen.tests:
         job = worker.Job(
             root, chosen.sources, chosen.tests, numbers, Path(), given.patience, watched=mine
@@ -348,10 +443,15 @@ def check(root: Path, given: argparse.Namespace) -> list[Finding]:
     unnoticed = sum(not result.caught for result in outcome.results.values())
     place, shards = given.shard
     print(
-        f"shard {place}/{shards}: {len(mine)} of {len(plan)} functions, "
+        f"note: shard {place}/{shards}: {len(mine)} of {len(plan)} functions, "
         f"{len(numbers)} of {len(owners)} faults, {unnoticed} unnoticed, {len(outcome.ran)} tests: "
         f"{time.monotonic() - begun:.1f}s (the tests alone take {outcome.seconds:.1f}s)"
     )
+    outcome.report()
+    if time.monotonic() - begun > SHARD_TARGET and shards > 1:
+        print(
+            "note: over 15 minutes; review slow tests and repeated preparation before adding shards"
+        )
     note_stuck(root, plan, outcome.stuck)
     return judge(plan, mine, outcome, errors.Promises(root, chosen.sources))
 

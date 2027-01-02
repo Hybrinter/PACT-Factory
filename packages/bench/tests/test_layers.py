@@ -1,6 +1,7 @@
 """Tests of light in droplets, smoke and dust, against the full computation and simple limits."""
 
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -220,6 +221,15 @@ def test_a_thin_layer_scatters_once(
 @settings(max_examples=10, deadline=None)
 @given(st.sampled_from(MINIATURE.depths), st.integers(0, 11), st.floats(200, 400))
 def test_new_tables_hold_every_case(folder: Path, depth: float, which: int, size: float) -> None:
+    """Compare the chosen depth without solving the other three each time."""
+    check_layer(folder, replace(MINIATURE, depths=(depth,)), depth, which, size)
+
+
+def test_depths_keep_their_place_in_a_full_grid(folder: Path) -> None:
+    check_layer(folder, MINIATURE, 3, 11, 300)
+
+
+def check_layer(folder: Path, nodes: LayerNodes, depth: float, which: int, size: float) -> None:
     """Once and often add up to what the full computation gives at the nodes."""
     kind = Spheres(
         radius_nm=float(round(size)),
@@ -229,7 +239,7 @@ def test_new_tables_hold_every_case(folder: Path, depth: float, which: int, size
     )
     place = folder / f"{round(size)}"
     bands = BANDS[1], BANDS[8]
-    layers, spheres = layer_table(bands, MINIATURE, {Particles.DUST: kind}, place)
+    layers, spheres = layer_table(bands, nodes, {Particles.DUST: kind}, place)
     table = read_layers(layers, spheres)[Particles.DUST]
     zenith, view, azimuth = np.unravel_index(which, (2, 2, 3))
     sky = (
@@ -239,7 +249,7 @@ def test_new_tables_hold_every_case(folder: Path, depth: float, which: int, size
     )
     waves = np.stack([band_wavelengths(edges) for edges in bands])
     light = solved(place / Particles.DUST, kind, waves.ravel(), depth, sky)
-    level = MINIATURE.depths.index(depth)
+    level = nodes.depths.index(depth)
     single = scattered_once(
         table.turns, table.once, table.strengths, angles(sky), np.array([depth])
     )[:, 0]

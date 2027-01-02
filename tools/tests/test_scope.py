@@ -82,3 +82,10 @@ def test_the_base_is_the_branch_that_the_work_began_from(tmp_path: Path) -> None
     assert scope.changed_paths(tmp_path, scope.NEAREST) == {"new.py"}
     commit("main")
     assert scope.nearest(tmp_path) == "origin/main"
+
+
+def test_scope_names_the_import_that_spreads_a_change(root: Path) -> None:
+    reason = scope.scope(root, {"packages/one/tests/test_base.py"}).reason
+    assert "test_base.py imports" in reason
+    assert "direct importers" in reason
+    assert "tools/codecheck/x.py" in scope.scope(root, {"tools/codecheck/x.py"}).reason
