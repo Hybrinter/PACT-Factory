@@ -29,12 +29,12 @@ from _pytest.runner import runtestprotocol
 from codecheck import errors, faults
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Iterator
     from multiprocessing.connection import Connection
 
 TOOL = 4  # an identifier that coverage, debuggers, profilers and Hypothesis leave free
 EXAMPLES = 100
-MOST_INPUTS = 50  # enough to pass `LEAST_INPUTS` with headroom, without holding giant test runs
+MOST_INPUTS = 10  # Once the property requirement is met, no more examples need spelling out.
 MOST_FINITE = 10_000  # enough for real enum/boolean tables, without growing forever
 OPTIONS = [
     "-q",
@@ -157,12 +157,16 @@ def possible_inputs(arguments: list[object]) -> int:
 class Watcher:
     """Notes which functions the tests reach, and with which inputs."""
 
-    def __init__(self, root: Path, targets: list[faults.Target]) -> None:
+    def __init__(
+        self, root: Path, targets: list[faults.Target], watched: set[int] | None = None
+    ) -> None:
         """Prepare to watch some functions."""
         self.facts = [Fact() for _ in targets]
         self.places = {str(root / target.path): list[int]() for target in targets}
+        self.public = {number for number, target in enumerate(targets) if target.public}
         for number, target in enumerate(targets):
             self.places[str(root / target.path)].append(number)
+        self.watched = watched
         self.targets = targets
         self.owners: dict[int, tuple[CodeType, int | None]] = {}
         self.test = 0
@@ -179,6 +183,8 @@ class Watcher:
             for number in self.places.get(str(Path(code.co_filename)), ()):
                 if self.targets[number].line <= code.co_firstlineno <= self.targets[number].end:
                     found = number
+            if self.watched is not None and found not in self.watched:
+                found = None
             self.owners[id(code)] = (code, found)
         return self.owners[id(code)][1]
 
@@ -196,7 +202,10 @@ class Watcher:
         fact.tests.add(self.test)
         if self.in_property:
             fact.property_tests.add(self.test)
-        if (code.co_qualname, code.co_firstlineno) == (target.name, target.line):
+        if number in self.public and (code.co_qualname, code.co_firstlineno) == (
+            target.name,
+            target.line,
+        ):
             self.note_inputs(fact, code, frame.f_locals)
         free = [id(frame.f_locals.get(name)) for name in code.co_freevars]
         outer = frame.f_back
@@ -252,7 +261,7 @@ class Watcher:
 class Plugin:
     """Takes over pytest's loop over the tests."""
 
-    def __init__(self, job: Job, send: Callable[[Message], None]) -> None:
+    def __init__(self, job: Job, parent: Connection) -> None:
         """Remember what to do, and where to send what happens."""
         plan = faults.plan(job.root, job.sources)
         self.root = job.root
@@ -260,8 +269,8 @@ class Plugin:
         self.caches: list[functools._lru_cache_wrapper[object]] = []
         self.targets = [target for target, _ in plan]
         self.every = [(n, fault) for n, (_, found) in enumerate(plan) for fault in found]
-        self.mine = job.faults
-        self.send = send
+        self.watched = {self.every[number][0] for number in job.faults}
+        self.parent = parent
         self.why = ""
         self.collected: set[str] = set()
         self.seconds: list[float] = []
@@ -310,7 +319,7 @@ class Plugin:
             and getattr(inspect.unwrap(found), "__code__", None)
             and str(Path(inspect.unwrap(found).__code__.co_filename)) in files
         ]
-        watcher = Watcher(self.root, self.targets)
+        watcher = Watcher(self.root, self.targets, self.watched)
         if not self.baseline(items, watcher):
             return True
         live: defaultdict[faults.Place, list[FunctionType]] = defaultdict(list)
@@ -319,11 +328,11 @@ class Plugin:
                 code = found.__code__
                 if (path := str(Path(code.co_filename))) in files:
                     live[path, code.co_qualname, code.co_firstlineno].append(found)
-        for number in self.mine:
+        for number in iter(self.parent.recv, None):
             owner, fault = self.every[number]
-            self.send(self.attempt(number, fault, watcher.facts[owner], live, items))
+            self.parent.send(self.attempt(number, fault, watcher.facts[owner], live, items))
         spoiled = next((item.nodeid for item in items if not self.passes(item)), "")
-        self.send(Done(spoiled))
+        self.parent.send(Done(spoiled))
         return True
 
     def baseline(self, items: list[pytest.Item], watcher: Watcher) -> bool:
@@ -343,10 +352,10 @@ class Plugin:
             self.seconds.append(time.perf_counter() - begun)
             monitoring.set_events(TOOL, 0)
             if not passed:
-                self.send(Broken(item.nodeid, self.why))
+                self.parent.send(Broken(item.nodeid, self.why))
                 return False
         monitoring.free_tool_id(TOOL)
-        self.send(Baseline(watcher.facts, self.collected, sum(self.seconds)))
+        self.parent.send(Baseline(watcher.facts, self.collected, sum(self.seconds)))
         return True
 
     def attempt(
@@ -368,7 +377,7 @@ class Plugin:
         first = properties if fault.kind is faults.Kind.STUB else set[int]()
         tests = sorted(fact.tests, key=lambda n: (n not in first, self.seconds[n]))
         limit = self.patience + SLOWDOWN * sum(self.seconds[n] for n in tests)
-        self.send(Begun(number, limit))
+        self.parent.send(Begun(number, limit))
         with_fault = Exchange(found, fault, seeded)
         caught = None
         if with_fault.put_in():
@@ -449,6 +458,6 @@ def work(job: Job, parent: Connection) -> None:
     os.chdir(job.root)
     sys.dont_write_bytecode = True
     sys.path[:0] = [str(path) for path in sorted(job.root.glob("packages/*/src"))]
-    plugin = Plugin(job, parent.send)
+    plugin = Plugin(job, parent)
     pytest.main([*OPTIONS, *job.tests], plugins=[plugin])
     parent.close()
