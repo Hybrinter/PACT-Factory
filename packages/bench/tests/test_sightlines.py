@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 from pact.bench.world.attitude import turned_by
 from pact.bench.world.orbit import ExperimentState
 from pact.bench.world.scene import Optics, TrueView
-from pact.bench.world.sightlines import appears_at, ground_at, trace
+from pact.bench.world.sightlines import appears_at, compass, earth_places, ground_at, trace
 from pact.bench.world.terrain import Terrain, UnpreparedGroundError
 from pact.common.contracts.orbit import Attitude, Position, StationState, Velocity
 from pact.common.contracts.units import (
@@ -82,6 +82,33 @@ def level_ground(
         column_spacing=Degrees(cell),
         heights=np.full((size, size), height, dtype=np.float32),
     )
+
+
+@given(
+    st.lists(
+        st.tuples(st.floats(-89, 89), st.floats(-180, 180), st.floats(-500, 500_000)),
+        min_size=1,
+        max_size=4,
+    )
+)
+def test_places_and_their_compass_agree_with_satkit(
+    places: list[tuple[float, float, float]],
+) -> None:
+    """Small steps east, north and up lead where the compass points."""
+    known = np.array(places)
+    found = earth_places(*known.T)
+    ways = compass(known[:, 0], known[:, 1])
+    for row, (latitude, longitude, height) in enumerate(places):
+        here = place(latitude, longitude, height)
+        assert found[row] == pytest.approx([here.x, here.y, here.z], abs=1e-3)
+        steps = (
+            place(latitude, longitude + 1e-4, height),
+            place(latitude + 1e-4, longitude, height),
+            place(latitude, longitude, height + 10),
+        )
+        for way, there in zip(ways[row], steps, strict=True):
+            along = np.array([there.x - here.x, there.y - here.y, there.z - here.z])
+            assert way == pytest.approx(along / np.linalg.norm(along), abs=1e-4)
 
 
 @given(st.floats(30, 120), st.floats(-2, 2))

@@ -970,6 +970,7 @@ dependencies = [
 [package.optional-dependencies]
 scenery = [
     { name = "hitran-api" },
+    { name = "rasterio" },
     { name = "sasktran2" },
     { name = "xarray" },
 ]
@@ -985,6 +986,7 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=24.0" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pytest", specifier = ">=9.1" },
+    { name = "rasterio", marker = "extra == 'scenery'", specifier = ">=1.4" },
     { name = "sasktran2", marker = "extra == 'scenery'", specifier = ">=2026.11" },
     { name = "satkit", specifier = ">=0.25,<0.26" },
     { name = "satkit-data", specifier = ">=0.9,<0.10" },

@@ -4,8 +4,9 @@ Tables made by `pact-scenery air` say how air scatters light, for one surface at
 the air above it sends to space, and how much light gets through. Light loses the same share on the
 way down as on the way up at the same angle, so one table serves both. What gases swallow is a
 factor of its own, with a table for each height, because the lines of a gas are narrower where the
-pressure is low. Up to 5.5 km, direct light is within 3% of a sum over every spectral line. Light
-that is scattered as well was within 4% in the cases tried at sea level.
+pressure is low. Over ground up to 5.5 km and with the Sun 20 degrees up or more, direct light is
+within 3% of a sum over every spectral line. Light that is scattered as well was within 4% in the
+cases tried at sea level.
 
 Light is given for narrow bands, in watts per square meter, steradian and micrometer.
 """

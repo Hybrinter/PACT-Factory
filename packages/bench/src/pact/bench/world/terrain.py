@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -81,6 +82,87 @@ class FallingLines:
     columns: NDArray[np.float64]
 
 
+def read_grid(text: str) -> tuple[dict[str, Unitless], NDArray[np.float32]]:
+    """Read layers of numbers on a grid, as `pact-scenery` wrote them.
+
+    Args:
+        text: A line of names, a line with a number for each name, and then one line for each row of
+            each layer. The number named `rows` says how many a layer has.
+
+    Returns:
+        The numbers by name, and the layers with the axes layer, row and column.
+
+    Raises:
+        ValueError: If a line is missing or damaged.
+    """
+    names, corner, *lines = (line.split(",") for line in text.splitlines())
+    numbers = {name: float(one) for name, one in zip(names, corner, strict=True)}
+    values = np.array(lines, dtype=np.float32)
+    return numbers, values.reshape(-1, int(numbers["rows"]), values.shape[1])
+
+
+def read_terrain(text: str) -> Terrain:
+    """Read the heights of a piece of land.
+
+    Args:
+        text: The contents of a file that `pact-scenery` wrote.
+
+    Returns:
+        The heights, with their place.
+
+    Raises:
+        ValueError: If a line is missing or damaged.
+    """
+    numbers, layers = read_grid(text)
+    return Terrain(
+        south=Degrees(numbers["south"]),
+        west=Degrees(numbers["west"]),
+        row_spacing=Degrees(numbers["row_spacing"]),
+        column_spacing=Degrees(numbers["column_spacing"]),
+        heights=layers[0],
+    )
+
+
+def _corners(
+    grid: NDArray[Any], rows: NDArray[Any], columns: NDArray[Any]
+) -> tuple[NDArray[np.int64], NDArray[Any], NDArray[Any]]:
+    """Find the first of the four grid points around each place, and how far it is from there."""
+    height, width = grid.shape[:2]
+    inside = (rows >= 0) & (rows <= height - 1) & (columns >= 0) & (columns <= width - 1)
+    if not inside.all():
+        raise UnpreparedGroundError(f"{np.sum(~inside)} lines of sight leave the known ground")
+    first = np.minimum(rows.astype(np.int64), height - 2)
+    left = np.minimum(columns.astype(np.int64), width - 2)
+    down, across = rows - first.astype(rows.dtype), columns - left.astype(rows.dtype)
+    return first * width + left, down, across
+
+
+def between_points(
+    grid: NDArray[Any], rows: NDArray[np.float32], columns: NDArray[np.float32]
+) -> NDArray[np.float32]:
+    """Read several values at once at any points between those of a grid.
+
+    Args:
+        grid: Its axes are row, column and value, and it lies in memory row after row.
+        rows: Where on the grid, in one axis. Parts of a row count.
+        columns: The same shape as `rows`.
+
+    Returns:
+        One row of values for each point.
+
+    Raises:
+        UnpreparedGroundError: If a point lies outside the grid.
+    """
+    at, down, across = _corners(grid, rows, columns)
+    flat, width = grid.reshape(-1, grid.shape[2]), grid.shape[1]
+    down, across = down[:, None], across[:, None]
+    upper = flat.take(at, axis=0) * (1 - across) + flat.take(at + 1, axis=0) * across
+    lower = flat.take(at + width, axis=0) * (1 - across)
+    lower += flat.take(at + width + 1, axis=0) * across
+    values: NDArray[np.float32] = upper * (1 - down) + lower * down
+    return values
+
+
 def heights_on(
     terrain: Terrain, rows: NDArray[np.float64], columns: NDArray[np.float64]
 ) -> NDArray[np.float64]:
@@ -97,14 +179,8 @@ def heights_on(
     Raises:
         UnpreparedGroundError: If a point lies outside the grid.
     """
-    height, width = terrain.heights.shape
-    inside = (rows >= 0) & (rows <= height - 1) & (columns >= 0) & (columns <= width - 1)
-    if not inside.all():
-        raise UnpreparedGroundError(f"{np.sum(~inside)} lines of sight leave the known terrain")
-    first = np.minimum(rows.astype(np.int64), height - 2)
-    left = np.minimum(columns.astype(np.int64), width - 2)
-    down, across = rows - first, columns - left
-    flat, at = terrain.heights.ravel(), first * width + left
+    at, down, across = _corners(terrain.heights, rows, columns)
+    flat, width = terrain.heights.ravel(), terrain.heights.shape[1]
     upper = flat.take(at) * (1 - across) + flat.take(at + 1) * across
     lower = flat.take(at + width) * (1 - across) + flat.take(at + width + 1) * across
     return upper * (1 - down) + lower * down

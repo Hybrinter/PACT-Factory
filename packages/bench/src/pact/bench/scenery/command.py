@@ -2,7 +2,8 @@
 
 It is run by hand, and only if the scenes have to change. `pact-scenery air FOLDER` makes the tables
 of light in air. It keeps in the folder what the next run can use again, and `--jobs` says how many
-cases it computes side by side.
+cases it computes side by side. `pact-scenery land FOLDER` cuts the small piece of real land that
+the tests look at, and writes it to the folder.
 """
 
 import argparse
@@ -19,9 +20,10 @@ from sasktran2.database import StandardDatabase
 from sasktran2.solar import SolarModel
 
 from pact.bench.scenery.gases import SHARES, WATER, fetch_lines, line_thickness, standard_column
+from pact.bench.scenery.patches import Area, grid_text, measured_heights, photographed
 from pact.bench.scenery.tables import Nodes, gas_table, scattering_table
 from pact.bench.world.air import NARROW_BANDS
-from pact.common.contracts.units import Degrees, Meters
+from pact.common.contracts.units import Degrees, Meters, Seconds
 
 RECORDS = Path("packages/bench/src/pact/bench/world/records")
 NODES = Nodes(
@@ -38,6 +40,32 @@ AMOUNTS = {
     "ozone": MASSES,
 }
 WAVENUMBER_STEP = 0.02
+PHOTO = (
+    "/vsicurl/https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/"
+    "32/U/LB/2026/6/S2B_32ULB_20260620_0_L2A"
+)
+PHOTO_TAKEN_AT = Seconds(1_781_952_408)
+HEIGHT_MODEL = (
+    "/vsicurl/https://copernicus-dem-90m.s3.amazonaws.com/"
+    "Copernicus_DSM_COG_30_N50_00_E007_00_DEM/Copernicus_DSM_COG_30_N50_00_E007_00_DEM.tif"
+)
+GEOID = "/vsicurl/https://cdn.proj.org/us_nga_egm08_25.tif"
+COLORED = Area(
+    south=Degrees(50.6532),
+    west=Degrees(7.1797),
+    row_spacing=Degrees(0.000185),
+    column_spacing=Degrees(0.000292),
+    rows=160,
+    columns=160,
+)
+HILLY = Area(
+    south=Degrees(50.64),
+    west=Degrees(7.15),
+    row_spacing=Degrees(1 / 1200),
+    column_spacing=Degrees(1 / 800),
+    rows=68,
+    columns=86,
+)
 OZONE_MOLECULES = 300 * 2.687e20
 OZONE_KELVINS = 228.0
 
@@ -75,6 +103,26 @@ def _thickness(gas: str, wavenumbers: Values) -> Values:
     return np.sum(parts, axis=0)
 
 
+def _write_air(folder: Path, jobs: int) -> None:
+    """Compute the two tables of light in air, and replace the records."""
+    bands = tuple(edges for camera in NARROW_BANDS.values() for edges in camera)
+    fetch_lines([WATER, *SHARES], database_root() / "hitran_lines")
+    gases = gas_table(bands, AMOUNTS, _thickness, _sunlight, WAVENUMBER_STEP)
+    (RECORDS / "gases.csv").write_bytes(gases.encode())
+    with ProcessPoolExecutor(jobs, mp_context=get_context("spawn")) as pool:
+        light = scattering_table(bands, NODES, _sunlight, folder, pool.map)
+    (RECORDS / "air.csv").write_bytes(light.encode())
+
+
+def _write_land(folder: Path) -> None:
+    """Cut out the Rhine and the hills beside it near Bonn."""
+    folder.mkdir(parents=True, exist_ok=True)
+    ground = photographed(PHOTO, PHOTO_TAKEN_AT, COLORED)
+    (folder / "ground.csv").write_bytes(grid_text(ground).encode())
+    terrain = measured_heights(HEIGHT_MODEL, GEOID, HILLY)
+    (folder / "terrain.csv").write_bytes(grid_text(terrain).encode())
+
+
 def main() -> None:
     """Run `pact-scenery`.
 
@@ -82,17 +130,14 @@ def main() -> None:
         SystemExit: If a file cannot be downloaded or written.
     """
     parser = argparse.ArgumentParser(prog="pact-scenery", description=__doc__)
-    parser.add_argument("what", choices=["air"])
+    parser.add_argument("what", choices=["air", "land"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--jobs", type=int, default=2)
     given = parser.parse_args()
-    bands = tuple(edges for camera in NARROW_BANDS.values() for edges in camera)
     try:
-        fetch_lines([WATER, *SHARES], database_root() / "hitran_lines")
-        gases = gas_table(bands, AMOUNTS, _thickness, _sunlight, WAVENUMBER_STEP)
-        (RECORDS / "gases.csv").write_bytes(gases.encode())
-        with ProcessPoolExecutor(given.jobs, mp_context=get_context("spawn")) as pool:
-            light = scattering_table(bands, NODES, _sunlight, given.folder, pool.map)
-        (RECORDS / "air.csv").write_bytes(light.encode())
+        if given.what == "air":
+            _write_air(given.folder, given.jobs)
+        else:
+            _write_land(given.folder)
     except OSError as error:
-        raise SystemExit(f"no tables: {error}") from error
+        raise SystemExit(f"nothing prepared: {error}") from error
