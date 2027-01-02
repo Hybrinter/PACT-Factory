@@ -1,4 +1,9 @@
-"""Writes the tables of what droplets, smoke and dust do to light (SIM-004, SIM-016)."""
+"""Writes the tables of what droplets, smoke and dust do to light (SIM-004, SIM-016).
+
+How water bends light and swallows it is from Segelstein (1981). Soot is as dark as Bond and
+Bergstrom (2006) recommend for fresh soot. Real dust has rough grains, while these are spheres. They
+send more light straight back to the Sun than real ones.
+"""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -9,7 +14,7 @@ import numpy as np
 import sasktran2
 from numpy.polynomial import legendre
 from numpy.typing import NDArray
-from sasktran2.mie.refractive import RefractiveIndex, Water
+from sasktran2.mie.refractive import RefractiveIndex
 
 from pact.bench.scenery.scattering import (
     HAZE_WAVELENGTH_NM,
@@ -24,8 +29,29 @@ from pact.bench.world.air import SkyAngles
 from pact.bench.world.layers import Particles, scattered_once
 from pact.common.contracts.units import Degrees, Unitless
 
+type Values = NDArray[np.float64]
+
+WATER_BENDS = ((400, 500, 700, 1000, 1700), (1.350, 1.339, 1.329, 1.322, 1.307))
+WATER_WAVES_NM = (400, 500, 600, 700, 800, *range(900, 1725, 25))
+WATER_LOSSES = (
+    *(1.58e-9, 9.23e-10, 9.69e-9, 3.37e-8, 1.25e-7, 4.88e-7, 1.08e-6, 2.90e-6, 3.48e-6, 3.00e-6),
+    *(2.19e-6, 1.41e-6, 1.30e-6, 1.74e-6, 3.23e-6, 9.00e-6, 1.14e-5, 1.20e-5, 1.17e-5, 1.10e-5),
+    *(1.11e-5, 1.40e-5, 2.04e-5, 4.08e-5, 6.60e-5, 1.56e-4, 3.40e-4, 3.63e-4, 3.16e-4, 2.24e-4),
+    *(1.68e-4, 1.34e-4, 1.11e-4, 9.33e-5, 8.22e-5, 7.56e-5, 7.45e-5, 7.79e-5),
+)
 KINDS: Mapping[Particles, Spheres] = {
-    Particles.DROPLETS: Spheres(radius_nm=5000.0, spread=1.4, index=Water(), moments=1200),
+    Particles.DROPLETS: Spheres(
+        radius_nm=5000.0,
+        spread=1.4,
+        index=RefractiveIndex(
+            lambda wave: complex(
+                np.interp(wave, *WATER_BENDS),
+                -np.exp(np.interp(wave, WATER_WAVES_NM, np.log(WATER_LOSSES))),
+            ),
+            "water",
+        ),
+        moments=1200,
+    ),
     Particles.SMOKE: Spheres(
         radius_nm=100.0,
         spread=1.7,
@@ -33,9 +59,9 @@ KINDS: Mapping[Particles, Spheres] = {
         moments=128,
     ),
     Particles.SOOT: Spheres(
-        radius_nm=80.0,
-        spread=1.8,
-        index=RefractiveIndex(lambda _: 1.75 - 0.44j, "soot"),
+        radius_nm=40.0,
+        spread=1.7,
+        index=RefractiveIndex(lambda _: 1.85 - 0.71j, "soot"),
         moments=128,
     ),
     Particles.DUST: Spheres(
@@ -46,8 +72,6 @@ KINDS: Mapping[Particles, Spheres] = {
     ),
 }
 TURNS = np.arange(0, 180.5, 0.5)
-
-type Values = NDArray[np.float64]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

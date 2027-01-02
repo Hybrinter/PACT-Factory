@@ -2,7 +2,7 @@
 
 Tables made by `pact-scenery layers` hold the light that is scattered more than once. What is
 scattered once follows from a formula, because rainbows and glories are too narrow for a table.
-Together they are within 4% of the full computation in 95% of cases, and within 10% in all tried.
+Together they are within 3% of the full computation in 95% of cases, and within 6% in all 480 tried.
 
 Light that droplets hardly turn aside counts as not scattered: behind them, one still sees the
 ground. Every depth is the optical depth straight down at 550 nm.
@@ -24,6 +24,7 @@ from pact.common.contracts.images import Band
 HEAD_OF_LAYERS = 6
 HEAD_OF_SPHERES = 3
 FAINTEST = 1e-12
+LOWEST = 85.0
 
 type Values = NDArray[np.float64]
 
@@ -159,7 +160,9 @@ def scattered_once(
     Returns:
         Shares of what a white surface in the same place would reflect. Axes: band, layer.
     """
-    sun, eye = (np.cos(np.radians(one)) for one in (angles.zeniths, angles.views))
+    sun, eye = (
+        np.cos(np.radians(np.minimum(one, LOWEST))) for one in (angles.zeniths, angles.views)
+    )
     across = np.sqrt((1 - sun**2) * (1 - eye**2)) * np.cos(np.radians(angles.azimuths))
     turned = np.degrees(np.arccos(np.clip(across - sun * eye, -1, 1)))
     dimmed = -np.expm1(-strengths[:, None] * depths * (1 / sun + 1 / eye))
@@ -173,7 +176,8 @@ def layer_light(table: LayerTable, band: Band, angles: SkyAngles, depths: Values
     Args:
         table: For their kind of particles.
         band: The camera in question, which decides the narrow bands.
-        angles: Where Sun and station stand, for each layer.
+        angles: Where Sun and station stand, for each layer. Lower than 5 degrees above the horizon,
+            or below it, they count as if they were 5 degrees up.
         depths: How thick each of them is. None does nothing. One beyond the last depth of the table
             counts as that one.
 
@@ -191,7 +195,7 @@ def layer_light(table: LayerTable, band: Band, angles: SkyAngles, depths: Values
         losses = -np.log(np.minimum(table.totals[bands], 1 - FAINTEST))
         known = blended(np.log(losses), (table.zeniths,), (slants,))
         total = np.exp(-np.exp(curved(known, nodes, places)) * thinner)
-        cosine = np.cos(np.radians(slants))
+        cosine = np.cos(np.radians(np.minimum(slants, LOWEST)))
         return np.exp(-table.strengths[bands, None] * some / cosine).T, total.T
 
     often = blended(

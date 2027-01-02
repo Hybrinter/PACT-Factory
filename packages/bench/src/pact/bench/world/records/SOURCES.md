@@ -102,14 +102,14 @@ The particles are assumptions of ours, and all of them are spheres:
 
 | Kind | Half are smaller than | Sizes spread by | Refractive index |
 | --- | --- | --- | --- |
-| Droplets | 5 micrometers | 1.4 | water (sasktran2) |
+| Droplets | 5 micrometers | 1.4 | water (Segelstein 1981) |
 | Smoke | 0.1 micrometers | 1.7 | 1.52 - 0.01i |
-| Soot | 0.08 micrometers | 1.8 | 1.75 - 0.44i |
+| Soot | 0.04 micrometers | 1.7 | 1.85 - 0.71i (Bond and Bergstrom 2006) |
 | Dust | 0.8 micrometers | 2.0 | 1.53 - 0.002i |
 
 The realism report compares plumes with real ones (SIM-018), and these numbers may change then.
 
-To make them again, in about a minute:
+To make them again, in about 20 minutes:
 
 ```bash
 OMP_NUM_THREADS=2 uv run pact-scenery layers FOLDER

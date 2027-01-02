@@ -25,6 +25,8 @@ HAZE_TOP = 20_000.0
 HAZE_WAVELENGTH_NM = 550.0
 STREAMS = 16
 LAYER_THICKNESS = 100.0
+SLABS = 40
+THINNEST_SLAB = 0.02
 BRIGHT_GROUND = 0.5
 EARTH_RADIUS = 6_371_000.0
 SPACE = 60_000.0
@@ -267,6 +269,18 @@ def scattered(
     return _solved(shape, HAZE.moments, wavelengths, parts, sight)
 
 
+def _slabs(depth: Unitless) -> Values:
+    """Cut a layer into slabs, the thinnest at its top and bottom, and give their edges in meters.
+
+    sasktran2 takes the light inside a slab as even on its way to the eye. In one thick slab, soot
+    would look up to 4 times too bright.
+    """
+    half = SLABS // 2
+    thinnest = min(THINNEST_SLAB / max(float(depth), THINNEST_SLAB), 1 / (4 * half))
+    rises = np.geomspace(thinnest, 0.5, half)
+    return LAYER_THICKNESS * np.concatenate([[0], rises, 1 - rises[-2::-1], [1]])
+
+
 def scattered_by_layer(
     optics: sasktran2.database.MieDatabase, cloud: CloudCase, views: Values, azimuths: Values
 ) -> ScatteredLight:
@@ -285,7 +299,7 @@ def scattered_by_layer(
         What the layer does, for each wavelength in `wavelengths` of `cloud`.
     """
     sun = float(np.cos(np.radians(float(cloud.zenith))))
-    heights = np.array([0, LAYER_THICKNESS])
+    heights = _slabs(cloud.depth)
     shape = sasktran2.Geometry1D(
         cos_sza=sun,
         solar_azimuth=0,

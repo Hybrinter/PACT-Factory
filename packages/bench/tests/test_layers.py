@@ -147,6 +147,60 @@ def test_clean_particles_swallow_nothing(folder: Path, depth: float) -> None:
     assert through + back == pytest.approx(np.ones(2), abs=0.005)
 
 
+def test_the_eye_sees_all_light_that_comes_back(folder: Path) -> None:
+    """Clean particles swallow nothing: what every eye above sees and what gets through add up."""
+    waves = np.array([465.0, 1600.0])
+    optics = sphere_optics(CLEAN, waves, folder / "clean")
+    points, weights = np.polynomial.legendre.leggauss(8)
+    cosines, azimuths = (points + 1) / 2, np.arange(7.5, 180, 15)
+    views = np.degrees(np.arccos(cosines))
+    for depth, zenith in ((0.3, 20), (3, 80), (30, 60), (30, 85)):
+        case = CloudCase(spheres=CLEAN, depth=depth, zenith=Degrees(zenith), wavelengths=waves)
+        light = scattered_by_layer(optics, case, views, azimuths)
+        seen = light.paths.mean(axis=2) @ (weights * cosines) / math.cos(math.radians(zenith))
+        assert seen + light.totals == pytest.approx(np.ones(2), abs=0.01)
+
+
+@settings(max_examples=15, deadline=None)
+@given(
+    st.sampled_from([Particles.SMOKE, Particles.SOOT]),
+    st.floats(0.1, 64),
+    st.tuples(st.floats(0, 84), st.floats(0, 77), st.floats(0, 180)),
+)
+def test_light_takes_the_same_way_back(
+    folder: Path, kind: Particles, depth: float, sky: tuple[float, float, float]
+) -> None:
+    """Sun and eye can change places, in the full computation and in the tables."""
+    waves = band_wavelengths(BANDS[1])
+    there, back = (
+        (round(sky[0], 3), round(sky[1], 3), sky[2]),
+        (round(sky[1], 3), round(sky[0], 3), sky[2]),
+    )
+    full = [
+        solved(folder / f"{kind}-green", KINDS[kind], waves, depth, way).paths.ravel()
+        / math.cos(math.radians(way[0]))
+        for way in (there, back)
+    ]
+    assert full[0] == pytest.approx(full[1], rel=0.02, abs=1e-4)
+    found = layer_light(layer_tables()[kind], Band.VISIBLE, angles(there, back), np.full(2, depth))
+    if sky[0] < 78:
+        assert found.reflections[0] == pytest.approx(found.reflections[1], rel=0.05, abs=1e-3)
+
+
+@given(
+    st.sampled_from(list(Particles)), st.floats(85, 180), st.floats(0, 180), st.floats(0.01, 100)
+)
+def test_a_sun_below_the_horizon_counts_as_a_low_one(
+    kind: Particles, zenith: float, azimuth: float, depth: float
+) -> None:
+    """The air lets no sunlight through then, so this only has to stay finite."""
+    sky = angles((zenith, 30, azimuth), (85, 30, azimuth))
+    found = layer_light(layer_tables()[kind], Band.SWIR, sky, np.full(2, depth))
+    for shares in (found.reflections, found.sun_directs, found.sun_totals):
+        assert ((shares >= 0) & (shares <= 3)).all()
+        assert shares[0] == pytest.approx(shares[1])
+
+
 @given(st.floats(0, 80), st.floats(0, 80), st.floats(0, 180), st.floats(1e-5, 1e-3))
 def test_a_thin_layer_scatters_once(
     zenith: float, view: float, azimuth: float, depth: float
