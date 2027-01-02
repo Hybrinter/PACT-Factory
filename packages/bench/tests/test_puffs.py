@@ -29,25 +29,30 @@ LAND = Path(__file__).parent / "land"
 SMOKE = KINDS.index(Particles.SMOKE)
 WATER = KINDS.index(Particles.DROPLETS)
 FLOW = 300.0
+GROUND = 110.0
 
 type Values = NDArray[np.float64]
 
 
 @cache
-def source(season: str, seed: int, wet: bool = False, flow: float = FLOW) -> PuffSource:
+def source(season: str, seed: int, what: str = "stack", flow: float = FLOW) -> PuffSource:
     """Put a stack or a cooling tower into real weather."""
+    wet = what == "tower"
     weather = read_weather((LAND / f"{season}.csv").read_text(encoding="utf-8"))
-    ground = float(weather.numbers[0, 0, 1])
     water = float(most_vapor(np.array([305.0]), np.array([99_000.0]))[0])
     outlet = Outlet(
-        height=Meters(ground + (115 if wet else 150)),
+        height=Meters(GROUND + (115 if wet else 150)),
         radius=Meters(27 if wet else 3),
         speed=MetersPerSecond(4 if wet else 15),
         temperature=Celsius(31.85 if wet else 130),
         water=water + 0.001 if wet else 0.0,
     )
     return PuffSource(
-        outlet=outlet, flows={Particles.SMOKE: flow} if flow else {}, weather=weather, seed=seed
+        outlet=outlet,
+        ground=Meters(GROUND),
+        flows={Particles.SMOKE: flow} if flow else {},
+        weather=weather,
+        seed=seed,
     )
 
 
@@ -59,7 +64,7 @@ def moment(one: PuffSource, share: float) -> Seconds:
 
 def course(one: PuffSource, share: float) -> Course:
     """Follow the mean way of a plume at such a moment."""
-    return courses([one.outlet], [air_column(one.weather, moment(one, share))])[0]
+    return courses([one.outlet], [air_column(one.weather, moment(one, share), one.ground)])[0]
 
 
 def smoke(puffs: Puffs) -> Puffs:
@@ -94,10 +99,10 @@ def test_all_smoke_of_the_last_hour_is_in_the_puffs(
 
 
 @settings(max_examples=15, deadline=None)
-@given(SEASONS, SEEDS, st.floats(0, 0.99), st.booleans(), st.floats(0.05, 2))
-def test_a_film_runs_smoothly(season: str, seed: int, share: float, wet: bool, step: float) -> None:
+@given(SEASONS, SEEDS, st.floats(0, 0.99), st.sampled_from(["stack", "tower"]), st.floats(0.05, 2))
+def test_a_film_runs_smoothly(season: str, seed: int, share: float, what: str, step: float) -> None:
     """Nothing jumps: what is where, and how wide, changes no faster than the wind blows."""
-    one = source(season, seed, wet=wet)
+    one = source(season, seed, what=what)
     begin = float(moment(one, share))
     first, second = (_summed(puffs_at(one, Seconds(begin + more))) for more in (0, step))
     fastest = 30.0
@@ -137,7 +142,7 @@ def test_many_plumes_follow_the_mean_way(season: str, share: float) -> None:
 @given(SEASONS, SHARES)
 def test_steam_holds_as_many_droplets_as_its_clumps(season: str, share: float) -> None:
     """The richness of clumps is spread like a bell curve of its logarithm, around a mean of 1."""
-    several = [source(season, seed, wet=True, flow=0) for seed in range(30)]
+    several = [source(season, seed, what="tower", flow=0) for seed in range(30)]
     found = [puffs_at(one, moment(one, share)).areas.sum(axis=0) for one in several]
     points, weights = np.polynomial.hermite_e.hermegauss(30)
     rich = np.exp(CLUMPS * points - CLUMPS**2 / 2)
@@ -158,7 +163,7 @@ def test_plumes_stay_between_ground_and_ceiling(season: str, seed: int, share: f
     """One that has risen through the ceiling may be above it."""
     one = source(season, seed)
     found = puffs_at(one, moment(one, share))
-    air = air_column(one.weather, moment(one, share))
+    air = air_column(one.weather, moment(one, share), one.ground)
     highest = max(float(air.ceiling), *(course(one, end).places[:, 2].max() for end in (0, 1)))
     assert found.centers[:, 2].min() >= air.heights[0]
     assert found.centers[:, 2].max() <= highest + 1
@@ -180,13 +185,13 @@ def test_at_the_full_hour_only_its_own_weather_counts(season: str, seed: int, en
 
 
 @settings(max_examples=10, deadline=None)
-@given(SEASONS, SEEDS, st.floats(1, 1e6), st.booleans())
-def test_unknown_weather_is_refused(season: str, seed: int, beyond: float, early: bool) -> None:
+@given(SEASONS, SEEDS, st.floats(1, 1e6), st.sampled_from([0, 1]))
+def test_unknown_weather_is_refused(season: str, seed: int, beyond: float, end: int) -> None:
     """The record has to reach over the moment."""
     one = source(season, seed)
     first, last = one.weather.moments
     with pytest.raises(ValueError, match="the weather is known from"):
-        puffs_at(one, Seconds(float(first - beyond if early else last + beyond)))
+        puffs_at(one, Seconds([float(first - beyond), float(last + beyond)][end]))
 
 
 def test_neighbors_hang_together_and_clumps_differ() -> None:

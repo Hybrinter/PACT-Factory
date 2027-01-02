@@ -343,8 +343,8 @@ def pixels_of(view: TrueView, places: Vectors) -> tuple[Vectors, Vectors]:
         places: On the axes of the Earth (ITRF), one row for each.
 
     Returns:
-        Row and column of each place, not a number if it lies behind the camera. And how both change per meter that the place moves along each
-        of the three axes.
+        Row and column of each place, not a number if it lies behind the camera. And how both change
+        per meter that the place moves along each of the three axes.
     """
     eye, camera = _camera(view)
     above, right, ahead = (camera @ (places - eye).T)[:, :, None]

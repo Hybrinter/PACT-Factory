@@ -21,7 +21,7 @@ from pact.bench.world.layers import Particles
 from pact.bench.world.rise import LIFETIME, RICHNESS, Course, Outlet, courses
 from pact.bench.world.smooth import blended
 from pact.bench.world.weather import AirColumn, WeatherRecord, air_column
-from pact.common.contracts.units import Seconds, Unitless
+from pact.common.contracts.units import Meters, Seconds, Unitless
 
 SPACING = 2.0
 FULL_AGE = 160.0
@@ -65,6 +65,7 @@ class PuffSource:
 
     Attributes:
         outlet: Where the plume leaves it, and how.
+        ground: The height of the ground there, above the ellipsoid.
         flows: For smoke, soot and dust, how much light the particles stop that come out in one
             second, in square meters at 550 nm. Droplets follow from the weather.
         weather: At this place.
@@ -72,6 +73,7 @@ class PuffSource:
     """
 
     outlet: Outlet
+    ground: Meters
     flows: Mapping[Particles, Unitless]
     weather: WeatherRecord
     seed: int
@@ -161,7 +163,7 @@ def _eddies(course: Course, air: AirColumn, seed: tuple[int, int]) -> _Eddies:
 def _hour(source: PuffSource, entry: int) -> _Hour:
     """Follow the plume in the weather of one entry of its record."""
     starts = float(source.weather.moments[entry])
-    air = air_column(source.weather, Seconds(starts))
+    air = air_column(source.weather, Seconds(starts), source.ground)
     course = courses([source.outlet], [air])[0]
     eddies = _eddies(course, air, (source.seed, int(starts)))
     return _Hour(starts=starts, course=course, eddies=eddies)
@@ -193,7 +195,7 @@ def _leaving(moment: Seconds) -> tuple[NDArray[np.int64], Values, Values]:
 
 def _flow(source: PuffSource, moment: Seconds) -> _Flow:
     """Mix what the two entries of the weather around a moment make of a plume."""
-    air, moments = air_column(source.weather, moment), source.weather.moments
+    air, moments = air_column(source.weather, moment, source.ground), source.weather.moments
     after = max(int(np.searchsorted(moments, float(moment))), 1)
     share = (float(moment) - moments[after - 1]) / (moments[after] - moments[after - 1])
     hours = _hour(source, after - 1), _hour(source, after)
@@ -227,7 +229,7 @@ def puffs_at(source: PuffSource, moment: Seconds) -> Puffs:
         light.
 
     Raises:
-        ValueError: If the weather is not known at this moment.
+        ValueError: If the weather is not known at this moment, or not for ground of this height.
 
     Defaults:
         Kinds of particles that are missing in `flows` do not come out of the outlet.

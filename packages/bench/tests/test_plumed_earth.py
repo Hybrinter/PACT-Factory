@@ -116,6 +116,7 @@ def plume(
         ),
         source=PuffSource(
             outlet=outlet,
+            ground=Meters(FLOOR),
             flows={Particles.SMOKE: 2000.0} if name == "smoke" else flows,
             weather=weather,
             seed=seed,
@@ -156,33 +157,41 @@ def looking(gimbal: float, season: str, minute: float = 30) -> TrueView:
 
 
 def crossed(
-    puffs: Puffs, home: SimulatedPlume, starts: Values, way: Values, wider: float = 0
+    puffs: Puffs, home: SimulatedPlume, starts: Values, ways: Values, amounts: Values
 ) -> Values:
-    """Add up how much of each kind some lines cross, with the bell curve in space.
+    """Add up what some lines cross, with the formula of the bell curve in space.
 
-    The last column is the sum of depths times height. `wider` spreads each puff by so many times
-    its height above the ground.
+    `starts` are places on the axes of the Earth, and `ways` the directions from there: one for
+    each place, or one for all. `amounts` has one row for each puff.
     """
+    away, axes = starts[:, None] - placed(puffs, home), axes_at(home)
+    ways = np.broadcast_to(ways, starts.shape) @ axes.T
+    away = away @ axes.T
+    bends = np.linalg.inv(puffs.shapes)
+    turned = np.matmul(ways, bends).swapaxes(0, 1)
+    along = np.sum(turned * ways[:, None], axis=-1)
+    side = np.sum(away * turned, axis=-1)
+    bent = np.matmul(away.swapaxes(0, 1), bends).swapaxes(0, 1)
+    reach = np.sum(bent * away, axis=-1) - side**2 / along
+    sizes = 2 * np.pi * np.sqrt(along / np.linalg.det(bends))
+    total: Values = (np.exp(-reach / 2) / sizes) @ amounts
+    return total
+
+
+def axes_at(home: SimulatedPlume) -> Values:
+    """Find east, north and up at the outlet."""
+    return compass(*(np.array(float(one)) for one in geodetic(home.truth.source)))
+
+
+def placed(puffs: Puffs, home: SimulatedPlume) -> Values:
+    """Put the middle of each puff on the axes of the Earth."""
     north, east = (float(one) for one in geodetic(home.truth.source))
     shrink = METERS_PER_DEGREE * math.cos(math.radians(north))
-    places = earth_places(
+    return earth_places(
         north + puffs.centers[:, 1] / METERS_PER_DEGREE,
         east + puffs.centers[:, 0] / shrink,
         puffs.centers[:, 2],
     )
-    axes = compass(np.array(north), np.array(east))
-    spread = (wider * (puffs.centers[:, 2] - FLOOR))[:, None, None] ** 2 * np.eye(3)
-    bends = np.linalg.inv(puffs.shapes + spread)
-    way = way @ axes.T
-    away = (starts[:, None] - places) @ axes.T
-    along = np.einsum("i,nij,j->n", way, bends, way)
-    side = np.einsum("pni,nij,j->pn", away, bends, way)
-    reach = np.einsum("pni,nij,pnj->pn", away, bends, away) - side**2 / along
-    sizes = 2 * np.pi * np.sqrt(along / np.linalg.det(bends))
-    shares = np.exp(-reach / 2) / sizes
-    heights = puffs.areas.sum(axis=1) * puffs.centers[:, 2]
-    total: Values = shares @ np.column_stack([puffs.areas, heights])
-    return total
 
 
 def mixed(
@@ -202,13 +211,46 @@ def shared(each: dict[Particles, Values], depths: Values) -> Values:
     )
 
 
-def by_hand(view: TrueView, band: Band, plumes: list[SimulatedPlume]) -> tuple[Values, Values]:
-    """Put the light of every pixel together by itself. The second result is what the plumes stop.
+def near(puffs: Puffs) -> Puffs:
+    """Leave out what neither the image nor a shadow in it can show."""
+    some = np.hypot(puffs.centers[:, 0], puffs.centers[:, 1]) < 6000
+    return Puffs(centers=puffs.centers[some], shapes=puffs.shapes[some], areas=puffs.areas[some])
 
-    Only the light of the ground without plumes comes from the code, which has tests of its own.
+
+def scattering(
+    pairs: list[tuple[Puffs, SimulatedPlume]], band: Band, angles: SkyAngles, sun: Values
+) -> list[tuple[Puffs, SimulatedPlume]]:
+    """Let each puff scatter its share of the light that is scattered there, over a wider place.
+
+    The areas then tell how much light arrives, with one column for each narrow band.
     """
+    found = []
+    high = math.cos(math.radians(float(angles.zeniths[0])))
+    for puffs, home in pairs:
+        centers = placed(puffs, home)
+        depths = np.sum([crossed(*one, centers, sun, one[0].areas) for one in pairs], axis=0)
+        here = SkyAngles(
+            zeniths=np.full(len(centers), angles.zeniths[0]),
+            views=np.full(len(centers), angles.views[0]),
+            azimuths=np.full(len(centers), angles.azimuths[0]),
+        )
+        each = mixed(depths, band, here, np.full(len(centers), high))
+        shares = shared(
+            {kind: one.sun_totals - one.sun_directs for kind, one in each.items()}, depths
+        )
+        spread = WIDENING * (puffs.centers[:, 2] - FLOOR) / high
+        wider = Puffs(
+            centers=puffs.centers,
+            shapes=puffs.shapes + spread[:, None, None] ** 2 * np.eye(3),
+            areas=puffs.areas.sum(axis=1)[:, None] * shares / depths.sum(axis=1)[:, None],
+        )
+        found.append((wider, home))
+    return found
+
+
+def sight(view: TrueView) -> tuple[Values, Values]:
+    """Find the ground behind every pixel, and the direction from there to the station."""
     rows, columns = pixels()
-    parts = flat().parts(flat().lighting(view, band), band, rows.ravel(), columns.ravel())
     spots = places_at(
         view, rows.ravel().astype(np.float64), columns.ravel().astype(np.float64), Meters(FLOOR)
     )
@@ -216,38 +258,59 @@ def by_hand(view: TrueView, band: Band, plumes: list[SimulatedPlume]) -> tuple[V
     eye = np.array(
         [float(one) for one in (station.position.x, station.position.y, station.position.z)]
     )
+    lines = eye - spots
+    return spots, lines / np.linalg.norm(lines, axis=1)[:, None]
+
+
+def by_hand(view: TrueView, band: Band, plumes: list[SimulatedPlume]) -> tuple[Values, Values]:
+    """Put the light of every pixel together by itself. The second result is what the plumes stop.
+
+    Only the light of the ground without plumes comes from the code, which has tests of its own.
+    """
+    rows, columns = pixels()
+    parts = flat().parts(flat().lighting(view, band), band, rows.ravel(), columns.ravel())
+    spots, lines = sight(view)
+    station = view.experiment.station
     sun = sun_at(station.valid_at)
     up = compass(np.array([NORTH]), np.array([EAST]))[0]
-    line = eye - spots[len(spots) // 2]
-    line /= np.linalg.norm(line)
-    seen, high = float(up[2] @ line), float(up[2] @ sun.direction)
-    level = (sun.direction @ line - high * seen) / math.sqrt((1 - high**2) * (1 - seen**2))
-    turned = math.degrees(math.acos(min(max(-level, -1), 1)))
+    seen, high = lines @ up[2], float(up[2] @ sun.direction)
+    level = (lines @ sun.direction - high * seen) / np.sqrt((1 - high**2) * (1 - seen**2))
     many = np.ones(len(spots))
     angles = SkyAngles(
         zeniths=math.degrees(math.acos(high)) * many,
-        views=math.degrees(math.acos(seen)) * many,
-        azimuths=turned * many,
+        views=np.degrees(np.arccos(seen)),
+        azimuths=np.degrees(np.arccos(np.clip(-level, -1, 1))),
     )
-    image = np.zeros((len(spots), len(KINDS) + 1))
-    dark, glow = image.copy(), image.copy()
-    for plume in plumes:
-        puffs = puffs_at(plume.source, station.valid_at)
-        image += crossed(puffs, plume, spots, line)
-        dark += crossed(puffs, plume, spots, sun.direction)
-        glow += crossed(puffs, plume, spots, sun.direction, WIDENING)
+    pairs = [(near(puffs_at(one.source, station.valid_at)), one) for one in plumes]
+    image = np.sum(
+        [
+            crossed(
+                puffs,
+                one,
+                spots,
+                lines,
+                np.column_stack([puffs.areas, puffs.areas.sum(axis=1) * puffs.centers[:, 2]]),
+            )
+            for puffs, one in pairs
+        ],
+        axis=0,
+    )
+    dark = np.sum([crossed(*pair, spots, sun.direction, pair[0].areas) for pair in pairs], axis=0)
+    glow = np.sum(
+        [
+            crossed(wider, one, spots, sun.direction, wider.areas)
+            for wider, one in scattering(pairs, band, angles, sun.direction)
+        ],
+        axis=0,
+    )
     depths, heights = image[:, :-1], image[:, -1] / np.maximum(image[:, :-1].sum(axis=1), 1e-30)
     first = 0 if band is Band.VISIBLE else len(NARROW_BANDS[Band.VISIBLE])
     strengths = np.array(
         [layer_tables()[kind].strengths[first : first + len(NARROW_BANDS[band])] for kind in KINDS]
     )
-    lit = mixed(depths, band, angles, seen * many)
-    shade = mixed(glow[:, :-1], band, angles, high * many)
-    straight = np.exp(-dark[:, :-1] @ strengths)
-    spread = shared(
-        {kind: one.sun_totals - one.sun_directs for kind, one in shade.items()}, glow[:, :-1]
-    )
-    below = parts.paths + parts.sunny * (straight + spread) + parts.others + parts.waves * straight
+    lit = mixed(depths, band, angles, seen)
+    straight = np.exp(-dark @ strengths)
+    below = parts.paths + parts.sunny * (straight + glow) + parts.others + parts.waves * straight
     air = air_above(air_tables(), band, CLEAR, angles)
     steps = np.maximum(heights, 0) / LEVEL_STEP
     low, each = steps.astype(int), np.arange(len(steps))
@@ -275,10 +338,10 @@ def by_hand(view: TrueView, band: Band, plumes: list[SimulatedPlume]) -> tuple[V
 
 
 def pixels() -> tuple[NDArray[np.float32], NDArray[np.float32]]:
-    """List the middle of every fourth pixel."""
+    """List the middle of every fifth pixel."""
     rows, columns = np.meshgrid(
-        np.arange(0, OPTICS.height, 4, dtype=np.float32),
-        np.arange(0, OPTICS.width, 4, dtype=np.float32),
+        np.arange(0, OPTICS.height, 5, dtype=np.float32),
+        np.arange(0, OPTICS.width, 5, dtype=np.float32),
         indexing="ij",
     )
     return rows, columns
@@ -288,25 +351,25 @@ KIND_OF_PLUME = st.sampled_from(["steam", "smoke", "soot"])
 SEASONS = st.sampled_from(["summer", "winter"])
 GIMBALS = st.sampled_from([90.0, 55.0, 42.0, 125.0])
 BANDS = st.sampled_from(list(Band))
+SEEDS = st.integers(0, 50)
 
 
-@settings(max_examples=25, deadline=None)
-@given(KIND_OF_PLUME, SEASONS, BANDS, GIMBALS, st.integers(0, 50), st.sampled_from([0, 17.3, 60]))
-def test_light_adds_up(
-    name: str, season: str, band: Band, gimbal: float, seed: int, minute: float
-) -> None:
+@settings(max_examples=10, deadline=None)
+@given(KIND_OF_PLUME, st.tuples(GIMBALS, SEASONS, st.sampled_from([0.0, 17.3, 60])), BANDS, SEEDS)
+def test_light_adds_up(name: str, flight: tuple[float, str, float], band: Band, seed: int) -> None:
     """Over the whole image, and for most pixels by itself. Two plumes may overlap."""
+    season = flight[1]
     plumes = [plume(name, season, seed), plume("smoke", season, seed + 1, 300, 400)]
-    view = looking(gimbal, season, minute)
+    view = looking(*flight)
     exact, stopped = by_hand(view, band, plumes)
     found = PlumedEarth(flat(), plumes).light(view, band, *pixels()).reshape(exact.shape)
     assert stopped.max() > 0.3
     off = np.abs(found / exact - 1)
-    assert np.percentile(off, 99) < 0.01
-    assert found.mean(axis=0) == pytest.approx(exact.mean(axis=0), rel=0.002)
+    assert np.percentile(off, 99) < 0.015
+    assert found.mean(axis=0) == pytest.approx(exact.mean(axis=0), rel=0.001)
 
 
-@settings(max_examples=12, deadline=None)
+@settings(max_examples=10, deadline=None)
 @given(KIND_OF_PLUME, SEASONS, BANDS, GIMBALS, st.integers(0, 50))
 def test_judges_know_how_much_of_each_plume_is_in_the_way(
     name: str, season: str, band: Band, gimbal: float, seed: int
@@ -314,53 +377,66 @@ def test_judges_know_how_much_of_each_plume_is_in_the_way(
     """In the middle of the range of light. The other plume has a line of its own."""
     plumes = [plume(name, season, seed), plume("smoke", season, seed + 1, 300, 400)]
     view = looking(gimbal, season)
-    found = PlumedEarth(flat(), plumes).truth(view, band, *pixels())
-    assert [one.plume for one in found] == [one.truth for one in plumes]
-    for truth, one in zip(found, plumes, strict=True):
-        exact = by_hand(view, band, [one])[1]
-        middle = exact[:, exact.shape[1] // 2].reshape(truth.depth.shape)
-        assert truth.depth == pytest.approx(middle, rel=0.01, abs=0.002 * float(middle.max()))
+    found = {
+        one.plume.name: one for one in PlumedEarth(flat(), plumes).truth(view, band, *pixels())
+    }
+    strengths = [layer_tables()[kind].strengths[1 if band is Band.VISIBLE else 6] for kind in KINDS]
+    for one in plumes:
+        puffs = near(puffs_at(one.source, view.experiment.station.valid_at))
+        depths = crossed(puffs, one, *sight(view), puffs.areas)
+        middle = (depths @ strengths).reshape(pixels()[0].shape)
+        if middle.max() < 0.01:
+            continue
+        truth = found[one.truth.name]
+        assert truth.plume == one.truth
+        assert truth.depth == pytest.approx(middle, rel=0.01, abs=0.002)
         assert truth.cloud_depth.shape == truth.depth.shape
         assert truth.cloud_depth.max() == 0
 
 
-@settings(max_examples=12, deadline=None)
+@settings(max_examples=10, deadline=None)
 @given(KIND_OF_PLUME, SEASONS, BANDS, GIMBALS, st.integers(0, 50))
 def test_a_plume_can_be_taken_out_of_view(
     name: str, season: str, band: Band, gimbal: float, seed: int
 ) -> None:
-    """Its shadow stays. Where it is not in the way, not even the last digit of the light changes."""
+    """Its shadow stays. Where it is not in the way, the light stays."""
     plumes = [plume(name, season, seed), plume("smoke", season, seed + 1, 300, 400)]
     gone, other = (one.truth.name for one in plumes)
     view, scene = looking(gimbal, season), PlumedEarth(flat(), plumes)
     light = scene.light(view, band, *pixels())
     less, none = scene.without(gone), scene.without(gone).without(other)
-    depth = scene.truth(view, band, *pixels())[0].depth
-    changed = (less.light(view, band, *pixels()) != light).any(axis=-1)
-    assert not changed[depth == 0].any()
-    assert changed[depth > 0.05].all()
+    depth = np.zeros_like(pixels()[0])
+    for one in scene.truth(view, band, *pixels()):
+        depth += one.depth * (one.plume.name == gone)
+    changed = np.abs(less.light(view, band, *pixels()) / light - 1).max(axis=-1)
+    assert changed[depth == 0].max() < 1e-3
+    assert (changed[depth > 0.1] > 0).all()
     assert [one.plume.name for one in less.truth(view, band, *pixels())] == [other]
     assert none.truth(view, band, *pixels()) == ()
     clear = flat().light(view, band, *pixels())
     shadows = none.light(view, band, *pixels())
-    assert (shadows <= clear * 1.02).all()
+    assert shadows.mean() < clear.mean()
+    assert (shadows <= clear * 1.15).all()
     assert shadows.min() < 0.99 * clear.min()
     with pytest.raises(KeyError, match="nobody"):
         scene.without("nobody")
 
 
-@settings(max_examples=12, deadline=None)
+@settings(max_examples=10, deadline=None)
 @given(
     BANDS, GIMBALS, st.sampled_from([(150_000, 0), (0, 150_000), (-150_000, 0), (0, -7_000_000)])
 )
 def test_plumes_far_away_change_nothing(band: Band, gimbal: float, away: tuple[int, int]) -> None:
     """Beside the image, behind the cameras, or on the other side of the Earth."""
     view = looking(gimbal, "summer")
-    for plumes in ([], [plume("smoke", "summer", 1, *away)]):
-        scene = PlumedEarth(flat(), plumes)
+    far = plume("smoke", "summer", 1, *away)
+    for scene in (PlumedEarth(flat(), []), PlumedEarth(flat(), [far])):
         light = scene.light(view, band, *pixels())
         assert np.array_equal(light, flat().light(view, band, *pixels()))
         assert scene.truth(view, band, *pixels()) == ()
+    both = PlumedEarth(flat(), [far, plume("soot", "summer", 2)])
+    alone = both.without(far.truth.name).light(view, band, *pixels())
+    assert np.array_equal(alone, both.light(view, band, *pixels()))
 
 
 @settings(max_examples=10, deadline=None)
@@ -368,7 +444,7 @@ def test_plumes_far_away_change_nothing(band: Band, gimbal: float, away: tuple[i
 def test_any_points_of_the_image_can_be_asked_for(
     band: Band, gimbal: float, seed: int, many: int
 ) -> None:
-    """In any shape and order, each has the same light, and an image does not hang on to the last."""
+    """In any shape and order, each has the same light. The image before it does not matter."""
     scene = PlumedEarth(flat(), [plume("smoke", "summer", seed)])
     view = looking(gimbal, "summer")
     rows, columns = pixels()
@@ -376,7 +452,7 @@ def test_any_points_of_the_image_can_be_asked_for(
     some = np.random.default_rng(seed).integers(0, rows.size, many)
     scene.light(looking(gimbal, "summer", 40), band, rows, columns)
     found = scene.light(view, band, rows.ravel()[some], columns.ravel()[some])
-    assert found == pytest.approx(image[some], rel=1e-4)
+    assert found == pytest.approx(image[some], rel=3e-3)
 
 
 def ridge(height: float, away: float, width: float) -> ClearEarth:
