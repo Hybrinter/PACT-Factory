@@ -22,9 +22,14 @@ from pact.bench.world.rise import (
     Outlet,
     condensed,
     courses,
-    most_vapor,
 )
-from pact.bench.world.weather import GRAVITY, AirColumn, air_column, read_weather
+from pact.bench.world.weather import (
+    GRAVITY,
+    AirColumn,
+    air_column,
+    most_vapor,
+    read_weather,
+)
 from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds
 
 GROUND = 200.0
@@ -302,3 +307,30 @@ def test_real_steam_is_seen_in_winter(passed: float, celsius: float, ground: flo
         lengths.append(away[course.droplet_areas[:, EVEN] > 50].max(initial=0))
     assert lengths[0] > 200
     assert lengths[1] < 60
+
+
+@settings(max_examples=12, deadline=None)
+@given(st.floats(-150, 900), st.floats(0, 1), st.floats(50, 200))
+def test_air_does_not_rise_by_itself(higher: float, share: float, mouth: float) -> None:
+    """Outside air from a stack stays low, in a valley and on a hill, where it may be foggy.
+
+    If that fog were more than the air can hold, its heat would lift it by up to 2,300 m.
+    """
+    record = read_weather((LAND / "winter.csv").read_text(encoding="utf-8"))
+    first, last = record.moments
+    ground = float(record.numbers[0, 0, 1]) + higher
+    outside = air_column(record, Seconds(float(first + share * (last - first))), Meters(ground))
+    height = ground + mouth
+    warmth, vapor = (
+        float(np.interp(height, outside.heights, one))
+        for one in (outside.temperatures, outside.vapors)
+    )
+    plain = Outlet(
+        height=Meters(height),
+        radius=Meters(3),
+        speed=MetersPerSecond(0.5),
+        temperature=Celsius(warmth - 273.15),
+        water=vapor,
+    )
+    risen = follow(plain, outside).places[:, 2] - height
+    assert np.abs(risen).max() < 300

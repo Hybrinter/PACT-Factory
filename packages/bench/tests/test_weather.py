@@ -15,7 +15,7 @@ from numpy.typing import NDArray
 from pact.bench.scenery import weather as weather_module
 from pact.bench.scenery.weather import PRESSURES, PROFILES, era5_numbers, weather_texts
 from pact.bench.world.rise import WARMTH
-from pact.bench.world.weather import GRAVITY, air_column, read_weather
+from pact.bench.world.weather import GRAVITY, air_column, most_vapor, read_weather
 from pact.common.contracts.units import Meters, Seconds
 
 NAMES = "moment,ceiling,height,pressure,temperature,vapor,east,north,gust,lift,eddy"
@@ -31,7 +31,7 @@ def test_weather_changes_evenly_between_hours(
     numbers: list[float], share: float, hours: int
 ) -> None:
     """A record comes back from its text, and the numbers between two moments lie between theirs."""
-    numbers[3] = 200 + abs(numbers[3])
+    numbers[2], numbers[3] = 50_000 + numbers[2], 200 + abs(numbers[3])
     rows = [
         [0, *numbers],
         [0, *(2 * one for one in numbers)],
@@ -54,7 +54,10 @@ def test_weather_changes_evenly_between_hours(
     )
     assert float(found.ceiling) == pytest.approx(numbers[0] + share, abs=1e-9)
     for known, one in zip(arrays, numbers[1:], strict=True):
-        assert known == pytest.approx([one + share, 2 * one + share], abs=1e-9)
+        expected = np.array([one + share, 2 * one + share])
+        if known is found.vapors:
+            expected = np.minimum(expected, most_vapor(found.temperatures, found.pressures))
+        assert known == pytest.approx(expected, abs=1e-9)
     for outside in (-1.0, 3600 * hours + 1.0):
         with pytest.raises(ValueError, match="the weather is known from"):
             air_column(record, Seconds(outside), Meters(numbers[1]))
@@ -64,7 +67,7 @@ def test_weather_changes_evenly_between_hours(
 
 @given(st.floats(-2900, 2900), st.floats(0, 1), st.sampled_from(["summer", "winter"]))
 def test_air_follows_the_real_ground(shift: float, share: float, season: str) -> None:
-    """Near the ground, all but warmth and pressure stays. High up, nothing changes."""
+    """The wind stays, and the vapor that it can hold. High up, nothing changes."""
     record = read_weather((LAND / f"{season}.csv").read_text(encoding="utf-8"))
     first, last = record.moments
     moment, smooth = Seconds(float(first + share * (last - first))), float(record.numbers[0, 0, 1])
@@ -76,8 +79,11 @@ def test_air_follows_the_real_ground(shift: float, share: float, season: str) ->
     assert moved.temperatures[high] == pytest.approx(flat.temperatures[high])
     left = 1 - (float(flat.ceiling) - smooth) / 5000
     assert float(moved.ceiling) == pytest.approx(float(flat.ceiling) + shift * left)
-    for one, other in ((moved.easts, flat.easts), (moved.vapors, flat.vapors)):
-        assert np.array_equal(one, other)
+    assert np.array_equal(moved.easts, flat.easts)
+    held = most_vapor(moved.temperatures, moved.pressures)
+    assert (moved.vapors <= held).all()
+    assert np.array_equal(moved.vapors[moved.vapors < held], flat.vapors[moved.vapors < held])
+    assert (moved.vapors <= flat.vapors).all()
     first_warmth, second_warmth = (
         air.temperatures * (100_000 / air.pressures) ** (2 / 7) for air in (flat, moved)
     )
@@ -206,8 +212,11 @@ def test_weather_comes_out_of_era5(
     assert np.interp(5000, above, first.temperatures) == pytest.approx(warmth - 32.5, abs=0.3)
     assert first.pressures[:2] == pytest.approx([96_000, 95_882], abs=5)
     assert first.temperatures[1] == pytest.approx(warmth - 10 * GRAVITY / WARMTH, abs=0.01)
-    assert first.vapors[:2] == pytest.approx(0.00801, rel=0.01)
-    assert first.vapors[2:] == pytest.approx(first.pressures[2:] / 2e7, rel=1e-4)
+    held = most_vapor(first.temperatures, first.pressures)
+    assert first.vapors[:2] == pytest.approx(np.minimum(0.00801, held[:2]), rel=0.01)
+    assert first.vapors[2:] == pytest.approx(
+        np.minimum(first.pressures[2:] / 2e7, held[2:]), rel=1e-4
+    )
     assert first.easts[:2].tolist() == [0, 3]
     assert first.norths[:2].tolist() == [0, -4]
     assert first.easts[2:] == pytest.approx(first.pressures[2:] / 1e4, rel=1e-4)

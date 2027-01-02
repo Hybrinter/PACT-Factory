@@ -18,7 +18,15 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from pact.bench.world.weather import DRY_AIR, GRAVITY, AirColumn
+from pact.bench.world.weather import (
+    DRY_AIR,
+    GRAVITY,
+    ICE_POINT,
+    MAGNUS,
+    VAPOR_MASS,
+    AirColumn,
+    most_vapor,
+)
 from pact.common.contracts.units import Celsius, Meters, MetersPerSecond, Seconds, Unitless
 
 LIFETIME = 3600.0
@@ -31,9 +39,6 @@ GRID_LEVELS = 320
 WARMTH = 1005.0
 LATENT = 2.5e6
 LIGHTER_VAPOR = 0.61
-VAPOR_MASS = 0.622
-ICE_POINT = 273.15
-MAGNUS = (611.2, 17.67, 243.5)
 ROUNDS = 4
 ALONG = 0.11
 ACROSS = 0.45
@@ -89,23 +94,6 @@ class Course:
     spreads: Values
     droplet_spreads: Values
     droplet_areas: Values
-
-
-def most_vapor(temperatures: Values, pressures: Values) -> Values:
-    """Find how much vapor air can hold over water (Magnus formula).
-
-    Args:
-        temperatures: In kelvins.
-        pressures: In pascals.
-
-    Returns:
-        Shares of the mass of the air. Where water would boil, all of it can be vapor.
-    """
-    scale, slope, offset = MAGNUS
-    warmth = temperatures - ICE_POINT
-    pushes = np.minimum(scale * np.exp(slope * warmth / (warmth + offset)), pressures)
-    held: Values = VAPOR_MASS * pushes / (pressures - (1 - VAPOR_MASS) * pushes)
-    return held
 
 
 def condensed(energies: Values, waters: Values, pressures: Values) -> tuple[Values, Values]:

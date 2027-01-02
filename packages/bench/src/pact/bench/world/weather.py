@@ -14,6 +14,9 @@ COLUMNS = 11
 GRAVITY = 9.80665
 DRY_AIR = 287.05
 MIXED_POWER = 2 / 7
+VAPOR_MASS = 0.622
+ICE_POINT = 273.15
+MAGNUS = (611.2, 17.67, 243.5)
 SHIFTED_UP_TO = 5000.0
 LARGEST_SHIFT = 3000.0
 
@@ -82,12 +85,30 @@ def read_weather(text: str) -> WeatherRecord:
     )
 
 
+def most_vapor(temperatures: Values, pressures: Values) -> Values:
+    """Find how much vapor air can hold over water (Magnus formula).
+
+    Args:
+        temperatures: In kelvins.
+        pressures: In pascals.
+
+    Returns:
+        Shares of the mass of the air. Where water would boil, all of it can be vapor.
+    """
+    scale, slope, offset = MAGNUS
+    warmth = temperatures - ICE_POINT
+    pushes = np.minimum(scale * np.exp(slope * warmth / (warmth + offset)), pressures)
+    held: Values = VAPOR_MASS * pushes / (pressures - (1 - VAPOR_MASS) * pushes)
+    return held
+
+
 def air_column(record: WeatherRecord, moment: Seconds, ground: Meters) -> AirColumn:
     """Find the air at one moment. Between two moments of the record, it changes evenly.
 
     The ground of a weather model is smooth: it lies above real valleys and below real hills. So the
     air is moved up or down with the ground, and warms or cools as air does that changes its height.
-    The higher it is, the less it moves, and from `SHIFTED_UP_TO` above the ground not at all.
+    The higher it is, the less it moves, and from `SHIFTED_UP_TO` above the ground not at all. What
+    vapor it can no longer hold on a hill has rained out or hangs there as fog, so it is left out.
 
     Args:
         record: Of this place.
@@ -115,12 +136,13 @@ def air_column(record: WeatherRecord, moment: Seconds, ground: Meters) -> AirCol
         shift * np.clip(1 - (one - heights[0]) / SHIFTED_UP_TO, 0, 1) for one in (heights, ceilings)
     )
     thinner = np.exp(-GRAVITY * moved / (DRY_AIR * temperatures))
+    pressures, temperatures = pressures * thinner, temperatures * thinner**MIXED_POWER
     return AirColumn(
         ceiling=Meters(float(ceilings[0] + lid[0])),
         heights=heights + moved,
-        pressures=pressures * thinner,
-        temperatures=temperatures * thinner**MIXED_POWER,
-        vapors=vapors,
+        pressures=pressures,
+        temperatures=temperatures,
+        vapors=np.minimum(vapors, most_vapor(temperatures, pressures)),
         easts=easts,
         norths=norths,
         gusts=gusts,

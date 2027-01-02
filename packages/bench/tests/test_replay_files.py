@@ -337,6 +337,6 @@ class StandInConnection:
 def test_a_file_is_asked_for_by_its_address(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(download, "HTTPSConnection", StandInConnection)
     found = load_address("https://example.org/a/b?c=d")
-    assert found == b"GET example.org /a/b?c=d pact-replay"
+    assert found == b"GET example.org /a/b?c=d python"
     with pytest.raises(OSError, match="answered 404"):
         load_address("https://example.org/missing")
