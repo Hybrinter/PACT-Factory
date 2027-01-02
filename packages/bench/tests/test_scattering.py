@@ -2,7 +2,7 @@
 
 import math
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import numpy as np
 import pytest
@@ -166,10 +166,16 @@ def test_layers_are_cut_thinnest_at_both_ends(depth: float) -> None:
 
 def test_light_needs_no_derivatives(monkeypatch: pytest.MonkeyPatch) -> None:
     """Asking for unused derivatives can add minutes to a single solve."""
-    atmosphere = Mock(side_effect=RuntimeError("stop before solving"))
-    monkeypatch.setattr(scattering.sasktran2, "Engine", Mock())
+    atmosphere, engine, geometry = MagicMock(), MagicMock(), Mock()
+    geometry.return_value.altitudes.return_value = np.array([0, 1])
+    atmosphere.return_value.storage.total_extinction = np.zeros((2, len(WAVES)))
+    light = engine.return_value.calculate_radiance.return_value
+    light.__getitem__.return_value.to_numpy.return_value = np.ones((len(WAVES), 1))
+    monkeypatch.setattr(scattering.sasktran2, "Geometry1D", geometry)
+    monkeypatch.setattr(scattering.sasktran2, "Engine", engine)
     monkeypatch.setattr(scattering.sasktran2, "Atmosphere", atmosphere)
     monkeypatch.setattr(scattering.sasktran2.constituent, "ExtinctionScatterer", Mock())
-    with pytest.raises(RuntimeError, match="stop before solving"):
-        scattered(WAVES, Mock(), case(), np.zeros(1), np.zeros(1))
+    standard = scattering.sasktran2.climatology.us76
+    monkeypatch.setattr(standard, "add_us76_standard_atmosphere", Mock())
+    scattered(WAVES, Mock(), case(), np.zeros(1), np.zeros(1))
     assert atmosphere.call_args.kwargs["calculate_derivatives"] is False
