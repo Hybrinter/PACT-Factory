@@ -35,11 +35,12 @@ from pact.bench.world.veils import Veils, veils_over
 from pact.common.contracts.images import Band
 from pact.common.contracts.units import Meters
 
-LONGEST_PLUME = 60_000.0
+LONGEST_PLUME = 120_000.0
 WIDENING = 0.5
 LEVELS = 5
 OVER_HILLS = 0.5
-LOOKS = 16
+LOOKS = 64
+SAMPLES = ((-math.sqrt(3), 1 / 6), (0.0, 2 / 3), (math.sqrt(3), 1 / 6))
 ALL_KINDS = np.ones(len(Particles), dtype=np.float32)
 
 type Values = NDArray[np.float64]
@@ -245,13 +246,17 @@ def _glow(plumes: tuple[_ViewedPlume, ...], dark: Blots, veils: Veils) -> Blots:
     """Spread the light that plumes scatter towards the ground.
 
     Each puff scatters as much as its share of all that the sunlight crosses there. So the shadow of
-    a dense plume does not glow more than it takes away.
+    a dense plume does not glow more than it takes away. A puff is denser in its middle than at its
+    edge, so the share is the mean over nine places in it.
     """
-    depths = heights_of(dark, dark.centers)
     pixels = np.concatenate([plume.image.centers for plume in plumes])
-    shares = veils.read(veils.shades, pixels, depths)
-    total = np.maximum(depths @ ALL_KINDS, np.finfo(np.float32).tiny)
-    amounts = dark.amounts.sum(axis=1)[:, None] * shares / total[:, None]
+    sides = np.linalg.cholesky(dark.shapes)
+    shares = np.zeros((len(pixels), veils.shades.shape[1]))
+    for (first, weight), (second, other) in product(SAMPLES, SAMPLES):
+        depths = heights_of(dark, dark.centers + sides @ np.array([first, second]))
+        total = np.maximum(depths @ ALL_KINDS, np.finfo(np.float32).tiny)
+        shares += weight * other * veils.read(veils.shades, pixels, depths) / total[:, None]
+    amounts = dark.amounts.sum(axis=1)[:, None] * shares
     shapes = np.concatenate([plume.blurs for plume in plumes])
     return merged(Blots(centers=dark.centers, shapes=shapes, amounts=amounts), PARTS)
 
@@ -259,8 +264,10 @@ def _glow(plumes: tuple[_ViewedPlume, ...], dark: Blots, veils: Veils) -> Blots:
 class PlumedEarth(Scene):
     """Ground, air, Sun and plumes, without clouds.
 
-    A plume that lies over a hill casts its shadow as if the hill were not in the way. Plumes do not
-    darken the light of the sky, and they do not light the ground between them.
+    A plume that lies over a hill casts its shadow as if the hill were not in the way, even on a
+    slope that it does not shade because it lies lower: this happens only where the ground is
+    steeper than the Sun is high. Plumes do not darken the light of the sky, and they do not light
+    the ground between them.
     """
 
     def __init__(

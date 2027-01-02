@@ -2,6 +2,7 @@
 
 import math
 from functools import cache
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -165,7 +166,7 @@ def crossed(
     each place, or one for all. `amounts` has one row for each puff.
     """
     away, axes = starts[:, None] - placed(puffs, home), axes_at(home)
-    ways = np.broadcast_to(ways, starts.shape) @ axes.T
+    ways = np.atleast_2d(ways) @ axes.T
     away = away @ axes.T
     bends = np.linalg.inv(puffs.shapes)
     turned = np.matmul(ways, bends).swapaxes(0, 1)
@@ -175,6 +176,23 @@ def crossed(
     reach = np.sum(bent * away, axis=-1) - side**2 / along
     sizes = 2 * np.pi * np.sqrt(along / np.linalg.det(bends))
     total: Values = (np.exp(-reach / 2) / sizes) @ amounts
+    return total
+
+
+def crossed_by_sunlight(
+    pairs: list[tuple[Puffs, SimulatedPlume]], places: Values, sun: Values
+) -> Values:
+    """Add up what the sunlight crosses in all plumes: each puff is a flat bell curve across it."""
+    total = np.zeros((len(places), pairs[0][0].areas.shape[1]))
+    for puffs, home in pairs:
+        axes = axes_at(home)
+        sides = np.linalg.svd((axes @ sun)[None])[2][1:] @ axes
+        (wide, both), (_, high) = np.moveaxis(sides @ axes.T @ puffs.shapes @ axes @ sides.T, 0, -1)
+        even, middles = wide * high - both**2, placed(puffs, home) @ sides.T
+        for some in np.array_split(np.arange(len(places)), math.ceil(len(places) / 32)):
+            first, second = np.moveaxis((places[some] @ sides.T)[:, None] - middles, -1, 0)
+            reach = (high * first**2 + wide * second**2 - 2 * both * first * second) / even
+            total[some] += (np.exp(-reach / 2) / (2 * np.pi * np.sqrt(even))) @ puffs.areas
     return total
 
 
@@ -222,27 +240,35 @@ def scattering(
 ) -> list[tuple[Puffs, SimulatedPlume]]:
     """Let each puff scatter its share of the light that is scattered there, over a wider place.
 
+    The share is the mean over nine places in the puff, across the sunlight.
+
     The areas then tell how much light arrives, with one column for each narrow band.
     """
     found = []
     high = math.cos(math.radians(float(angles.zeniths[0])))
     for puffs, home in pairs:
-        centers = placed(puffs, home)
-        depths = np.sum([crossed(*one, centers, sun, one[0].areas) for one in pairs], axis=0)
+        centers, axes = placed(puffs, home), axes_at(home)
+        across = np.eye(3) - np.outer(axes @ sun, axes @ sun)
+        sizes, ways = np.linalg.eigh(across @ puffs.shapes @ across)
+        ends = np.sqrt(3 * sizes[:, None, 1:]) * ways[:, :, 1:]
         here = SkyAngles(
             zeniths=np.full(len(centers), angles.zeniths[0]),
             views=np.full(len(centers), angles.views[0]),
             azimuths=np.full(len(centers), angles.azimuths[0]),
         )
-        each = mixed(depths, band, here, np.full(len(centers), high))
-        shares = shared(
-            {kind: one.sun_totals - one.sun_directs for kind, one in each.items()}, depths
-        )
+        shares = np.zeros((len(centers), len(NARROW_BANDS[band])))
+        for sides in product((-1, 0, 1), repeat=2):
+            places = centers + (ends @ np.array(sides)) @ axes
+            depths = crossed_by_sunlight(pairs, places, sun)
+            each = mixed(depths, band, here, np.full(len(centers), high))
+            scattered = {kind: one.sun_totals - one.sun_directs for kind, one in each.items()}
+            weight = math.prod(2 / 3 if side == 0 else 1 / 6 for side in sides)
+            shares += weight * shared(scattered, depths) / depths.sum(axis=1)[:, None]
         spread = WIDENING * (puffs.centers[:, 2] - FLOOR) / high
         wider = Puffs(
             centers=puffs.centers,
             shapes=puffs.shapes + spread[:, None, None] ** 2 * np.eye(3),
-            areas=puffs.areas.sum(axis=1)[:, None] * shares / depths.sum(axis=1)[:, None],
+            areas=puffs.areas.sum(axis=1)[:, None] * shares,
         )
         found.append((wider, home))
     return found
@@ -295,14 +321,9 @@ def by_hand(view: TrueView, band: Band, plumes: list[SimulatedPlume]) -> tuple[V
         ],
         axis=0,
     )
-    dark = np.sum([crossed(*pair, spots, sun.direction, pair[0].areas) for pair in pairs], axis=0)
-    glow = np.sum(
-        [
-            crossed(wider, one, spots, sun.direction, wider.areas)
-            for wider, one in scattering(pairs, band, angles, sun.direction)
-        ],
-        axis=0,
-    )
+    dark = crossed_by_sunlight(pairs, spots, sun.direction)
+    wider = scattering(pairs, band, angles, sun.direction)
+    glow = crossed_by_sunlight(wider, spots, sun.direction)
     depths, heights = image[:, :-1], image[:, -1] / np.maximum(image[:, :-1].sum(axis=1), 1e-30)
     first = 0 if band is Band.VISIBLE else len(NARROW_BANDS[Band.VISIBLE])
     strengths = np.array(
@@ -399,7 +420,10 @@ def test_judges_know_how_much_of_each_plume_is_in_the_way(
 def test_a_plume_can_be_taken_out_of_view(
     name: str, season: str, band: Band, gimbal: float, seed: int
 ) -> None:
-    """Its shadow stays. Where it is not in the way, the light stays."""
+    """Its shadow stays. Where it is not in the way, the light stays.
+
+    If most of a shadow lies out of view, its glow can make the rest of the image a bit lighter.
+    """
     plumes = [plume(name, season, seed), plume("smoke", season, seed + 1, 300, 400)]
     gone, other = (one.truth.name for one in plumes)
     view, scene = looking(gimbal, season), PlumedEarth(flat(), plumes)
@@ -415,7 +439,7 @@ def test_a_plume_can_be_taken_out_of_view(
     assert none.truth(view, band, *pixels()) == ()
     clear = flat().light(view, band, *pixels())
     shadows = none.light(view, band, *pixels())
-    assert shadows.mean() < clear.mean()
+    assert shadows.mean() < 1.01 * clear.mean()
     assert (shadows <= clear * 1.15).all()
     assert shadows.min() < 0.99 * clear.min()
     with pytest.raises(KeyError, match="nobody"):
@@ -497,3 +521,31 @@ def test_plumes_rise_over_hills(season: str, seed: int, height: float) -> None:
         for earth in (hills, flat())
     )
     assert float(found.depth.sum()) == pytest.approx(float(even.depth.sum()), rel=0.03)
+
+
+@settings(max_examples=12, deadline=None)
+@given(BANDS, SEEDS, st.sampled_from([0.0, 17.3, 60.0]))
+def test_all_light_that_steam_scatters_down_arrives(band: Band, seed: int, minute: float) -> None:
+    """Summed over the ground, the glow is what an even layer would scatter at each place.
+
+    Steam in summer is smaller than a pixel, so points half a pixel apart would miss much of it.
+    """
+    steam, view = plume("steam", "winter", seed), looking(90.0, "winter", minute)
+    fine = np.arange(0, OPTICS.height, 0.5, dtype=np.float32) - 0.25
+    wide = np.arange(0, OPTICS.width, 0.5, dtype=np.float32) - 0.25
+    rows, columns = (one.ravel() for one in np.meshgrid(fine, wide, indexing="ij"))
+    shadow = PlumedEarth(flat(), [steam]).without(steam.truth.name)
+    parts = flat().parts(flat().lighting(view, band), band, rows, columns)
+    clear = parts.paths + parts.sunny + parts.others + parts.waves
+    taken = (clear - shadow.light(view, band, rows, columns)) / (parts.sunny + parts.waves)
+    sun = sun_at(view.experiment.station.valid_at).direction
+    spots = places_at(view, rows.astype(np.float64), columns.astype(np.float64), Meters(FLOOR))
+    puffs = near(puffs_at(steam.source, view.experiment.station.valid_at))
+    depths = crossed_by_sunlight([(puffs, steam)], spots, sun)
+    high = float(compass(np.array([NORTH]), np.array([EAST]))[0, 2] @ sun)
+    zenith = np.full(len(spots), math.degrees(math.acos(high)))
+    angles = SkyAngles(zeniths=zenith, views=0 * zenith, azimuths=0 * zenith)
+    each = mixed(depths, band, angles, np.full(len(spots), high))
+    lost = shared({kind: 1 - one.sun_totals for kind, one in each.items()}, depths)
+    stopped = shared({kind: 1 - one.sun_directs for kind, one in each.items()}, depths)
+    assert np.abs(taken.sum(axis=0) - lost.sum(axis=0)).max() < 0.04 * stopped.sum(axis=0).max()
