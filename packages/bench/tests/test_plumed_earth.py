@@ -90,7 +90,6 @@ def land(heights: Values) -> ClearEarth:
     return ClearEarth(terrain, ground, CLEAR, MetersPerSecond(4))
 
 
-@cache
 def flat() -> ClearEarth:
     """Land as high as the ground in the record of the weather."""
     return land(np.full((3, 3), FLOOR))
@@ -372,7 +371,8 @@ def by_hand(view: TrueView, band: Band, plumes: list[SimulatedPlume]) -> tuple[V
     Only the light of the ground without plumes comes from the code, which has tests of its own.
     """
     rows, columns = pixels()
-    parts = flat().parts(flat().lighting(view, band), band, rows.ravel(), columns.ravel())
+    earth = flat()
+    parts = earth.parts(earth.lighting(view, band), band, rows.ravel(), columns.ravel())
     spots, lines = sight(view)
     station = view.experiment.station
     sun = sun_at(station.valid_at)
@@ -725,13 +725,18 @@ def test_any_points_of_the_image_can_be_asked_for(
 
 
 @cache
-def ridge(height: float, away: float, width: float) -> ClearEarth:
-    """Raise a wall from north to south, some meters east of the stacks."""
+def _ridge_heights(height: float, away: float, width: float) -> Values:
+    """Build the height array for a north-south wall east of the stacks."""
     size = 1601
     shrink = METERS_PER_DEGREE * math.cos(math.radians(NORTH))
     east = np.linspace(-3, 3, size) * shrink
     heights = FLOOR + height * np.clip(1.5 - np.abs(east - away) / width, 0, 1)
-    return land(np.tile(heights, (size, 1)))
+    return np.tile(heights, (size, 1))
+
+
+def ridge(height: float, away: float, width: float) -> ClearEarth:
+    """Raise a wall from north to south, some meters east of the stacks."""
+    return land(_ridge_heights(height, away, width))
 
 
 @settings(max_examples=10, deadline=None)
@@ -754,12 +759,17 @@ def test_hills_hide_what_lies_behind_them(band: Band, seed: int, height: float) 
 
 
 @cache
-def plateau(height: float) -> ClearEarth:
-    """Raise a plateau around the stack."""
+def _plateau_heights(height: float) -> Values:
+    """Build the height array for a plateau around the stack."""
     size = 801
     rows, columns = np.meshgrid(np.linspace(-2, 2, size), np.linspace(-3, 3, size), indexing="ij")
     near = np.hypot(rows, columns * math.cos(math.radians(NORTH))) * METERS_PER_DEGREE
-    return land(FLOOR + height * np.clip((near - 1000) / 1000, 0, 1))
+    return FLOOR + height * np.clip((near - 1000) / 1000, 0, 1)
+
+
+def plateau(height: float) -> ClearEarth:
+    """Raise a plateau around the stack."""
+    return land(_plateau_heights(height))
 
 
 @settings(max_examples=10, deadline=None)
@@ -786,8 +796,9 @@ def test_all_light_that_steam_scatters_down_arrives(band: Band, seed: int, minut
     fine = np.arange(0, OPTICS.height, 0.5, dtype=np.float32) - 0.25
     wide = np.arange(0, OPTICS.width, 0.5, dtype=np.float32) - 0.25
     rows, columns = (one.ravel() for one in np.meshgrid(fine, wide, indexing="ij"))
-    shadow = PlumedEarth(flat(), [steam]).without(steam.truth.name)
-    parts = flat().parts(flat().lighting(view, band), band, rows, columns)
+    earth = flat()
+    shadow = PlumedEarth(earth, [steam]).without(steam.truth.name)
+    parts = earth.parts(earth.lighting(view, band), band, rows, columns)
     clear = parts.paths + parts.sunny + parts.others + parts.waves
     taken = (clear - shadow.light(view, band, rows, columns)) / (parts.sunny + parts.waves)
     sun = sun_at(view.experiment.station.valid_at).direction
