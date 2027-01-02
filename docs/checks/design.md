@@ -136,6 +136,8 @@ It also reports a function that is called again while still running (`RECUR`), a
 
 **What it checks:** the modules a change touches and the modules that import those directly, with the tests that import any of them. A change to shared settings, a `conftest.py` or the checkers themselves makes it check everything.
 
+See [writing and timing tests](tests.md) for examples and provisional targets.
+
 **What it prints:** for a function that fails because of small faults, every fault that went unnoticed. A function that passes has none listed, only counted. A note names every fault that hung or crashed the tests, also if the check passes.
 
 **How it can be split:** `--shard K/N` judges one of N shares of the functions, so that N machines can work side by side. Together they find what one run finds, except that `STATE` depends on which faults share a process. Each still runs every selected test, because a test can reach a function that it does not import. More shards divide the faults, but not that preparation. If a shard takes over 15 minutes, add one; if over half of its time passes before the first fault, make the tests faster instead. A fault that hangs costs its time limit and a new preparation, so write a quick test that notices it.
@@ -222,7 +224,7 @@ Each step is useful alone. All of it is done by the owner with agents in chat, n
 1. **Built.** `rules` with `TEXT`, `LOOP`, `RECUR` and `COPY`; a `match` that misses a case is an error; `tools/fix.py` and `tools/check.py`; the edit and commit hooks; `AGENTS.md` and `CLAUDE.md`; 600 lines per component.
 2. **Built, in the factory.** Format before commit, which this repository's contract turns on, the list of changed files, and five attempts.
 3. **Built.** `guard`, required on `main`.
-4. **Built.** `strength`, required in the factory, in CI and in `tools/check.py`. CI splits it over four machines. A pull request may take 30 minutes for it there and a component 20 in the factory. The daily CI run checks everything and may take 4 hours.
+4. **Built.** `strength`, required in the factory, in CI and in `tools/check.py`. CI splits it over the machines in the strength matrix. A pull request may take 30 minutes for it there and a component 20 in the factory. The daily CI run checks everything and may take 4 hours.
 5. **Built,** and enforced from the start: `specs` with `SPEC` and `UNIT`, and `units.py`. `strength` then gained `RAISES` and plain numbers as stubs for functions that return a unit.
 6. **Built.** The finished-feature and nightly runs.
 7. **Built.** `acceptance`. One test in `tests/acceptance/` stays on `main`, so that the check always has something to run. One real feature was built with the owner still reviewing: the measurement update of a Kalman filter, a trial that was kept out of `main`. It passed every check.

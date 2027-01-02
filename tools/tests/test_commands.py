@@ -328,3 +328,22 @@ def test_a_file_outside_the_repository_is_left_alone(
     )
     assert fix.main(["--edited"]) == 0
     assert path.read_text(encoding="utf-8") == "x = {  'a':1 }\n"
+
+
+def test_strength_streams_progress_and_keeps_the_summary(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    command = [sys.executable, "-c", "print('strength: baseline'); print('note: totals')"]
+    assert check.run("strength", [command]) == (True, "note: totals\n")
+    assert capsys.readouterr().out == "strength: baseline\n"
+
+
+def test_strength_divides_the_work_across_the_whole_matrix() -> None:
+    jobs = read(".github/workflows/ci.yml")["jobs"]
+    job = jobs["strength"]
+    shards = job["strategy"]["matrix"]["shard"]
+    assert shards == list(range(1, len(shards) + 1))
+    command = job["steps"][-1]["run"]
+    assert "--shard ${{ matrix.shard }}/${{ strategy.job-total }}" in command
+    assert "--jobs 4" in command
+    assert "strength" in jobs["ci"]["needs"]
