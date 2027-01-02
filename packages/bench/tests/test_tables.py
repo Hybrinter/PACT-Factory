@@ -280,13 +280,15 @@ def test_the_command_writes_down_the_weather(
 ) -> None:
     """Two full hours of two mornings, over the piece of land."""
     sea = Mock(return_value=np.array([[46.6, 46.7], [46.8, 46.9]]))
-    asked = Mock(side_effect=[("warm",), ("cold",)])
+    folder = tmp_path / "new" / "land"
+    asked = Mock(side_effect=[("warm",), ("cold",)] * 2)
     monkeypatch.setattr(command, "sampled", sea)
     monkeypatch.setattr(command, "weather_texts", asked)
-    monkeypatch.setattr(sys, "argv", ["pact-scenery", "weather", str(tmp_path / "new")])
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "weather", str(folder)])
     command.main()
-    assert (tmp_path / "new" / "summer.csv").read_text(encoding="utf-8") == "warm"
-    assert (tmp_path / "new" / "winter.csv").read_text(encoding="utf-8") == "cold"
+    command.main()
+    assert (folder / "summer.csv").read_text(encoding="utf-8") == "warm"
+    assert (folder / "winter.csv").read_text(encoding="utf-8") == "cold"
     for call in asked.call_args_list:
         moments, places, geoids, _ = call.args
         assert [float(one) % 3600 for one in moments] == [0, 0]
