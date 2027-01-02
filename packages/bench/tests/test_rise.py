@@ -97,6 +97,20 @@ OUTLETS = st.builds(
 )
 
 
+def test_smoke_and_steam_together() -> None:
+    """Compare two plumes in different winds with a run at four times the time resolution."""
+    steam = replace(STACK, temperature=Celsius(55), water=0.1)
+    smoke, wet = courses(
+        [STACK, steam], [air((5, -3), 0.01, stir=0.7), air((4, 2), 0.006, moist=0.9)]
+    )
+    assert smoke.places[-1] == pytest.approx([17991, -10795, 420.2], rel=0.001)
+    assert smoke.spreads[-1] == pytest.approx(703.15, rel=0.001)
+    assert not smoke.droplet_areas.any()
+    assert wet.places[-1] == pytest.approx([14371, 7186, 492.8], rel=0.001)
+    assert np.interp(60, wet.ages, wet.droplet_areas[:, EVEN]) == pytest.approx(239.3, rel=0.01)
+    assert np.interp(60, wet.ages, wet.droplet_spreads[:, EVEN]) == pytest.approx(9.82, rel=0.01)
+
+
 @settings(max_examples=10, deadline=None)
 @given(OUTLETS, st.floats(3, 12), st.floats(0, 6.28))
 def test_plumes_in_mixed_air_follow_the_two_thirds_law(

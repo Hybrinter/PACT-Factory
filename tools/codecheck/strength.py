@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from multiprocessing.connection import Connection
     from multiprocessing.context import SpawnProcess
 
-LEAST_INPUTS = 10
+LEAST_INPUTS = worker.MOST_INPUTS
 MOST_UNNOTICED = 0.2
 LOG_TAIL = 1500
 SPAWN = SpawnContext()
@@ -77,6 +77,7 @@ class Runner:
 class Outcome:
     """What all workers found."""
 
+    pending: list[int] = field(default_factory=list[int])
     facts: list[worker.Fact] = field(default_factory=list[worker.Fact])
     ran: set[str] = field(default_factory=set[str])
     seconds: float = 0.0
@@ -90,7 +91,7 @@ class Outcome:
 
 def start(job: worker.Job) -> Runner:
     """Start one worker."""
-    ours, theirs = SPAWN.Pipe(duplex=False)
+    ours, theirs = SPAWN.Pipe()
     process = SPAWN.Process(target=worker.work, args=(job, theirs), daemon=True)
     process.start()
     theirs.close()
@@ -114,6 +115,8 @@ def listen(runner: Runner, outcome: Outcome) -> None:
         case worker.Done():
             runner.done = True
             outcome.spoiled = outcome.spoiled or message.spoiled
+    if isinstance(message, worker.Baseline | worker.Result):
+        runner.pipe.send(outcome.pending.pop() if outcome.pending else None)
 
 
 def restart(runner: Runner, outcome: Outcome) -> Runner:
@@ -128,19 +131,16 @@ def restart(runner: Runner, outcome: Outcome) -> Runner:
     outcome.stuck.append(number)
     text = "made the tests hang or crash"
     outcome.results[number] = worker.Result(number, text=text, caught=True, by_property=True)
-    left = [n for n in runner.job.faults if n not in outcome.results]
-    job = runner.job
-    return start(replace(job, faults=left))
+    return start(runner.job)
 
 
 def run(job: worker.Job, jobs: int) -> Outcome:
     """Try every fault of a job, shared out over some processes."""
-    outcome = Outcome()
+    # Workers ask for another fault as soon as they finish. A slow fault or a restart
+    # therefore holds up only that worker, not the rest of a fixed share.
+    outcome = Outcome(pending=list(reversed(job.faults)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        runners = [
-            start(replace(job, faults=job.faults[n::jobs], log=Path(folder, f"{n}.log")))
-            for n in range(jobs)
-        ]
+        runners = [start(replace(job, log=Path(folder, f"{n}.log"))) for n in range(jobs)]
         try:
             while runners:
                 ready = set(wait([runner.pipe for runner in runners], timeout=1.0))
@@ -336,10 +336,12 @@ def check(root: Path, given: argparse.Namespace) -> list[Finding]:
     owners = [place for place, (_, planned) in enumerate(plan) for _ in planned]
     numbers = [number for number, place in enumerate(owners) if place in mine]
     if chosen.tests:
-        job = worker.Job(root, chosen.sources, chosen.tests, numbers, Path(), given.patience)
+        job = worker.Job(
+            root, chosen.sources, chosen.tests, numbers, Path(), given.patience, watched=mine
+        )
         outcome = run(job, max(1, min(given.jobs, len(numbers))))
     else:
-        outcome = Outcome([worker.Fact() for _ in plan])
+        outcome = Outcome(facts=[worker.Fact() for _ in plan])
         outcome.results = {n: worker.Result(n) for n in numbers}
     if missing := sorted(written(root, chosen.tests) - outcome.ran):
         raise CannotJudgeError(f"these tests are written but never run: {', '.join(missing)}")

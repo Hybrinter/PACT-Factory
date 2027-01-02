@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Self
 from unittest.mock import Mock
+from unittest.mock import call as mock_call
 
 import numpy as np
 import pytest
@@ -165,6 +166,10 @@ class SameProcess:
 @pytest.fixture
 def records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Run the command in miniature, with made-up gases and sunlight."""
+    monkeypatch.setattr(
+        command, "layer_table", Mock(side_effect=AssertionError("unexpected layers"))
+    )
+    monkeypatch.setattr(command, "_write_land", Mock(side_effect=AssertionError("unexpected land")))
     folder = tmp_path / "records"
     folder.mkdir()
     fetched: list[str] = []
@@ -208,9 +213,35 @@ def records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return folder
 
 
+def test_each_command_calls_only_its_own_writer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Catch a wrong turn before a writer tries to download data or build a full table."""
+    writers = Mock()
+    for name in ("air", "land", "layers", "weather"):
+        monkeypatch.setattr(command, f"_write_{name}", getattr(writers, name))
+    folder = Path("output")
+    for name in ("air", "land", "layers", "weather"):
+        monkeypatch.setattr(sys, "argv", ["pact-scenery", name, str(folder)])
+        command.main()
+    assert writers.mock_calls == [
+        mock_call.air(folder, 2),
+        mock_call.land(folder),
+        mock_call.layers(folder),
+        mock_call.weather(folder),
+    ]
+
+
+def run_command() -> None:
+    """Only the requested writer has its downloads and computations set up for a test."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name in vars(command):
+            if name.startswith("_write_") and name != f"_write_{sys.argv[1]}":
+                patch.setattr(command, name, Mock(side_effect=AssertionError(name)))
+        command.main()
+
+
 def test_the_command_makes_both_tables(records: Path) -> None:
     """The simulator can read them, and every gas is in its place."""
-    command.main()
+    run_command()
     assert SameProcess.jobs == 3
     tables = read_air(
         (records / "air.csv").read_text(encoding="utf-8"),
@@ -232,7 +263,7 @@ def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.Monkey
     """Nothing is written then."""
     monkeypatch.setattr(command, "fetch_lines", Mock(side_effect=OSError("no network")))
     with pytest.raises(SystemExit, match="nothing prepared: no network"):
-        command.main()
+        run_command()
     assert not list(records.iterdir())
 
 
@@ -241,8 +272,8 @@ def test_the_command_makes_layers(records: Path, monkeypatch: pytest.MonkeyPatch
     asked = Mock(return_value=("layers", "spheres"))
     monkeypatch.setattr(command, "layer_table", asked)
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "layers", str(records / "new" / "mie")])
-    command.main()
-    command.main()
+    run_command()
+    run_command()
     assert (records / "layers.csv").read_text(encoding="utf-8") == "layers"
     assert (records / "spheres.csv").read_text(encoding="utf-8") == "spheres"
     bands, _, kinds, folder = asked.call_args.args
@@ -259,11 +290,15 @@ def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         asked.append(address)
         return np.full((area.rows, area.columns), 46.6)
 
+    monkeypatch.setattr(
+        command, "_write_layers", Mock(side_effect=AssertionError("unexpected layers"))
+    )
+    monkeypatch.setattr(command, "_write_air", Mock(side_effect=AssertionError("unexpected air")))
     monkeypatch.setattr(patches, "sampled", sampled)
     folder = tmp_path / "new" / "land"
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "land", str(folder)])
-    command.main()
-    command.main()
+    run_command()
+    run_command()
     terrain = read_terrain((folder / "terrain.csv").read_text(encoding="utf-8"))
     ground = read_ground((folder / "ground.csv").read_text(encoding="utf-8"))
     assert terrain.heights.max() == pytest.approx(93.2)
@@ -285,10 +320,12 @@ def test_the_command_writes_down_the_weather(
     monkeypatch.setattr(command, "sampled", sea)
     monkeypatch.setattr(command, "weather_texts", asked)
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "weather", str(folder)])
-    command.main()
-    command.main()
+    run_command()
+    run_command()
     assert (folder / "summer.csv").read_text(encoding="utf-8") == "warm"
     assert (folder / "winter.csv").read_text(encoding="utf-8") == "cold"
+    around = sea.call_args.args[1]
+    assert (around.rows, around.columns) == (2, 2)
     for call in asked.call_args_list:
         moments, places, geoids, _ = call.args
         assert [float(one) % 3600 for one in moments] == [0, 0]
@@ -302,11 +339,11 @@ def test_the_command_explains_itself(
 ) -> None:
     """By default it computes two cases side by side, and it makes nothing that it does not know."""
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "air", str(records)])
-    command.main()
+    run_command()
     assert SameProcess.jobs == 2
     monkeypatch.setattr(sys, "argv", ["pact-scenery", "--help"])
     with pytest.raises(SystemExit):
-        command.main()
+        run_command()
     assert (
         "usage: pact-scenery [-h] [--jobs JOBS] {air,land,layers,weather} folder"
         in capsys.readouterr().out
