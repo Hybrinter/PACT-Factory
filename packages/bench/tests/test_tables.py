@@ -282,6 +282,19 @@ def test_the_command_makes_layers(records: Path, monkeypatch: pytest.MonkeyPatch
     assert folder.is_dir()
 
 
+def test_the_command_makes_the_responses(records: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One row for each kind of pixel. Infrared pixels have six bands and the others three."""
+    rows = [f"{name},{wave},0.5" for name in ("red", "infrared") for wave in (400, 1700)]
+    curves = "\n".join(["pixel,nanometers,share", *rows]) + "\n"
+    (records / "efficiencies.csv").write_text(curves, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "cameras", str(records)])
+    command.main()
+    lines = (records / "responses.csv").read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "pixel,band1,band2,band3,band4,band5,band6"
+    assert [line.split(",")[0] for line in lines[1:]] == ["red", "infrared"]
+    assert [sum(one != "" for one in line.split(",")) for line in lines[1:]] == [4, 7]
+
+
 def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Both files cover the same place, and the heights reach further. They can be made again."""
     asked: list[str] = []
@@ -345,6 +358,6 @@ def test_the_command_explains_itself(
     with pytest.raises(SystemExit):
         run_command()
     assert (
-        "usage: pact-scenery [-h] [--jobs JOBS] {air,land,layers,weather} folder"
-        in capsys.readouterr().out
+        "usage: pact-scenery [-h] [--jobs JOBS] {air,cameras,land,layers,weather} folder"
+        in " ".join(capsys.readouterr().out.split())
     )

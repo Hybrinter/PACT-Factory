@@ -121,6 +121,20 @@ date = 2026-12-29
 reason = "Measured as 2.34 on that camera and 2.7 on another with the same sensor."
 revisit = "Ours is measured."
 
+[visible_camera.efficiency]
+value = 0.58
+unit = "none"
+status = "provisional"
+source = "datasheet: Teledyne FLIR BFS-U3-88S6C, EMVA 1288"
+date = 2027-01-01
+reason = """
+The most light that becomes electrons, at 510 nm in green pixels. The simulator has the whole curve,
+read off the picture of that camera with the same sensor."""
+revisit = "Ours is measured."
+other = [
+    { value = 0.55, source = "datasheet: the table on the same page", why = "The curve is whole" },
+]
+
 [visible_camera.usb_power]
 value = 4.7
 unit = "W"
@@ -187,6 +201,22 @@ other = [
     { value = 11, source = "document: component spreadsheet", why = "This lens has no iris" },
 ]
 
+[visible_lens.transmission]
+value = 0.8
+unit = "none"
+source = "assumed"
+date = 2027-01-01
+reason = "The share of light that gets through. The maker names none for this lens."
+revisit = "The brightness of a known lamp is measured with our camera."
+
+[visible_lens.blur]
+value = 1.7
+unit = "um"
+source = "assumed"
+date = 2027-01-01
+reason = "One standard deviation of the spot that it makes of a point: half a pixel."
+revisit = "The sharpness of our lens is measured with our camera."
+
 [visible_lens.storage_temperature]
 min = -20
 max = 60
@@ -242,6 +272,17 @@ reason = "What the readout adds to every pixel at low gain."
 value = 50
 unit = "electron"
 reason = "The same at high gain."
+
+[swir_camera.efficiency]
+value = 0.89
+unit = "none"
+status = "provisional"
+source = "datasheet: Hamamatsu G12180, page 3"
+date = 2027-01-01
+reason = """
+The most light that becomes electrons, at 1400 nm. Attollo names none. This is a diode of the same
+material, and the simulator has its whole curve."""
+revisit = "Ours is measured."
 
 [swir_camera.working_pixels]
 min = 0.995
@@ -356,6 +397,24 @@ reason = """
 For now. The lens allows 2 to 22. Fully open and without a filter, bright land would saturate the
 camera at the exposure in config/."""
 revisit = "HAR-024 is answered, or real images are too dark or too bright."
+
+[swir_lens.transmission]
+value = 0.8
+unit = "none"
+source = "assumed"
+date = 2027-01-01
+reason = "The share of light that gets through. The maker names none for this lens."
+revisit = "The brightness of a known lamp is measured with our camera."
+
+[swir_lens.blur]
+value = 3
+unit = "um"
+source = "assumed"
+date = 2027-01-01
+reason = """
+One standard deviation of the spot that it makes of a point. At f/4, the wave nature of light alone
+makes about 2.7 um at 1600 nm."""
+revisit = "The sharpness of our lens is measured with our camera."
 
 [swir_lens.filter]
 value = "None"

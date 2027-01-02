@@ -114,3 +114,32 @@ To make them again, in about 20 minutes:
 ```bash
 OMP_NUM_THREADS=2 uv run pact-scenery layers FOLDER
 ```
+
+## Sensors of the cameras
+
+How both cameras answer to light (SIM-004). `hardware/payload.toml` says which cameras these are.
+
+| Record | What it holds |
+| --- | --- |
+| `efficiencies.csv` | The share of light that becomes electrons, by kind of pixel and wavelength |
+| `responses.csv` | Made from it on 1 January 2027: electrons per joule and micrometer, for each of the narrow bands |
+
+Neither camera is measured yet, so both curves are those of similar sensors:
+
+| Pixels | Source | How |
+| --- | --- | --- |
+| Red, green and blue | EMVA 1288 report of the Teledyne FLIR BFS-U3-88S6C, which has the same sensor: `softwareservices.flir.com/BFS-U3-88S6/latest/EMVA/EMVA.html` | Read off its picture, every 10 nm, to about 0.01 |
+| Infrared | Hamamatsu G12180, page 3, a diode of the same material | Read off its picture at 13 wavelengths |
+
+The table in that report gives red pixels 0.44 at 630 nm, and its picture 0.54. We use the picture.
+
+The scenes know only the mean light of each narrow band. With `responses.csv`, a camera gets the
+same number of electrons as from the whole spectrum, within 2% for red, green and infrared pixels
+over gray, green, bare and snowy ground. Blue pixels are up to 3% off there, and up to 7% over very
+dark water, because the scenes do not know the light between 380 and 420 nm.
+
+To make the table again:
+
+```bash
+uv run pact-scenery cameras FOLDER
+```
