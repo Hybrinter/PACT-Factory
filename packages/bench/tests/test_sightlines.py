@@ -12,7 +12,16 @@ from hypothesis import strategies as st
 from pact.bench.world.attitude import turned_by
 from pact.bench.world.orbit import ExperimentState
 from pact.bench.world.scene import Optics, TrueView
-from pact.bench.world.sightlines import appears_at, compass, earth_places, ground_at, trace
+from pact.bench.world.sightlines import (
+    appears_at,
+    compass,
+    earth_places,
+    geodetic,
+    ground_at,
+    pixels_of,
+    places_at,
+    trace,
+)
 from pact.bench.world.terrain import Terrain, UnpreparedGroundError
 from pact.common.contracts.orbit import Attitude, Position, StationState, Velocity
 from pact.common.contracts.units import (
@@ -143,6 +152,38 @@ def test_turning_the_experiment_moves_the_image(
     shift = 1000 * math.tan(math.radians(1))
     assert float(found[0]) == pytest.approx(47.5 + row * shift, abs=0.01)
     assert float(found[1]) == pytest.approx(79.5 + column * shift, abs=0.01)
+
+
+@given(st.floats(-89, 89), st.floats(-179.9, 179.9), st.floats(-400, 9000))
+def test_latitude_and_longitude_come_back(north: float, east: float, height: float) -> None:
+    """As satkit turned them into a place."""
+    found = geodetic(place(north, east, height))
+    assert float(found[0]) == pytest.approx(north, abs=1e-8)
+    assert float(found[1]) == pytest.approx(east, abs=1e-8)
+
+
+@given(st.floats(50, 130), st.floats(-60, 155), st.floats(-60, 220), st.floats(-400, 9000))
+def test_lines_of_sight_come_down_where_their_pixels_are(
+    gimbal: float, row: float, column: float, height: float
+) -> None:
+    """Also beside the image, and places that move a little move as `pixels_of` tells."""
+    rows, columns = np.array([row, 20.0]), np.array([column, 90.0])
+    places = places_at(view(gimbal), rows, columns, Meters(height))
+    pixels, changes = pixels_of(view(gimbal), places)
+    assert pixels == pytest.approx(np.stack([rows, columns], axis=-1), abs=1e-6)
+    radii = np.array([EQUATOR, EQUATOR, 6_356_752.314245]) + height
+    assert np.sum((places / radii) ** 2, axis=1) == pytest.approx(np.ones(2), abs=1e-9)
+    for axis in range(3):
+        moved = places + 10.0 * np.eye(3)[axis]
+        assert (pixels_of(view(gimbal), moved)[0] - pixels) / 10 == pytest.approx(
+            changes[:, :, axis], abs=1e-6
+        )
+
+
+def test_lines_that_pass_the_earth_never_come_down() -> None:
+    """Looking forward, the Earth is far below."""
+    with pytest.raises(UnpreparedGroundError, match="passes the Earth by"):
+        places_at(view(0), np.array([47.0]), np.array([79.0]), Meters(0))
 
 
 @pytest.mark.parametrize(
