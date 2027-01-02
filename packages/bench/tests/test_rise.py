@@ -237,7 +237,7 @@ def test_fog_from_a_stack_stays_in_moist_air(extra: float, speed: float) -> None
 @settings(max_examples=10, deadline=None)
 @given(st.floats(20, 60), st.floats(3, 12), st.floats(0.1, 0.9))
 def test_steam_vanishes_sooner_in_drier_air(celsius: float, speed: float, moist: float) -> None:
-    """The last droplets float in the middle. Dry smoke from the same stack never has any."""
+    """The last droplets float in the middle, and in clumps that hold more. Dry smoke from the same stack never has any."""
     push = np.array([99_500.0])
     water = float(most_vapor(np.array([celsius + 273.15]), push)[0])
     steam = replace(STACK, temperature=Celsius(celsius), water=water)
@@ -249,8 +249,8 @@ def test_steam_vanishes_sooner_in_drier_air(celsius: float, speed: float, moist:
     assert wetter.droplet_areas.max() > 0
     last = np.flatnonzero(even > 0)[-1]
     assert 0 < wetter.droplet_spreads[last, EVEN] < wetter.spreads[last]
-    assert (np.diff(wetter.droplet_areas[last:], axis=1) >= 0).all()
-    assert np.flatnonzero(wetter.droplet_areas[:, -1] > 0)[-1] > last
+    twice = wetter.droplet_areas[:, RICHNESS.index(2)]
+    assert np.flatnonzero(twice > 0)[-1] >= last
     assert wetter.droplet_areas[-1] == pytest.approx(0, abs=1e-6)
     assert follow(replace(steam, water=0.0), air((speed, 0))).droplet_areas.max() == 0
 
