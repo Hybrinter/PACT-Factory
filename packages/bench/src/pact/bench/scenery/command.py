@@ -5,10 +5,13 @@ of light in air. It keeps in the folder what the next run can use again, and `--
 cases it computes side by side. `pact-scenery land FOLDER` cuts the small piece of real land that
 the tests look at, and writes it to the folder. `pact-scenery layers FOLDER` makes the tables of
 droplets, smoke and dust, and keeps in the folder how a single particle scatters light.
+`pact-scenery weather FOLDER` writes the weather over the small piece of land to the folder, for a
+summer and a winter morning.
 """
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from functools import cache
 from multiprocessing import get_context
 from pathlib import Path
@@ -20,10 +23,12 @@ from sasktran2.appconfig import database_root
 from sasktran2.database import StandardDatabase
 from sasktran2.solar import SolarModel
 
+from pact.bench.replay.download import load_address
 from pact.bench.scenery.gases import SHARES, WATER, fetch_lines, line_thickness, standard_column
 from pact.bench.scenery.layers import KINDS, LayerNodes, layer_table
-from pact.bench.scenery.patches import Area, grid_text, measured_heights, photographed
+from pact.bench.scenery.patches import Area, grid_text, measured_heights, photographed, sampled
 from pact.bench.scenery.tables import Nodes, gas_table, scattering_table
+from pact.bench.scenery.weather import weather_texts
 from pact.bench.world.air import NARROW_BANDS
 from pact.common.contracts.units import Degrees, Meters, Seconds
 
@@ -74,6 +79,10 @@ HILLY = Area(
     rows=68,
     columns=86,
 )
+MORNINGS = {
+    "summer.csv": (Seconds(1_781_949_600), Seconds(1_781_953_200)),
+    "winter.csv": (Seconds(1_770_717_600), Seconds(1_770_721_200)),
+}
 OZONE_MOLECULES = 300 * 2.687e20
 OZONE_KELVINS = 228.0
 
@@ -140,6 +149,16 @@ def _write_land(folder: Path) -> None:
     (folder / "terrain.csv").write_bytes(grid_text(terrain).encode())
 
 
+def _write_weather(folder: Path) -> None:
+    """Write down a warm and a cold morning over the small piece of land."""
+    folder.mkdir(parents=True, exist_ok=True)
+    place = np.array([[float(COLORED.south), float(COLORED.west)]])
+    geoid = sampled(GEOID, replace(COLORED, rows=2, columns=2))[:1, 0]
+    for name, moments in MORNINGS.items():
+        (text,) = weather_texts(moments, place, geoid, load_address)
+        (folder / name).write_bytes(text.encode())
+
+
 def main() -> None:
     """Run `pact-scenery`.
 
@@ -147,7 +166,7 @@ def main() -> None:
         SystemExit: If a file cannot be downloaded or written.
     """
     parser = argparse.ArgumentParser(prog="pact-scenery", description=__doc__)
-    parser.add_argument("what", choices=["air", "land", "layers"])
+    parser.add_argument("what", choices=["air", "land", "layers", "weather"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--jobs", type=int, default=2)
     given = parser.parse_args()
@@ -156,7 +175,9 @@ def main() -> None:
             _write_air(given.folder, given.jobs)
         elif given.what == "land":
             _write_land(given.folder)
-        else:
+        elif given.what == "layers":
             _write_layers(given.folder)
+        else:
+            _write_weather(given.folder)
     except OSError as error:
         raise SystemExit(f"nothing prepared: {error}") from error
