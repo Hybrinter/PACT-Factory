@@ -233,7 +233,7 @@ def test_a_failed_download_is_reported(records: Path, monkeypatch: pytest.Monkey
 
 
 def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Both files cover the same place, and the heights reach further."""
+    """Both files cover the same place, and the heights reach further. A second run replaces them."""
     asked: list[str] = []
 
     def sampled(address: str, area: Area, *_: object, **__: object) -> NDArray[np.float64]:
@@ -241,16 +241,18 @@ def test_the_command_cuts_out_land(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         return np.full((area.rows, area.columns), 46.6)
 
     monkeypatch.setattr(patches, "sampled", sampled)
-    monkeypatch.setattr(sys, "argv", ["pact-scenery", "land", str(tmp_path / "new")])
+    folder = tmp_path / "new" / "land"
+    monkeypatch.setattr(sys, "argv", ["pact-scenery", "land", str(folder)])
     command.main()
-    terrain = read_terrain((tmp_path / "new" / "terrain.csv").read_text(encoding="utf-8"))
-    ground = read_ground((tmp_path / "new" / "ground.csv").read_text(encoding="utf-8"))
+    command.main()
+    terrain = read_terrain((folder / "terrain.csv").read_text(encoding="utf-8"))
+    ground = read_ground((folder / "ground.csv").read_text(encoding="utf-8"))
     assert terrain.heights.max() == pytest.approx(93.2)
     assert ground.shares.shape == (160, 160, 6)
     assert float(ground.zenith) == pytest.approx(28.66, abs=0.05)
     assert float(terrain.south) < float(ground.south)
     assert float(terrain.west) < float(ground.west)
-    assert len(asked) == 8
+    assert len(asked) == 16
     assert all(address.startswith("/vsicurl/https://") for address in asked)
 
 
